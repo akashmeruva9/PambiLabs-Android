@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="approval_not_now">Not now</string>
+    <string name="approval_loading">Loading…</string>
+    <string name="approval_gone">This approval is no longer needed. Go back to see what Pambi is doing.</string>
+    <string name="approval_title">Review and approve</string>
+
+    <string name="approval_item">%1$s × %2$d</string>
+    <string name="approval_total">Total</string>
+    <string name="approval_address">Address</string>
+    <string name="approval_eta">Arrives in</string>
+    <string name="approval_cancellation">Cancellation</string>
+    <plurals name="approval_eta_minutes">
+        <item quantity="one">%1$d minute</item>
+        <item quantity="other">%1$d minutes</item>
+    </plurals>
+
+    <string name="approval_confirm_hint">You\'ll confirm with your fingerprint, face or screen lock.</string>
+    <string name="approval_approve">Approve %1$s</string>
+    <string name="approval_sending">Approving…</string>
+    <string name="approval_prompt_title">Approve this order</string>
+    <string name="approval_prompt_subtitle">%1$s to %2$s</string>
+
+    <string name="approval_problem_could_not_send">We couldn\'t reach Pambi, so nothing was approved. Check your connection and try again.</string>
+    <string name="approval_problem_no_longer_valid">Pambi can\'t accept this approval any more. Nothing was approved or charged. Go back to see the latest.</string>
+    <string name="approval_problem_no_screen_lock">Set up a screen lock or fingerprint in your phone\'s settings. Pambi needs it to confirm approvals.</string>
+    <string name="approval_problem_locked_out">Too many attempts. Wait a moment, then try again.</string>
+    <string name="approval_problem_key_renewed">Your fingerprint settings changed, so Pambi renewed this phone\'s security key. Tap Approve to continue.</string>
+    <string name="approval_problem_identity">We couldn\'t confirm it\'s you. Nothing was approved. Please try again.</string>
+</resources>

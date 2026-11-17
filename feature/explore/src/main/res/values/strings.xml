@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="explore_title">What Pambi can do</string>
+    <string name="explore_subtitle">Tap anything to try it in the chat. You approve before anything is paid or booked.</string>
+    <string name="explore_try_prompt">Try: “%1$s”</string>
+    <string name="explore_coming_soon">Coming soon</string>
+
+    <string name="explore_group_food">Food and groceries</string>
+    <string name="explore_group_travel">Travel</string>
+
+    <string name="explore_food_title">Order food</string>
+    <string name="explore_food_description">Find a dish, compare options and order from your connected apps.</string>
+    <string name="explore_food_prompt">Order food</string>
+    <string name="explore_groceries_title">Groceries</string>
+    <string name="explore_groceries_description">Fill your cart from your usual list and check out.</string>
+    <string name="explore_groceries_prompt">Order groceries</string>
+
+    <string name="explore_bus_title">Book a bus</string>
+    <string name="explore_bus_description">Search routes, compare fares and pick your seat.</string>
+    <string name="explore_bus_prompt">Book a bus</string>
+    <string name="explore_cab_title">Book a cab</string>
+    <string name="explore_cab_description">Find a ride and compare prices.</string>
+    <string name="explore_cab_prompt">Book a cab</string>
+    <string name="explore_train_title">Book a train</string>
+    <string name="explore_train_description">Search trains and book with your saved traveller details.</string>
+    <string name="explore_train_prompt">Book a train</string>
+</resources>

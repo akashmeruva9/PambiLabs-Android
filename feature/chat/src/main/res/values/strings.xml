@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="chat_title" translatable="false">Pambi</string>
+    <string name="chat_empty_title">Hi, I\'m Pambi.</string>
+    <string name="chat_empty_body">Tell me what you need done, like ordering food or booking a bus. I\'ll show you every step and ask before I spend anything.</string>
+    <string name="chat_input_hint">Ask Pambi to do something</string>
+    <string name="chat_send">Send</string>
+
+    <string name="chat_quick_food">Order food</string>
+    <string name="chat_quick_bus">Book a bus</string>
+    <string name="chat_quick_cab">Book a cab</string>
+
+    <string name="chat_state_waiting">Waiting for connection…</string>
+    <string name="chat_state_failed_retry">Not sent. Tap to try again.</string>
+
+    <string name="chat_task_working">Working</string>
+    <string name="chat_task_needs_you">Needs you</string>
+    <string name="chat_task_done">Done</string>
+    <string name="chat_task_cancelled">Cancelled</string>
+    <string name="chat_task_failed">Couldn\'t finish</string>
+</resources>

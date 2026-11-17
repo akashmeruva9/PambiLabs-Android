@@ -4,7 +4,7 @@ _v0.1 · 2026-11-15_
 
 The Android app is the **primary product surface**. Users sign up, connect accounts, store their info, chat or speak tasks, watch progress, approve and pay here. The project-wide rules in `PROJECT-RULES.md` apply. Backend contract: `PambiLabs-Backend/api/openapi.yaml`.
 
-> **Status: proposal.** The OpenAPI contract mentioned here is planned; `PambiLabs-Backend` `main` has no code yet. On 2026-11-17 the team chose Python and Temporal for the backend (see `PambiLabs-Backend/docs/plan/DECISIONS.md`).
+> **Status: A0 scaffold in progress (2026-11-17: build-logic, design system, i18n, language screen, CI).** Originally a proposal. The OpenAPI contract mentioned here is planned; `PambiLabs-Backend` `main` has no code yet. On 2026-11-17 the team chose Python and Temporal for the backend (see `PambiLabs-Backend/docs/plan/DECISIONS.md`).
 
 ---
 

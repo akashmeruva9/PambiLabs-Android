@@ -1,0 +1,12 @@
+plugins {
+    alias(libs.plugins.pambi.android.feature)
+    alias(libs.plugins.kotlin.serialization)
+}
+
+android {
+    namespace = "com.pambilabs.feature.explore"
+}
+
+dependencies {
+    implementation(libs.kotlinx.serialization.json)
+}

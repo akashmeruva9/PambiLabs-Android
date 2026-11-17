@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_title">Settings</string>
+    <string name="settings_language">Language</string>
+    <string name="settings_language_system">Phone default</string>
+    <string name="settings_language_dialog_title">Choose your language</string>
+    <string name="settings_close">Close</string>
+    <string name="settings_privacy">Privacy Policy</string>
+    <string name="settings_terms">Terms of Use</string>
+    <string name="settings_support">Contact support</string>
+    <string name="settings_version">Version</string>
+</resources>

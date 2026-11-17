@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="onboarding_language_title">Choose your language</string>
+    <string name="onboarding_language_subtitle">You can change this anytime in Settings.</string>
+    <string name="onboarding_language_continue">Continue</string>
+    <string name="onboarding_language_selected_state">Selected</string>
+    <string name="onboarding_language_not_selected_state">Not selected</string>
+
+    <string name="onboarding_phone_title">Your mobile number</string>
+    <string name="onboarding_phone_subtitle">Pambi will send a code to verify it\'s you.</string>
+    <string name="onboarding_phone_label">Mobile number</string>
+    <string name="onboarding_phone_country_prefix" translatable="false">+91</string>
+    <string name="onboarding_phone_privacy_note">We only use your number to sign you in.</string>
+    <string name="onboarding_phone_continue">Send code</string>
+    <string name="onboarding_phone_sending">Sending code…</string>
+
+    <string name="onboarding_otp_title">Enter the code</string>
+    <string name="onboarding_otp_subtitle">We sent a 6-digit code to %1$s.</string>
+    <string name="onboarding_otp_label">6-digit code</string>
+    <string name="onboarding_otp_verifying">Checking your code…</string>
+    <string name="onboarding_otp_resend">Resend code</string>
+    <plurals name="onboarding_otp_resend_in">
+        <item quantity="one">Resend code in %1$d second</item>
+        <item quantity="other">Resend code in %1$d seconds</item>
+    </plurals>
+
+    <string name="onboarding_name_title">What should Pambi call you?</string>
+    <string name="onboarding_name_subtitle">Just your first name is fine.</string>
+    <string name="onboarding_name_label">Your name</string>
+    <string name="onboarding_name_continue">Continue</string>
+
+    <string name="onboarding_consent_title">Before we start</string>
+    <string name="onboarding_consent_subtitle">Please read and agree to each of these. Pambi can\'t work without them.</string>
+    <string name="onboarding_consent_terms">I agree to the Terms of Use and the Privacy Policy.</string>
+    <string name="onboarding_consent_read_terms">Read Terms</string>
+    <string name="onboarding_consent_read_privacy">Read Privacy Policy</string>
+    <string name="onboarding_consent_store_profile">Pambi may save details I give it, such as addresses and traveller info, to complete tasks for me. My data stays in India.</string>
+    <string name="onboarding_consent_control_note">Pambi never pays, sends or books anything without your approval. You can export or delete your data anytime in Settings.</string>
+    <string name="onboarding_consent_agree">Agree and continue</string>
+
+    <string name="onboarding_error_network">No connection. Check your internet and try again.</string>
+    <string name="onboarding_error_invalid_code">That code isn\'t right. Check the SMS and try again.</string>
+    <string name="onboarding_error_code_expired">This code has expired. Tap Resend code to get a new one.</string>
+    <string name="onboarding_error_too_many_attempts">Too many tries. Wait a few minutes, then request a new code.</string>
+    <string name="onboarding_error_unknown">We couldn\'t do that. Please try again in a moment.</string>
+</resources>

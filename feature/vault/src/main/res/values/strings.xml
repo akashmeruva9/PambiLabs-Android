@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="vault_title">Vault</string>
+    <string name="vault_locked_body">Your connections, saved logins and documents are kept here. Unlock with your fingerprint, face or screen lock to open it.</string>
+    <string name="vault_unlock">Unlock Vault</string>
+    <string name="vault_prompt_title">Unlock your Vault</string>
+    <string name="vault_prompt_subtitle">Confirm it\'s you to see your saved items.</string>
+
+    <string name="vault_problem_unavailable">Set up a screen lock or fingerprint in your phone\'s settings first. The Vault stays closed until your phone is protected.</string>
+    <string name="vault_problem_locked_out">Too many attempts. Wait a moment, or use your phone\'s PIN or pattern.</string>
+    <string name="vault_problem_error">We couldn\'t confirm it\'s you. Please try again.</string>
+
+    <string name="vault_unlocked_body">Anything you save here is stored encrypted. Pambi can use it for you but you can never read passwords back.</string>
+    <string name="vault_coming_soon">Coming soon</string>
+    <string name="vault_section_connections">Connected apps</string>
+    <string name="vault_section_connections_body">Link Swiggy, Zomato and Zepto with one tap so Pambi can order for you.</string>
+    <string name="vault_section_logins">Saved logins</string>
+    <string name="vault_section_logins_body">Store a site login securely. After saving, only a masked hint is shown.</string>
+    <string name="vault_section_upi">UPI IDs</string>
+    <string name="vault_section_upi_body">Save your UPI IDs so you never type them twice.</string>
+    <string name="vault_section_documents">Documents</string>
+    <string name="vault_section_documents_body">Keep IDs and travel documents ready for bookings.</string>
+</resources>

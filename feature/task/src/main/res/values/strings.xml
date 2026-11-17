@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="task_back">Back</string>
+    <string name="task_loading">Loading…</string>
+    <string name="task_not_found">We couldn\'t find this task. Go back and open it from your chat.</string>
+    <string name="task_cancel">Cancel this task</string>
+
+    <string name="task_status_working">Working</string>
+    <string name="task_status_needs_you">Needs you</string>
+    <string name="task_status_done">Done</string>
+    <string name="task_status_failed">Couldn\'t finish</string>
+    <string name="task_status_cancelled">Cancelled</string>
+
+    <plurals name="task_eta_minutes">
+        <item quantity="one">%1$d minute</item>
+        <item quantity="other">%1$d minutes</item>
+    </plurals>
+
+    <string name="task_approval_title">Your approval is needed</string>
+    <string name="task_approval_body">Pambi has everything ready. Check the details and approve to continue. Nothing is paid until you do.</string>
+    <string name="task_approval_review">Review and approve</string>
+
+    <string name="task_payment_title">Time to pay</string>
+    <string name="task_payment_body">Pay in your UPI app. Pambi never sees your UPI PIN.</string>
+    <string name="task_payment_pay">Pay %1$s with UPI</string>
+    <string name="task_pay_chooser_title">Pay with</string>
+
+    <string name="task_problem_could_not_send">That didn\'t go through. Check your connection and try again.</string>
+    <string name="task_problem_no_upi_app">No UPI app found on this phone. Install one such as Google Pay or PhonePe, then try again.</string>
+    <string name="task_problem_bad_link">This payment request looks wrong, so Pambi didn\'t open it. Nothing was charged.</string>
+</resources>
