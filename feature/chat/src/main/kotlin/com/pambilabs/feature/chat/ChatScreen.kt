@@ -1,5 +1,6 @@
 package com.pambilabs.feature.chat
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,6 +15,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -142,13 +144,21 @@ private fun MessageItem(
         horizontalAlignment = if (isUser) Alignment.End else Alignment.Start,
     ) {
         Surface(
-            shape = RoundedCornerShape(16.dp),
+            shape = bubbleShape(fromUser = isUser),
             color =
                 if (isUser) {
                     MaterialTheme.colorScheme.primaryContainer
                 } else {
                     MaterialTheme.colorScheme.surfaceVariant
                 },
+            contentColor =
+                if (isUser) {
+                    MaterialTheme.colorScheme.onPrimaryContainer
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+            // A hairline keeps the assistant's bubble visible on the light background, where paper sits on bone.
+            border = if (isUser) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             modifier = Modifier.widthIn(max = 320.dp),
         ) {
             Text(
@@ -163,6 +173,15 @@ private fun MessageItem(
         if (isUser) SendStateLabel(message, onRetry)
     }
 }
+
+/** 18dp corners with a smaller 6dp corner at the bottom on the sender's side, as in the website's chat. */
+private fun bubbleShape(fromUser: Boolean) =
+    RoundedCornerShape(
+        topStart = 18.dp,
+        topEnd = 18.dp,
+        bottomStart = if (fromUser) 18.dp else 6.dp,
+        bottomEnd = if (fromUser) 6.dp else 18.dp,
+    )
 
 @Composable
 private fun SendStateLabel(
@@ -210,8 +229,10 @@ private fun TaskCardView(
 ) {
     Card(
         onClick = onClick,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        // Flat with a hairline border: shadows do not show on a dark background.
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = modifier.fillMaxWidth().heightIn(min = 48.dp),
     ) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -222,8 +243,8 @@ private fun TaskCardView(
                     modifier = Modifier.weight(1f),
                 )
                 Text(
-                    text = stringResource(task.status.labelRes()),
-                    style = MaterialTheme.typography.labelLarge,
+                    text = stringResource(task.status.labelRes()).uppercase(),
+                    style = MaterialTheme.typography.labelSmall,
                     color = task.status.color(),
                 )
             }
@@ -257,10 +278,11 @@ private fun TaskStatus.labelRes(): Int =
         TaskStatus.Unknown -> R.string.chat_task_working
     }
 
+// The orange accent is reserved for "needs you"; a finished task is quiet.
 @Composable
 private fun TaskStatus.color() =
     when (this) {
-        TaskStatus.Done -> MaterialTheme.colorScheme.primary
+        TaskStatus.Done -> MaterialTheme.colorScheme.onSurface
         TaskStatus.Failed -> MaterialTheme.colorScheme.error
         TaskStatus.Cancelled -> MaterialTheme.colorScheme.onSurfaceVariant
         TaskStatus.NeedsYou -> MaterialTheme.colorScheme.tertiary
@@ -283,6 +305,7 @@ private fun QuickActions(onQuickAction: (String) -> Unit) {
             AssistChip(
                 onClick = { onQuickAction(action) },
                 label = { Text(action) },
+                shape = CircleShape,
                 modifier = Modifier.heightIn(min = 48.dp),
             )
         }
@@ -310,6 +333,7 @@ private fun InputBar(
                 ),
             keyboardActions = KeyboardActions(onSend = { onSend() }),
             maxLines = 4,
+            shape = MaterialTheme.shapes.large,
             modifier = Modifier.weight(1f),
         )
         TextButton(

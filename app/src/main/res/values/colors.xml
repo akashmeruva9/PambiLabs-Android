@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_launcher_background">#1B5E20</color>
+    <!-- Brand colours from the website: obsidian #050505, bone #ECEAE4. -->
+    <color name="ic_launcher_background">#050505</color>
+    <!-- What the window shows before the first frame is drawn; matches the theme's background. -->
+    <color name="pambi_window_background">#ECEAE4</color>
 </resources>

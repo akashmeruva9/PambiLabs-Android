@@ -26,7 +26,7 @@ The Android app is the **primary product surface**. Users sign up, connect accou
 | Concern | Choice |
 |---|---|
 | Language | Kotlin 2.x (K2), coroutines and Flow |
-| UI | Jetpack Compose + Material 3, with a custom design system module |
+| UI | Jetpack Compose + Material 3, with a custom design system module that applies the website's theme (see [THEME.md](./THEME.md)) |
 | Architecture | UDF / MVVM: `UiState` (immutable) → `ViewModel` → use cases → repositories |
 | DI | Hilt |
 | Navigation | Navigation Compose (type-safe routes), single Activity |

@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.Pambi" parent="Theme.AppCompat.DayNight.NoActionBar" />
+    <style name="Theme.Pambi" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="android:windowBackground">@color/pambi_window_background</item>
+    </style>
 
     <!-- Shown while the app decides where to start; hands over to Theme.Pambi. -->
     <style name="Theme.Pambi.Starting" parent="Theme.SplashScreen">

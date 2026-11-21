@@ -1,42 +1,24 @@
 package com.pambilabs.core.designsystem
 
-import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 
-private val PambiPrimary = Color(0xFF1B5E20)
-private val PambiPrimaryDark = Color(0xFF81C784)
-
-private val LightColors = lightColorScheme(primary = PambiPrimary)
-private val DarkColors = darkColorScheme(primary = PambiPrimaryDark)
-
-/** App theme. Dynamic colour is used on Android 12+; static brand colours elsewhere. */
+/**
+ * App theme, built from the website's palette, fonts and corner radii.
+ *
+ * Dynamic colour (Android 12+ wallpaper colours) is deliberately not used: Pambi is a brand, and the
+ * same colours should appear on every phone. Light and dark follow the system setting.
+ */
 @Composable
 fun PambiTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit,
 ) {
-    val context = LocalContext.current
-    val colors =
-        when {
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-                if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-            }
-
-            darkTheme -> {
-                DarkColors
-            }
-
-            else -> {
-                LightColors
-            }
-        }
-    MaterialTheme(colorScheme = colors, content = content)
+    MaterialTheme(
+        colorScheme = if (darkTheme) PambiDarkColors else PambiLightColors,
+        typography = PambiTypography,
+        shapes = PambiShapes,
+        content = content,
+    )
 }

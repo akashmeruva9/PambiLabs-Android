@@ -155,10 +155,11 @@ private fun TaskStatus.labelRes(): Int =
         TaskStatus.Cancelled -> R.string.task_status_cancelled
     }
 
+// The orange accent is reserved for "needs you"; a finished task is quiet.
 @Composable
 private fun TaskStatus.color() =
     when (this) {
-        TaskStatus.Done -> MaterialTheme.colorScheme.primary
+        TaskStatus.Done -> MaterialTheme.colorScheme.onSurface
         TaskStatus.Failed -> MaterialTheme.colorScheme.error
         TaskStatus.NeedsYou -> MaterialTheme.colorScheme.tertiary
         else -> MaterialTheme.colorScheme.onSurfaceVariant
