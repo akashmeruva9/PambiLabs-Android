@@ -176,6 +176,7 @@ private fun Summary(request: ApprovalRequest) {
             request.etaMinutes?.let {
                 Detail(R.string.approval_eta, pluralStringResource(R.plurals.approval_eta_minutes, it, it))
             }
+            request.paymentNote?.let { Detail(R.string.approval_payment, it) }
             request.cancellationNote?.let { Detail(R.string.approval_cancellation, it) }
         }
     }

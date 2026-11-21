@@ -52,28 +52,25 @@ class TaskModelsTest {
     }
 
     @Test
-    fun `signing payload is stable and covers everything the user saw`() {
-        val payload = String(approval.signingPayload(), Charsets.UTF_8)
+    fun `signing payload is exactly what the backend verifies`() {
+        val request = approval.copy(approvalId = "appr-1", quoteHash = "3b1c9a0d")
 
-        assertEquals(payload, String(approval.signingPayload(), Charsets.UTF_8))
-        listOf(
-            "a1",
-            "t1",
-            "Swiggy",
-            "Biryani|1|34900",
-            "Delivery|1|4000",
-            "total=38900",
-            "currency=INR",
-            "address=Home",
-        ).forEach { assert(it in payload) { "payload is missing $it" } }
+        // Same bytes as the backend's approval_message(): no trailing line feed.
+        assertEquals("pambi-approval-v1\nappr-1\napprove\n3b1c9a0d", String(request.signingPayload(), Charsets.UTF_8))
     }
 
     @Test
-    fun `changing the amount or merchant changes what is signed`() {
-        val original = approval.signingPayload()
+    fun `a signature is tied to the approval and its quote`() {
+        val original = approval.copy(quoteHash = "h1").signingPayload().toList()
 
-        assertNotEquals(original.toList(), approval.copy(totalMinor = 1).signingPayload().toList())
-        assertNotEquals(original.toList(), approval.copy(merchant = "Zomato").signingPayload().toList())
-        assertNotEquals(original.toList(), approval.copy(address = "Elsewhere").signingPayload().toList())
+        assertNotEquals(original, approval.copy(quoteHash = "h2").signingPayload().toList())
+        assertNotEquals(original, approval.copy(quoteHash = "h1", approvalId = "other").signingPayload().toList())
+    }
+
+    @Test
+    fun `quote hash and payment note survive storage`() {
+        val request = approval.copy(quoteHash = "h1", paymentNote = "Cash on delivery")
+
+        assertEquals(TaskPrompt.Approval(request), decodePrompt(TaskPrompt.Approval(request).encode()))
     }
 }

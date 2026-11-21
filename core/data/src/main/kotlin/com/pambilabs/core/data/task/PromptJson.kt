@@ -41,6 +41,8 @@ internal data class PromptJson(
         val address: String? = null,
         val etaMinutes: Int? = null,
         val cancellationNote: String? = null,
+        val quoteHash: String = "",
+        val paymentNote: String? = null,
     )
 
     @Serializable
@@ -81,6 +83,8 @@ internal fun TaskPrompt.encode(): String =
                             address = request.address,
                             etaMinutes = request.etaMinutes,
                             cancellationNote = request.cancellationNote,
+                            quoteHash = request.quoteHash,
+                            paymentNote = request.paymentNote,
                         ),
                 )
             }
@@ -120,6 +124,8 @@ internal fun decodePrompt(raw: String?): TaskPrompt? {
                         address = a.address,
                         etaMinutes = a.etaMinutes,
                         cancellationNote = a.cancellationNote,
+                        quoteHash = a.quoteHash,
+                        paymentNote = a.paymentNote,
                     ),
                 )
             }

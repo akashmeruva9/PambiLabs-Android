@@ -32,7 +32,12 @@ class ConsentViewModelTest {
     private val deviceKey = mockk<DeviceKeyManager>()
     private val session = mockk<SessionRepository>(relaxed = true)
     private val config =
-        AppConfig(webBaseUrl = "https://example.test", supportEmail = "help@example.test", versionName = "1.0")
+        AppConfig(
+            apiBaseUrl = "https://api.example.test",
+            webBaseUrl = "https://example.test",
+            supportEmail = "help@example.test",
+            versionName = "1.0",
+        )
 
     private fun newViewModel() = ConsentViewModel(account, devices, deviceKey, session, config)
 

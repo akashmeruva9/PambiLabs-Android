@@ -1,0 +1,359 @@
+package com.pambilabs.core.data.network
+
+import com.pambilabs.core.data.session.SessionStore
+import com.pambilabs.core.data.session.StoredSession
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.job
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.json.Json
+import okhttp3.Call
+import okhttp3.Callback
+import okhttp3.HttpUrl
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
+import java.io.IOException
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+
+/**
+ * Talks to the backend over HTTPS. Signed-in calls carry the access token; on a 401 the session is refreshed
+ * once (one refresh at a time, the new tokens saved before they are used) and the call repeated. The backend
+ * treats a refresh token used twice as theft and ends the session, so refreshing is never done concurrently
+ * and never retried blindly.
+ */
+internal class OkHttpPambiApi(
+    private val client: OkHttpClient,
+    private val streamClient: OkHttpClient,
+    private val baseUrl: HttpUrl,
+    private val sessions: SessionStore,
+    private val json: Json,
+    private val onSignedOut: suspend () -> Unit,
+) : PambiApi {
+    private val refreshLock = Mutex()
+
+    override suspend fun requestOtp(phoneE164: String): ApiResult<Unit> =
+        open(post("v1/auth/otp/request", json.encode(PhoneBody.serializer(), PhoneBody(phoneE164)))).discard()
+
+    override suspend fun verifyOtp(
+        phoneE164: String,
+        code: String,
+    ): ApiResult<TokensDto> =
+        open(post("v1/auth/otp/verify", json.encode(VerifyBody.serializer(), VerifyBody(phoneE164, code))))
+            .parse(TokensDto.serializer())
+
+    override suspend fun registerDevice(publicKeyBase64: String): ApiResult<String> =
+        signedIn { token ->
+            post(
+                "v1/devices",
+                json.encode(DeviceBody.serializer(), DeviceBody("android", publicKeyBase64)),
+                token,
+            )
+        }.parse(DeviceDto.serializer()).map { it.deviceId }
+
+    override suspend fun revokeDevice(deviceId: String): ApiResult<Unit> =
+        signedIn { token ->
+            Request
+                .Builder()
+                .url(url("v1/devices/$deviceId"))
+                .header("Authorization", "Bearer $token")
+                .delete()
+                .build()
+        }.discard()
+
+    override suspend fun sendMessage(
+        idempotencyKey: String,
+        text: String,
+    ): ApiResult<Unit> =
+        signedIn { token ->
+            post(
+                "v1/messages",
+                json.encode(MessageBody.serializer(), MessageBody(text)),
+                token,
+                idempotencyKey,
+            )
+        }.discard()
+
+    override suspend fun latestTask(): ApiResult<TaskDto?> =
+        when (val r = signedIn { token -> get("v1/tasks/latest", token) }.parse(TaskDto.serializer())) {
+            is ApiResult.Ok -> ApiResult.Ok(r.value)
+            is ApiResult.Failure -> if (r.status == NOT_FOUND) ApiResult.Ok(null) else r
+            ApiResult.Offline -> ApiResult.Offline
+            ApiResult.SignedOut -> ApiResult.SignedOut
+        }
+
+    override suspend fun decide(
+        approvalId: String,
+        deviceId: String,
+        signatureBase64: String,
+    ): ApiResult<Unit> =
+        signedIn { token ->
+            post(
+                "v1/approvals/$approvalId/decide",
+                json.encode(DecideBody.serializer(), DecideBody("approve", deviceId, signatureBase64)),
+                token,
+            )
+        }.discard()
+
+    override suspend fun cancelTask(taskId: String): ApiResult<Unit> =
+        signedIn { token -> post("v1/tasks/$taskId/cancel", EMPTY_BODY, token) }.discard()
+
+    override fun stream(lastEventId: String?): Flow<SseEvent> =
+        flow {
+            val job = currentCoroutineContext().job
+            var live: Call? = null
+            val opened =
+                signedIn(streamClient, onCall = { live = it }) { token ->
+                    Request
+                        .Builder()
+                        .url(url("v1/stream"))
+                        .header("Authorization", "Bearer $token")
+                        .header("Accept", "text/event-stream")
+                        .apply { if (lastEventId != null) header("Last-Event-ID", lastEventId) }
+                        .build()
+                }
+            val response =
+                when (opened) {
+                    is ApiResult.Ok -> opened.value
+                    is ApiResult.Failure -> throw StreamException(opened)
+                    ApiResult.Offline -> throw StreamException(ApiResult.Offline)
+                    ApiResult.SignedOut -> throw StreamException(ApiResult.SignedOut)
+                }
+            // Cancelling the collector cancels the blocked read.
+            val cancelOnDone = job.invokeOnCompletion { live?.cancel() }
+            try {
+                response.use { r ->
+                    emit(SseEvent(id = null, type = SseEvent.OPEN, data = ""))
+                    val body = r.body
+                    try {
+                        for (event in body.source().sseEvents()) emit(event)
+                    } catch (e: IOException) {
+                        if (!job.isActive) throw CancellationException("stream cancelled", e)
+                        throw StreamException(ApiResult.Offline)
+                    }
+                }
+            } finally {
+                cancelOnDone.dispose()
+            }
+        }.flowOn(Dispatchers.IO)
+
+    // --- requests ---
+
+    private fun url(path: String): HttpUrl = baseUrl.newBuilder().addPathSegments(path).build()
+
+    private fun get(
+        path: String,
+        token: String,
+    ): Request =
+        Request
+            .Builder()
+            .url(url(path))
+            .header("Authorization", "Bearer $token")
+            .get()
+            .build()
+
+    private fun post(
+        path: String,
+        body: RequestBody,
+        token: String? = null,
+        idempotencyKey: String? = null,
+    ): Request =
+        Request
+            .Builder()
+            .url(url(path))
+            .apply {
+                if (token != null) header("Authorization", "Bearer $token")
+                if (idempotencyKey != null) header("Idempotency-Key", idempotencyKey)
+            }.post(body)
+            .build()
+
+    private fun <T> Json.encode(
+        serializer: KSerializer<T>,
+        value: T,
+    ): RequestBody = encodeToString(serializer, value).toRequestBody(JSON)
+
+    // --- sending ---
+
+    /** Runs the request. A non-2xx answer becomes a [ApiResult.Failure] (its body read and closed). */
+    private suspend fun open(
+        request: Request,
+        http: OkHttpClient = client,
+        onCall: ((Call) -> Unit)? = null,
+    ): ApiResult<Response> {
+        val call = http.newCall(request)
+        onCall?.invoke(call)
+        val response =
+            try {
+                call.await()
+            } catch (_: IOException) {
+                return ApiResult.Offline
+            }
+        if (response.isSuccessful) return ApiResult.Ok(response)
+        val code =
+            response.use { r ->
+                runCatching { json.decodeFromString(ProblemDto.serializer(), r.body.string()).code }
+                    .getOrNull()
+            }
+        return ApiResult.Failure(response.code, code)
+    }
+
+    /** A signed-in call: adds the token, and on a 401 refreshes the session once and repeats the call. */
+    private suspend fun signedIn(
+        http: OkHttpClient = client,
+        onCall: ((Call) -> Unit)? = null,
+        build: (token: String) -> Request,
+    ): ApiResult<Response> {
+        val first = sessions.read() ?: return ApiResult.SignedOut
+        val result = open(build(first.access), http, onCall)
+        if (result !is ApiResult.Failure || result.status != UNAUTHORIZED) return result
+        return when (refresh(staleAccess = first.access)) {
+            Refresh.Done -> {
+                val renewed = sessions.read() ?: return ApiResult.SignedOut
+                open(build(renewed.access), http, onCall)
+            }
+
+            Refresh.Offline -> {
+                ApiResult.Offline
+            }
+
+            Refresh.Over -> {
+                ApiResult.SignedOut
+            }
+        }
+    }
+
+    private enum class Refresh { Done, Offline, Over }
+
+    private suspend fun refresh(staleAccess: String): Refresh =
+        refreshLock.withLock {
+            val current = sessions.read() ?: return Refresh.Over
+            // Someone else refreshed while this call waited: use theirs, never spend the refresh token twice.
+            if (current.access != staleAccess) return Refresh.Done
+            val answer =
+                open(post("v1/auth/refresh", json.encode(RefreshBody.serializer(), RefreshBody(current.refresh))))
+                    .parse(TokensDto.serializer())
+            when (answer) {
+                is ApiResult.Ok -> {
+                    // Saved before anything uses it: losing the new refresh token would end the session.
+                    sessions.write(
+                        StoredSession(
+                            access = answer.value.accessToken,
+                            refresh = answer.value.refreshToken,
+                            deviceId = current.deviceId,
+                            devicePublicKey = current.devicePublicKey,
+                        ),
+                    )
+                    Refresh.Done
+                }
+
+                is ApiResult.Failure -> {
+                    if (answer.status == UNAUTHORIZED) {
+                        sessions.clear()
+                        onSignedOut()
+                        Refresh.Over
+                    } else {
+                        Refresh.Offline
+                    }
+                }
+
+                ApiResult.Offline, ApiResult.SignedOut -> {
+                    Refresh.Offline
+                }
+            }
+        }
+
+    private fun <T> ApiResult<Response>.parse(serializer: KSerializer<T>): ApiResult<T> =
+        when (this) {
+            is ApiResult.Ok -> {
+                value.use { r ->
+                    try {
+                        ApiResult.Ok(json.decodeFromString(serializer, r.body.string()))
+                    } catch (_: IOException) {
+                        ApiResult.Offline
+                    } catch (_: kotlinx.serialization.SerializationException) {
+                        ApiResult.Failure(r.code, "bad_response")
+                    }
+                }
+            }
+
+            is ApiResult.Failure -> {
+                this
+            }
+
+            ApiResult.Offline -> {
+                ApiResult.Offline
+            }
+
+            ApiResult.SignedOut -> {
+                ApiResult.SignedOut
+            }
+        }
+
+    private fun ApiResult<Response>.discard(): ApiResult<Unit> =
+        when (this) {
+            is ApiResult.Ok -> {
+                value.close()
+                ApiResult.Ok(Unit)
+            }
+
+            is ApiResult.Failure -> {
+                this
+            }
+
+            ApiResult.Offline -> {
+                ApiResult.Offline
+            }
+
+            ApiResult.SignedOut -> {
+                ApiResult.SignedOut
+            }
+        }
+
+    private fun <T, R> ApiResult<T>.map(transform: (T) -> R): ApiResult<R> =
+        when (this) {
+            is ApiResult.Ok -> ApiResult.Ok(transform(value))
+            is ApiResult.Failure -> this
+            ApiResult.Offline -> ApiResult.Offline
+            ApiResult.SignedOut -> ApiResult.SignedOut
+        }
+
+    private companion object {
+        val JSON = "application/json".toMediaType()
+        val EMPTY_BODY = "{}".toRequestBody(JSON)
+        const val UNAUTHORIZED = 401
+        const val NOT_FOUND = 404
+    }
+}
+
+private suspend fun Call.await(): Response =
+    suspendCancellableCoroutine { cont ->
+        cont.invokeOnCancellation { cancel() }
+        enqueue(
+            object : Callback {
+                override fun onFailure(
+                    call: Call,
+                    e: IOException,
+                ) {
+                    if (cont.isActive) cont.resumeWithException(e)
+                }
+
+                override fun onResponse(
+                    call: Call,
+                    response: Response,
+                ) {
+                    if (cont.isActive) cont.resume(response) else response.close()
+                }
+            },
+        )
+    }

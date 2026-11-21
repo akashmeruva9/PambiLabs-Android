@@ -49,7 +49,10 @@ data class ApprovalItem(
 
 /**
  * Everything the user is agreeing to, built from the merchant's own data (never from page text).
- * The user's device signs [signingPayload], so what is shown is exactly what is approved.
+ *
+ * What the device signs is [signingPayload]: the approval's id, the decision, and [quoteHash], the backend's
+ * hash of the exact quote it showed. The backend checks the signature against its own stored hash, so a
+ * signature cannot be moved to another quote, and the user can only be shown what the backend hashed.
  */
 data class ApprovalRequest(
     val approvalId: String,
@@ -60,23 +63,13 @@ data class ApprovalRequest(
     val address: String?,
     val etaMinutes: Int?,
     val cancellationNote: String?,
+    /** The backend's hash of this quote. Empty only for the offline stand-in, which has no backend to verify it. */
+    val quoteHash: String = "",
+    /** How it will be paid, as the merchant states it (e.g. "Cash on delivery"). */
+    val paymentNote: String? = null,
 ) {
-    /** A fixed, unambiguous byte string. The backend rebuilds it from its own record to verify the signature. */
-    fun signingPayload(): ByteArray =
-        buildString {
-            append("pambi-approval-v1\n")
-            append("approval=").append(approvalId).append('\n')
-            append("task=").append(taskId).append('\n')
-            append("merchant=").append(merchant).append('\n')
-            items.forEach {
-                append(
-                    "item=",
-                ).append(it.name).append('|').append(it.quantity).append('|').append(it.priceMinor).append('\n')
-            }
-            append("total=").append(totalMinor).append('\n')
-            append("currency=INR\n")
-            append("address=").append(address.orEmpty()).append('\n')
-        }.toByteArray(Charsets.UTF_8)
+    /** Must match the backend's `approval_message`: UTF-8, line feeds between the parts, none at the end. */
+    fun signingPayload(): ByteArray = "pambi-approval-v1\n$approvalId\napprove\n$quoteHash".toByteArray(Charsets.UTF_8)
 }
 
 data class PaymentRequest(

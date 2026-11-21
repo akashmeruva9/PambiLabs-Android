@@ -12,6 +12,7 @@ object AppConfigModule {
     @Provides
     fun provideAppConfig(): AppConfig =
         AppConfig(
+            apiBaseUrl = BuildConfig.API_BASE_URL,
             webBaseUrl = BuildConfig.WEB_BASE_URL,
             supportEmail = BuildConfig.SUPPORT_EMAIL,
             versionName = BuildConfig.VERSION_NAME,

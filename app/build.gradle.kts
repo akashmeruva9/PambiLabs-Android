@@ -19,19 +19,28 @@ android {
     }
 
     // API base URL comes from build config per flavor, never hardcoded in code.
+    // For a backend on your own machine, pass -Ppambi.apiBaseUrl=http://10.0.2.2:8080 (the emulator's address for
+    // your computer). Debug builds only: it is refused for any release task.
+    val apiOverride = providers.gradleProperty("pambi.apiBaseUrl").orNull
+    if (apiOverride != null) {
+        check(gradle.startParameter.taskNames.none { it.contains("release", ignoreCase = true) }) {
+            "pambi.apiBaseUrl must not be used for a release build"
+        }
+    }
+
     flavorDimensions += "env"
     productFlavors {
         create("staging") {
             dimension = "env"
             applicationIdSuffix = ".staging"
             versionNameSuffix = "-staging"
-            buildConfigField("String", "API_BASE_URL", "\"https://api.staging.pambilabs.com\"")
+            buildConfigField("String", "API_BASE_URL", "\"${apiOverride ?: "https://api.staging.pambilabs.com"}\"")
             buildConfigField("String", "WEB_BASE_URL", "\"https://pambilabs.com\"")
             buildConfigField("String", "SUPPORT_EMAIL", "\"support@pambilabs.com\"")
         }
         create("prod") {
             dimension = "env"
-            buildConfigField("String", "API_BASE_URL", "\"https://api.pambilabs.com\"")
+            buildConfigField("String", "API_BASE_URL", "\"${apiOverride ?: "https://api.pambilabs.com"}\"")
             buildConfigField("String", "WEB_BASE_URL", "\"https://pambilabs.com\"")
             buildConfigField("String", "SUPPORT_EMAIL", "\"support@pambilabs.com\"")
         }

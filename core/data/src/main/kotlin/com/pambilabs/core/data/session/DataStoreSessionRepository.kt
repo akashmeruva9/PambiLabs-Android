@@ -24,6 +24,10 @@ internal class DataStoreSessionRepository
             dataStore.edit { it[ONBOARDED] = true }
         }
 
+        override suspend fun markSignedOut() {
+            dataStore.edit { it[ONBOARDED] = false }
+        }
+
         private companion object {
             val ONBOARDED = booleanPreferencesKey("onboarded")
         }

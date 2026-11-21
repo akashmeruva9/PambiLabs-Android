@@ -9,6 +9,7 @@
     <string name="approval_total">Total</string>
     <string name="approval_address">Address</string>
     <string name="approval_eta">Arrives in</string>
+    <string name="approval_payment">Payment</string>
     <string name="approval_cancellation">Cancellation</string>
     <plurals name="approval_eta_minutes">
         <item quantity="one">%1$d minute</item>

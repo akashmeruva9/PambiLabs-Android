@@ -16,7 +16,7 @@ class SettingsViewModelTest {
         mockk<LocaleManager>(relaxed = true) {
             every { currentLanguage() } returns SupportedLanguage.ENGLISH
         }
-    private val config = AppConfig("https://example.test", "help@example.test", "1.2.3")
+    private val config = AppConfig("https://api.example.test", "https://example.test", "help@example.test", "1.2.3")
 
     @Test
     fun `exposes links and version from config`() {
