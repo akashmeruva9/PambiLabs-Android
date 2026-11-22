@@ -152,3 +152,17 @@ internal data class QuoteDto(
     val payment: String = "",
     val cancellation: String = "",
 )
+
+@Serializable
+internal data class UpiBody(
+    @SerialName("upi_id") val upiId: String,
+    val app: String,
+)
+
+/** The saved UPI ID, masked by the backend ("as•••@ybl"): the app never gets the whole ID back. */
+@Serializable
+internal data class UpiDto(
+    val saved: Boolean = false,
+    @SerialName("upi_id") val upiId: String = "",
+    val app: String = "",
+)

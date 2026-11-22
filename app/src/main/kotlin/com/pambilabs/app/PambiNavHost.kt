@@ -49,6 +49,8 @@ import com.pambilabs.feature.onboarding.OtpDestination
 import com.pambilabs.feature.onboarding.OtpRoute
 import com.pambilabs.feature.onboarding.PhoneDestination
 import com.pambilabs.feature.onboarding.PhoneRoute
+import com.pambilabs.feature.settings.PaymentsDestination
+import com.pambilabs.feature.settings.PaymentsRoute
 import com.pambilabs.feature.settings.SavedAddressesDestination
 import com.pambilabs.feature.settings.SavedAddressesRoute
 import com.pambilabs.feature.settings.SettingsDestination
@@ -144,6 +146,7 @@ fun PambiNavHost(startsOnboarded: Boolean) {
                         onMenu = { scope.launch { drawerState.open() } },
                         onNewChat = { openChat(newChatId(), null) },
                         onOpenTask = { navController.navigate(TaskDestination(it)) },
+                        onOpenPayments = { navController.navigate(PaymentsDestination) },
                     )
                 }
                 composable<TaskDestination> {
@@ -166,7 +169,13 @@ fun PambiNavHost(startsOnboarded: Boolean) {
                 }
                 composable<VaultDestination> { VaultRoute() }
                 composable<SettingsDestination> {
-                    SettingsRoute(onOpenAddresses = { navController.navigate(SavedAddressesDestination) })
+                    SettingsRoute(
+                        onOpenAddresses = { navController.navigate(SavedAddressesDestination) },
+                        onOpenPayments = { navController.navigate(PaymentsDestination) },
+                    )
+                }
+                composable<PaymentsDestination> {
+                    PaymentsRoute(onBack = { navController.popBackStack() })
                 }
                 composable<SavedAddressesDestination> {
                     SavedAddressesRoute(onBack = { navController.popBackStack() })

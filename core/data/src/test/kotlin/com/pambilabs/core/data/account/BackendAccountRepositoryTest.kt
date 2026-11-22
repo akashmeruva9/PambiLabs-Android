@@ -6,6 +6,7 @@ import com.pambilabs.core.data.auth.AuthError
 import com.pambilabs.core.data.auth.AuthResult
 import com.pambilabs.core.data.network.ApiResult
 import com.pambilabs.core.data.network.PlaceDto
+import com.pambilabs.core.data.network.UpiDto
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
@@ -112,5 +113,25 @@ class BackendAccountRepositoryTest {
             assertEquals(AuthResult.Failure(AuthError.Unknown), repo.recordConsents(setOf(ConsentType.TermsAndPrivacy)))
             api.saveName = ApiResult.SignedOut
             assertEquals(AuthResult.Failure(AuthError.Unknown), repo.saveName("Asha"))
+        }
+
+    @Test
+    fun `a UPI ID is checked, sent lower case, and only the masked one comes back`() =
+        runTest {
+            assertEquals(AuthResult.Failure(AuthError.Unknown), repo.saveUpi("not-an-id", UpiApp.PhonePe))
+            assertEquals(emptyList<String>(), api.calls)
+
+            api.upi = ApiResult.Ok(UpiDto(saved = true, upiId = "as•••@ybl", app = "phonepe"))
+            assertEquals(
+                AuthResult.Success(SavedUpi("as•••@ybl", UpiApp.PhonePe)),
+                repo.saveUpi(" Asha@YBL ", UpiApp.PhonePe),
+            )
+            assertEquals(listOf("saveUpi:asha@ybl:phonepe"), api.calls)
+
+            api.upi = ApiResult.Ok(UpiDto(saved = false))
+            assertEquals(AuthResult.Success(null), repo.upi())
+            // An app name this version does not know is "other", not a crash.
+            api.upi = ApiResult.Ok(UpiDto(saved = true, upiId = "as•••@x", app = "newapp"))
+            assertEquals(AuthResult.Success(SavedUpi("as•••@x", UpiApp.Other)), repo.upi())
         }
 }

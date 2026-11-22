@@ -45,4 +45,30 @@
     <string name="addresses_prefilled">Filled in from where you are. Please check it and fix anything that\'s wrong.</string>
     <string name="addresses_prefill_none">Couldn\'t work out the address from your location. Please type it in.</string>
     <string name="addresses_save">Save address</string>
+    <string name="settings_payments">Payments (UPI)</string>
+    <string name="settings_payments_off">Not set up. Tap to add your UPI ID</string>
+
+    <string name="payments_title">Payments</string>
+    <string name="payments_intro">Add your UPI ID once. When Pambi books or orders something for you, it pays with this ID so you don\'t have to type it.</string>
+    <string name="payments_how_title">How paying works</string>
+    <string name="payments_how_1">1. You approve the order and amount in Pambi first.</string>
+    <string name="payments_how_2">2. Pambi enters your UPI ID at the checkout, and the site sends a payment request.</string>
+    <string name="payments_how_3">3. You approve it in your UPI app with your PIN. Pambi never sees your PIN.</string>
+    <string name="payments_which_app">Which UPI app do you use?</string>
+    <string name="payments_app_phonepe">PhonePe</string>
+    <string name="payments_app_gpay">Google Pay</string>
+    <string name="payments_app_paytm">Paytm</string>
+    <string name="payments_app_bhim">BHIM</string>
+    <string name="payments_app_other">Other bank app</string>
+    <string name="payments_upi_label">Your UPI ID</string>
+    <string name="payments_upi_placeholder">name@%1$s</string>
+    <string name="payments_find_it">Find it in %1$s, on your profile page.</string>
+    <string name="payments_upi_invalid">That doesn\'t look like a UPI ID. It looks like name@bank, for example 98xxxxxx10@ybl.</string>
+    <string name="payments_save">Save UPI ID</string>
+    <string name="payments_saving">Saving…</string>
+    <string name="payments_saved_for">Payment requests go to %1$s.</string>
+    <string name="payments_change">Change</string>
+    <string name="payments_cancel">Cancel</string>
+    <string name="payments_remove_title">Remove your UPI ID?</string>
+    <string name="payments_remove_body">Pambi will forget it. You can add it again anytime.</string>
 </resources>

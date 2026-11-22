@@ -110,6 +110,32 @@ internal class OkHttpPambiApi(
                 .build()
         }.discard()
 
+    override suspend fun upi(): ApiResult<UpiDto> =
+        signedIn { token -> get("v1/me/upi", token) }.parse(UpiDto.serializer())
+
+    override suspend fun saveUpi(
+        upiId: String,
+        app: String,
+    ): ApiResult<UpiDto> =
+        signedIn { token ->
+            Request
+                .Builder()
+                .url(url("v1/me/upi"))
+                .header("Authorization", "Bearer $token")
+                .put(json.encode(UpiBody.serializer(), UpiBody(upiId, app)))
+                .build()
+        }.parse(UpiDto.serializer())
+
+    override suspend fun deleteUpi(): ApiResult<Unit> =
+        signedIn { token ->
+            Request
+                .Builder()
+                .url(url("v1/me/upi"))
+                .header("Authorization", "Bearer $token")
+                .delete()
+                .build()
+        }.discard()
+
     override suspend fun profileName(): ApiResult<String> =
         signedIn { token -> get("v1/me", token) }.parse(MeDto.serializer()).map { it.name }
 

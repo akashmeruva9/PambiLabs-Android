@@ -11,6 +11,7 @@ import com.pambilabs.core.data.network.SpokenAudio
 import com.pambilabs.core.data.network.SseEvent
 import com.pambilabs.core.data.network.TaskDto
 import com.pambilabs.core.data.network.TokensDto
+import com.pambilabs.core.data.network.UpiDto
 import com.pambilabs.core.data.session.SessionStore
 import com.pambilabs.core.data.session.StoredSession
 import com.pambilabs.core.data.voice.AudioPlayer
@@ -139,6 +140,26 @@ internal class FakeApi : PambiApi {
     override suspend fun deletePlace(id: String): ApiResult<Unit> {
         calls += "deletePlace:$id"
         return deletePlace
+    }
+
+    var upi: ApiResult<UpiDto> = ApiResult.Ok(UpiDto())
+
+    override suspend fun upi(): ApiResult<UpiDto> {
+        calls += "upi"
+        return upi
+    }
+
+    override suspend fun saveUpi(
+        upiId: String,
+        app: String,
+    ): ApiResult<UpiDto> {
+        calls += "saveUpi:$upiId:$app"
+        return upi
+    }
+
+    override suspend fun deleteUpi(): ApiResult<Unit> {
+        calls += "deleteUpi"
+        return ApiResult.Ok(Unit)
     }
 
     override suspend fun profileName(): ApiResult<String> {

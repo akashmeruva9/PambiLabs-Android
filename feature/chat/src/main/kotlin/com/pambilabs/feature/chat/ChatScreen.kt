@@ -52,6 +52,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pambilabs.core.data.chat.ChatMessage
 import com.pambilabs.core.data.chat.SendState
@@ -64,10 +66,14 @@ fun ChatRoute(
     onMenu: () -> Unit,
     onNewChat: () -> Unit,
     onOpenTask: (taskId: String) -> Unit,
+    onOpenPayments: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ChatViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val showPaymentsPrompt by viewModel.showPaymentsPrompt.collectAsStateWithLifecycle()
+    // Looked at again on coming back, so the card goes once a UPI ID has been saved.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refreshPaymentsPrompt() }
     val context = LocalContext.current
     var explainMic by remember { mutableStateOf(false) }
     val askForMic =
@@ -169,6 +175,9 @@ fun ChatRoute(
         onOpenTask = onOpenTask,
         onMenu = onMenu,
         onNewChat = onNewChat,
+        showPaymentsPrompt = showPaymentsPrompt,
+        onSetUpPayments = onOpenPayments,
+        onPaymentsNotNow = viewModel::onPaymentsPromptDismissed,
         modifier = modifier,
     )
 }
@@ -186,12 +195,22 @@ internal fun ChatScreen(
     onMenu: () -> Unit,
     onNewChat: () -> Unit,
     modifier: Modifier = Modifier,
+    showPaymentsPrompt: Boolean = false,
+    onSetUpPayments: () -> Unit = {},
+    onPaymentsNotNow: () -> Unit = {},
 ) {
     Column(modifier = modifier.fillMaxSize()) {
         Header(onMenu = onMenu, onNewChat = onNewChat)
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             if (state.messages.isEmpty()) {
                 EmptyState(modifier = Modifier.align(Alignment.Center))
+                if (showPaymentsPrompt) {
+                    PaymentsPromptCard(
+                        onSetUp = onSetUpPayments,
+                        onNotNow = onPaymentsNotNow,
+                        modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp),
+                    )
+                }
             } else {
                 MessageList(state.messages, state.isThinking, onRetry, onOpenTask)
             }
@@ -259,6 +278,36 @@ private fun EmptyState(modifier: Modifier = Modifier) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
+    }
+}
+
+/** Offered once: save a UPI ID so Pambi can pay at checkouts without asking for it each time. */
+@Composable
+private fun PaymentsPromptCard(
+    onSetUp: () -> Unit,
+    onNotNow: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+    ) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(stringResource(R.string.chat_payments_title), style = MaterialTheme.typography.titleSmall)
+            Text(
+                stringResource(R.string.chat_payments_body),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = onSetUp, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.chat_payments_set_up))
+                }
+                TextButton(onClick = onNotNow, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.chat_payments_not_now))
+                }
+            }
+        }
     }
 }
 
