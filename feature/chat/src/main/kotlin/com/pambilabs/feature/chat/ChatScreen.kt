@@ -1,7 +1,11 @@
 package com.pambilabs.feature.chat
 
 import android.Manifest
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -173,6 +177,15 @@ fun ChatRoute(
         onSend = { withLocation(viewModel::onSend) },
         onRetry = viewModel::onRetry,
         onOpenTask = onOpenTask,
+        onOpenLink = { url ->
+            // An https link to a merchant opens its app when installed (Android App Links), else the browser.
+            try {
+                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+            } catch (e: ActivityNotFoundException) {
+                Toast.makeText(context, R.string.chat_link_no_app, Toast.LENGTH_LONG).show()
+            }
+        },
+        onQuickReply = { text -> withLocation { viewModel.onQuickReply(text) } },
         onMenu = onMenu,
         onNewChat = onNewChat,
         showPaymentsPrompt = showPaymentsPrompt,
@@ -198,6 +211,8 @@ internal fun ChatScreen(
     showPaymentsPrompt: Boolean = false,
     onSetUpPayments: () -> Unit = {},
     onPaymentsNotNow: () -> Unit = {},
+    onOpenLink: (String) -> Unit = {},
+    onQuickReply: (String) -> Unit = {},
 ) {
     Column(modifier = modifier.fillMaxSize()) {
         Header(onMenu = onMenu, onNewChat = onNewChat)
@@ -212,7 +227,14 @@ internal fun ChatScreen(
                     )
                 }
             } else {
-                MessageList(state.messages, state.isThinking, onRetry, onOpenTask)
+                MessageList(
+                    state.messages,
+                    state.isThinking,
+                    onRetry,
+                    onOpenTask,
+                    onOpenLink = onOpenLink,
+                    onQuickReply = onQuickReply,
+                )
             }
         }
         VoiceNoticeText(state.notice)

@@ -192,6 +192,9 @@ internal class OfflineFirstChatRepository(
                         taskStatus = event.task?.status?.toValue() ?: event.task?.let { TaskStatusValue.WORKING },
                         taskStep = event.task?.currentStep,
                         chatId = event.chatId,
+                        linkUrl = event.linkUrl,
+                        linkLabel = event.linkLabel,
+                        linkKind = event.linkKind,
                     ),
                 )
                 event.task?.let { task ->

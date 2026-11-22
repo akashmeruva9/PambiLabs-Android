@@ -22,6 +22,10 @@ sealed interface RemoteEvent {
         val task: TaskCard?,
         val atMillis: Long,
         val chatId: String = DEFAULT_CHAT_ID,
+        /** The link the backend attached, raw: url, label and kind ("app", "secure"). */
+        val linkUrl: String? = null,
+        val linkLabel: String? = null,
+        val linkKind: String? = null,
     ) : RemoteEvent
 
     /** A reply to say out loud. The text of the same reply has already arrived as a [NewMessage]. */

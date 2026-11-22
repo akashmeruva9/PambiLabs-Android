@@ -292,7 +292,8 @@ class ChatViewModelTest {
     fun `a chat reads and writes only its own conversation, and is the one that is spoken`() =
         runTest {
             coEvery { chat.sendVoice(any(), any()) } returns SendResult.Delivered
-            val vm = ChatViewModel(SavedStateHandle(mapOf("chatId" to "chat-b")), chat, recorder, location, paymentsPrompt)
+            val vm =
+                ChatViewModel(SavedStateHandle(mapOf("chatId" to "chat-b")), chat, recorder, location, paymentsPrompt)
             vm.uiState.test {
                 awaitItem()
                 vm.onInputChanged("hello")

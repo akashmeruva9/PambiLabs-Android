@@ -102,6 +102,8 @@ internal class BackendChatRemote(
             runCatching { json.decodeFromString(StreamMessageDto.serializer(), event.data) }.getOrNull() ?: return
         val text = message.text
         val chatId = message.chat ?: DEFAULT_CHAT_ID
+        // Only web links are opened: a link the backend sends is https (or http on a development build).
+        val link = message.link?.takeIf { it.url.startsWith("https://") || it.url.startsWith("http://") }
         val id = "srv-${event.id ?: clock()}"
         val at = event.id?.toLongOrNull()?.takeIf { it >= MIN_EPOCH_MILLIS } ?: clock()
         val task = (api.latestTask(chatId) as? ApiResult.Ok)?.value
@@ -109,19 +111,41 @@ internal class BackendChatRemote(
         val ref = snapshot.chats[chatId]
         when {
             task != null && ref != null && task.id == ref.taskId -> {
-                emit(RemoteEvent.NewMessage(id, text, task = null, atMillis = at, chatId = chatId))
+                emit(
+                    RemoteEvent.NewMessage(
+                        id,
+                        text,
+                        task = null,
+                        atMillis = at,
+                        chatId = chatId,
+                        link?.url,
+                        link?.label,
+                        link?.kind,
+                    ),
+                )
                 emit(progress(ref.ownerId, task))
             }
 
             task != null && !task.isEnded() -> {
                 val card = TaskCard(task.goal, task.status(), currentStep = null)
-                emit(RemoteEvent.NewMessage(id, text, card, at, chatId))
+                emit(RemoteEvent.NewMessage(id, text, card, at, chatId, link?.url, link?.label, link?.kind))
                 state.write(snapshot.with(chatId, ChatTaskRef(task.id, ownerId = id)))
                 emit(progress(id, task))
             }
 
             else -> {
-                emit(RemoteEvent.NewMessage(id, text, task = null, atMillis = at, chatId = chatId))
+                emit(
+                    RemoteEvent.NewMessage(
+                        id,
+                        text,
+                        task = null,
+                        atMillis = at,
+                        chatId = chatId,
+                        link?.url,
+                        link?.label,
+                        link?.kind,
+                    ),
+                )
             }
         }
         event.id?.let { state.write(state.read().copy(lastEventId = it)) }

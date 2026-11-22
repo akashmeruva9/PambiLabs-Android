@@ -26,10 +26,12 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -47,6 +49,8 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.pambilabs.core.data.chat.ChatMessage
+import com.pambilabs.core.data.chat.LinkKind
+import com.pambilabs.core.data.chat.MessageLink
 import com.pambilabs.core.data.chat.SendState
 import com.pambilabs.core.data.chat.Sender
 import com.pambilabs.core.data.chat.TaskCard
@@ -73,6 +77,8 @@ internal fun MessageList(
     onRetry: (String) -> Unit,
     onOpenTask: (String) -> Unit,
     modifier: Modifier = Modifier,
+    onOpenLink: (String) -> Unit = {},
+    onQuickReply: (String) -> Unit = {},
 ) {
     val listState = rememberLazyListState()
     val lastIndex = messages.lastIndex + if (isThinking) 1 else 0
@@ -97,6 +103,9 @@ internal fun MessageList(
                         (previous == null || previous.sender != Sender.Pambi || previous.isVoiceEcho()),
                 onRetry = onRetry,
                 onOpenTask = onOpenTask,
+                onOpenLink = onOpenLink,
+                // Replies are offered only on the newest message: an old card must not answer a newer question.
+                onQuickReply = if (index == messages.lastIndex) onQuickReply else null,
             )
         }
         if (isThinking) item(key = "thinking") { Thinking() }
@@ -127,6 +136,8 @@ private fun MessageItem(
     showMark: Boolean,
     onRetry: (String) -> Unit,
     onOpenTask: (String) -> Unit,
+    onOpenLink: (String) -> Unit,
+    onQuickReply: ((String) -> Unit)?,
 ) {
     val fromUser = message.sender == Sender.User || message.isVoiceEcho()
     Column(
@@ -141,6 +152,9 @@ private fun MessageItem(
         } else {
             PambiText(message.text, showMark)
         }
+        if (!fromUser) {
+            message.link?.let { LinkActions(it, onOpenLink, onQuickReply) }
+        }
         message.task?.let {
             TaskCardView(it, onClick = { onOpenTask(message.id) }, modifier = Modifier.padding(top = 10.dp))
         }
@@ -149,6 +163,35 @@ private fun MessageItem(
 }
 
 /** The user's words: a cream bubble on the dark theme (the website's "bone"), right-aligned. */
+/**
+ * The button under a message that opens the merchant's app (on the cart Pambi filled) or the secure page. For a cart
+ * handed to the merchant's app, the newest message also offers the two answers Pambi is waiting for.
+ */
+@Composable
+private fun LinkActions(
+    link: MessageLink,
+    onOpenLink: (String) -> Unit,
+    onQuickReply: ((String) -> Unit)?,
+) {
+    Column(modifier = Modifier.padding(start = 36.dp, top = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Button(onClick = { onOpenLink(link.url) }, modifier = Modifier.heightIn(min = 48.dp)) {
+            Text(link.label.ifBlank { stringResource(R.string.chat_link_open) })
+        }
+        if (link.kind == LinkKind.MerchantApp && onQuickReply != null) {
+            val paid = stringResource(R.string.chat_handoff_paid)
+            val notBuying = stringResource(R.string.chat_handoff_not_buying)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { onQuickReply(paid) }, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text(paid)
+                }
+                TextButton(onClick = { onQuickReply(notBuying) }, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text(notBuying)
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun UserBubble(
     text: String,

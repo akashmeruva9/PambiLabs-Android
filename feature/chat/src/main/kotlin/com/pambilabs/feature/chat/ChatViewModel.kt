@@ -195,6 +195,12 @@ class ChatViewModel
             chat.setActiveChat(null)
         }
 
+        /** A one-tap answer, such as "I've paid" after paying in the merchant's app. */
+        fun onQuickReply(text: String) {
+            chat.stopSpeaking()
+            send(text)
+        }
+
         private fun send(text: String) {
             viewModelScope.launch { chat.send(chatId, text) }
         }

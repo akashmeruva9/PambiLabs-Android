@@ -18,6 +18,19 @@ internal fun ChatMessageEntity.toModel() =
                 else -> SendState.Sent
             },
         createdAtMillis = createdAtMillis,
+        link =
+            linkUrl?.let { url ->
+                MessageLink(
+                    url = url,
+                    label = linkLabel.orEmpty(),
+                    kind =
+                        when (linkKind) {
+                            "app" -> LinkKind.MerchantApp
+                            "secure" -> LinkKind.SecurePage
+                            else -> LinkKind.Other
+                        },
+                )
+            },
         task =
             taskTitle?.let {
                 TaskCard(

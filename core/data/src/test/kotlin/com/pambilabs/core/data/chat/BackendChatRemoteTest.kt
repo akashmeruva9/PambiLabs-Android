@@ -131,6 +131,35 @@ class BackendChatRemoteTest {
         }
 
     @Test
+    fun `a reply can carry a link button, and only web links are kept`() =
+        runTest {
+            api.latestTask = ApiResult.Ok(task("succeeded"))
+            api.streams +=
+                streamOf(
+                    SseEvent(
+                        "1900000000001",
+                        "message",
+                        """{"text":"Your cart is ready.","link":{"url":"https://www.amazon.in/gp/cart/view.html","label":"Open Amazon","kind":"app"}}""",
+                    ),
+                    SseEvent(
+                        "1900000000002",
+                        "message",
+                        """{"text":"Odd link","link":{"url":"intent://evil#Intent;end","label":"Open","kind":"app"}}""",
+                    ),
+                )
+
+            remote().events.test {
+                val first = awaitItem() as RemoteEvent.NewMessage
+                assertEquals("https://www.amazon.in/gp/cart/view.html", first.linkUrl)
+                assertEquals("Open Amazon", first.linkLabel)
+                assertEquals("app", first.linkKind)
+                val second = awaitItem() as RemoteEvent.NewMessage
+                assertNull(second.linkUrl)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
     fun `a quote becomes the approval prompt carrying the hash to sign`() =
         runTest {
             api.latestTask = ApiResult.Ok(task("waiting_approval", approval()))

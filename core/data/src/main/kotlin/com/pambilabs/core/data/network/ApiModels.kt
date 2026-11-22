@@ -58,6 +58,13 @@ internal data class SpokenDto(
 )
 
 @Serializable
+internal data class StreamLinkDto(
+    val url: String = "",
+    val label: String = "",
+    val kind: String = "",
+)
+
+@Serializable
 internal data class MeDto(
     val name: String = "",
 )
@@ -114,6 +121,8 @@ internal data class StreamMessageDto(
     val text: String = "",
     /** Which chat the reply belongs to; absent for the original conversation. */
     val chat: String? = null,
+    /** A button to show under the message; absent on most. */
+    val link: StreamLinkDto? = null,
 )
 
 @Serializable

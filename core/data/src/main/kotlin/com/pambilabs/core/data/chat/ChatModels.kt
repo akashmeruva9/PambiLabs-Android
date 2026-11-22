@@ -35,4 +35,23 @@ data class ChatMessage(
     val sendState: SendState,
     val createdAtMillis: Long,
     val task: TaskCard? = null,
+    val link: MessageLink? = null,
+)
+
+/** What a link under one of Pambi's messages opens. */
+enum class LinkKind {
+    /** The merchant's own app, on the cart Pambi filled: the user reviews and pays there. */
+    MerchantApp,
+
+    /** The secure page where the user operates the task's browser themselves. */
+    SecurePage,
+
+    /** A value from a newer backend: shown as a plain link. */
+    Other,
+}
+
+data class MessageLink(
+    val url: String,
+    val label: String,
+    val kind: LinkKind,
 )
