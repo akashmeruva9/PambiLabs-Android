@@ -5,10 +5,10 @@ import androidx.room.Database
 import androidx.room.RoomDatabase
 
 @Database(
-    entities = [ChatMessageEntity::class, TaskEntity::class, TaskStepEntity::class],
-    version = 2,
+    entities = [ChatEntity::class, ChatMessageEntity::class, TaskEntity::class, TaskStepEntity::class],
+    version = 3,
     exportSchema = true,
-    autoMigrations = [AutoMigration(from = 1, to = 2)],
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
 )
 abstract class PambiDatabase : RoomDatabase() {
     abstract fun chatMessageDao(): ChatMessageDao

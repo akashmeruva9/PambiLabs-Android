@@ -1,8 +1,13 @@
 package com.pambilabs.core.data.chat
 
+import com.pambilabs.core.data.FakePlayer
+import com.pambilabs.core.data.FakeSpeakReplies
 import com.pambilabs.core.data.network.NetworkMonitor
+import com.pambilabs.core.data.voice.Recording
+import com.pambilabs.core.database.ChatEntity
 import com.pambilabs.core.database.ChatMessageDao
 import com.pambilabs.core.database.ChatMessageEntity
+import com.pambilabs.core.database.ChatSummaryRow
 import com.pambilabs.core.database.SendStateValue
 import com.pambilabs.core.database.SenderValue
 import com.pambilabs.core.database.TaskDao
@@ -12,6 +17,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.TestScope
@@ -24,8 +30,76 @@ import org.junit.jupiter.api.Test
 private class InMemoryDao : ChatMessageDao {
     val rows = MutableStateFlow<List<ChatMessageEntity>>(emptyList())
 
-    override fun observeAll(): Flow<List<ChatMessageEntity>> =
-        rows.map { it.sortedWith(compareBy({ r -> r.createdAtMillis }, { r -> r.id })) }
+    val chatRows = MutableStateFlow<List<ChatEntity>>(emptyList())
+    val deletedTasksOf = mutableListOf<String>()
+
+    override fun observe(chatId: String): Flow<List<ChatMessageEntity>> =
+        rows.map { all ->
+            all.filter { it.chatId == chatId }.sortedWith(compareBy({ r -> r.createdAtMillis }, { r -> r.id }))
+        }
+
+    override fun observeChats(): Flow<List<ChatSummaryRow>> =
+        combine(rows, chatRows) { messages, chats ->
+            chats
+                .map { c ->
+                    val mine =
+                        messages.filter { it.chatId == c.id }.sortedWith(
+                            compareBy({ it.createdAtMillis }, { it.id }),
+                        )
+                    ChatSummaryRow(
+                        c.id,
+                        c.title,
+                        c.updatedAtMillis,
+                        mine.lastOrNull()?.text,
+                        mine.lastOrNull { it.taskStatus != null }?.taskStatus,
+                    )
+                }.sortedWith(compareByDescending<ChatSummaryRow> { it.updatedAtMillis }.thenByDescending { it.id })
+        }
+
+    override suspend fun insertChatIfMissing(chat: ChatEntity) {
+        if (chatRows.value.none { it.id == chat.id }) chatRows.value = chatRows.value + chat
+    }
+
+    override suspend fun touchChat(
+        id: String,
+        atMillis: Long,
+    ) {
+        chatRows.value = chatRows.value.map { if (it.id == id) it.copy(updatedAtMillis = atMillis) else it }
+    }
+
+    override suspend fun setTitleIfEmpty(
+        id: String,
+        title: String,
+    ) {
+        chatRows.value = chatRows.value.map { if (it.id == id && it.title.isEmpty()) it.copy(title = title) else it }
+    }
+
+    override suspend fun messageCount(chatId: String) = rows.value.count { it.chatId == chatId }
+
+    override suspend fun firstUserText(chatId: String) =
+        rows.value
+            .filter { it.chatId == chatId && it.sender == SenderValue.USER }
+            .minWithOrNull(compareBy({ it.createdAtMillis }, { it.id }))
+            ?.text
+
+    override suspend fun lastActivity(chatId: String) =
+        rows.value.filter { it.chatId == chatId }.maxOfOrNull { it.createdAtMillis }
+
+    override suspend fun deleteTasksOf(chatId: String) {
+        deletedTasksOf += chatId
+    }
+
+    override suspend fun deleteMessages(chatId: String) {
+        rows.value = rows.value.filterNot { it.chatId == chatId }
+    }
+
+    override suspend fun deleteChat(chatId: String) {
+        chatRows.value = chatRows.value.filterNot { it.id == chatId }
+    }
+
+    override suspend fun clearChats() {
+        chatRows.value = emptyList()
+    }
 
     override suspend fun upsert(message: ChatMessageEntity) {
         rows.value = rows.value.filterNot { it.id == message.id } + message
@@ -111,11 +185,32 @@ private class ScriptedRemote : ChatRemote {
     val incoming = MutableSharedFlow<RemoteEvent>(extraBufferCapacity = 8)
     override val events: Flow<RemoteEvent> = incoming
 
+    val chatsSentTo = mutableListOf<String>()
+    val deletedChats = mutableListOf<String>()
+    var deleteResult: SendResult = SendResult.Delivered
+
+    override suspend fun deleteChat(chatId: String): SendResult {
+        deletedChats += chatId
+        return deleteResult
+    }
+
     override suspend fun send(
         messageId: String,
         text: String,
+        chatId: String,
     ): SendResult {
+        chatsSentTo += chatId
         sent += text
+        return if (results.isEmpty()) SendResult.Delivered else results.removeAt(0)
+    }
+
+    override suspend fun sendVoice(
+        messageId: String,
+        audio: ByteArray,
+        mimeType: String,
+        chatId: String,
+    ): SendResult {
+        sent += "voice:$mimeType:${audio.size}"
         return if (results.isEmpty()) SendResult.Delivered else results.removeAt(0)
     }
 
@@ -140,19 +235,27 @@ class ChatRepositoryTest {
     private val remote = ScriptedRemote()
     private var ids = 0
     private var now = 0L
+    private val player = FakePlayer()
+    private val speakReplies = FakeSpeakReplies()
 
     private fun TestScope.repository(network: FakeNetwork) =
         OfflineFirstChatRepository(
             dao = dao,
             taskDao = taskDao,
             remote = remote,
+            player = player,
+            speakReplies = speakReplies,
             network = network,
             scope = backgroundScope,
             clock = { ++now },
             newId = { "m${++ids}" },
         )
 
-    private suspend fun OfflineFirstChatRepository.states() = messages().first().map { it.text to it.sendState }
+    private suspend fun OfflineFirstChatRepository.states() =
+        messages(DEFAULT_CHAT).first().map {
+            it.text to
+                it.sendState
+        }
 
     @Test
     fun `message sent offline is saved as pending and not delivered`() =
@@ -160,7 +263,7 @@ class ChatRepositoryTest {
             val repo = repository(FakeNetwork(initial = false))
             runCurrent()
 
-            repo.send("Order food")
+            repo.send(DEFAULT_CHAT, "Order food")
 
             assertEquals(listOf("Order food" to SendState.Pending), repo.states())
             assertEquals(emptyList<String>(), remote.sent)
@@ -172,8 +275,8 @@ class ChatRepositoryTest {
             val network = FakeNetwork(initial = false)
             val repo = repository(network)
             runCurrent()
-            repo.send("first")
-            repo.send("second")
+            repo.send(DEFAULT_CHAT, "first")
+            repo.send(DEFAULT_CHAT, "second")
 
             network.online.value = true
             runCurrent()
@@ -188,7 +291,7 @@ class ChatRepositoryTest {
             val repo = repository(FakeNetwork(initial = true))
             runCurrent()
 
-            repo.send("Book a bus")
+            repo.send(DEFAULT_CHAT, "Book a bus")
 
             assertEquals(listOf("Book a bus" to SendState.Sent), repo.states())
         }
@@ -199,8 +302,8 @@ class ChatRepositoryTest {
             val repo = repository(FakeNetwork(initial = true))
             runCurrent()
 
-            repo.send("   ")
-            repo.send("  hi  ")
+            repo.send(DEFAULT_CHAT, "   ")
+            repo.send(DEFAULT_CHAT, "  hi  ")
 
             assertEquals(listOf("hi" to SendState.Sent), repo.states())
         }
@@ -212,7 +315,7 @@ class ChatRepositoryTest {
             runCurrent()
             remote.results = mutableListOf(SendResult.Retryable)
 
-            repo.send("first")
+            repo.send(DEFAULT_CHAT, "first")
 
             assertEquals(listOf("first" to SendState.Pending), repo.states())
         }
@@ -224,7 +327,7 @@ class ChatRepositoryTest {
             runCurrent()
             remote.results = mutableListOf(SendResult.Rejected)
 
-            repo.send("bad")
+            repo.send(DEFAULT_CHAT, "bad")
             assertEquals(listOf("bad" to SendState.Failed), repo.states())
 
             repo.retry("m1")
@@ -232,11 +335,50 @@ class ChatRepositoryTest {
         }
 
     @Test
+    fun `a recording is sent at once and not kept for later`() =
+        runTest {
+            val repo = repository(FakeNetwork(initial = true))
+            val recording = Recording(ByteArray(4), "audio/mp4", 2_000)
+
+            assertEquals(SendResult.Delivered, repo.sendVoice(DEFAULT_CHAT, recording))
+            remote.results += SendResult.Retryable
+            assertEquals(SendResult.Retryable, repo.sendVoice(DEFAULT_CHAT, recording))
+
+            assertEquals(listOf("voice:audio/mp4:4", "voice:audio/mp4:4"), remote.sent)
+            // Nothing was put in the outbox or the conversation.
+            assertEquals(emptyList<ChatMessage>(), repo.messages(DEFAULT_CHAT).first())
+        }
+
+    @Test
+    fun `a spoken reply is played, unless the user turned that off`() =
+        runTest {
+            repository(FakeNetwork(initial = true)).setActiveChat(DEFAULT_CHAT)
+            runCurrent()
+
+            remote.incoming.emit(RemoteEvent.Spoken(ByteArray(7), "audio/wav"))
+            runCurrent()
+            assertEquals(listOf(7 to "audio/wav"), player.played)
+
+            speakReplies.on = false
+            remote.incoming.emit(RemoteEvent.Spoken(ByteArray(9), "audio/wav"))
+            runCurrent()
+            assertEquals(1, player.played.size)
+        }
+
+    @Test
+    fun `stopping speech stops the player`() =
+        runTest {
+            repository(FakeNetwork(initial = true)).stopSpeaking()
+
+            assertEquals(1, player.stops)
+        }
+
+    @Test
     fun `retry ignores messages that did not fail`() =
         runTest {
             val repo = repository(FakeNetwork(initial = true))
             runCurrent()
-            repo.send("ok")
+            repo.send(DEFAULT_CHAT, "ok")
 
             repo.retry("m1")
 
@@ -269,7 +411,7 @@ class ChatRepositoryTest {
             remote.incoming.emit(RemoteEvent.TaskProgress("p1", TaskStatus.Done, "Found 5 buses"))
             runCurrent()
 
-            val message = repo.messages().first().single()
+            val message = repo.messages(DEFAULT_CHAT).first().single()
             assertEquals(Sender.Pambi, message.sender)
             assertEquals(TaskStatus.Done, message.task?.status)
             assertEquals("Found 5 buses", message.task?.currentStep)
@@ -286,7 +428,7 @@ class ChatRepositoryTest {
 
             assertNull(
                 repo
-                    .messages()
+                    .messages(DEFAULT_CHAT)
                     .first()
                     .single()
                     .task,
@@ -328,5 +470,146 @@ class ChatRepositoryTest {
             assertEquals("needs_you", task?.status)
             assertEquals(true, task?.promptJson?.contains("choice"))
             assertEquals(listOf("Searching…", "Pick one"), taskDao.steps.value.map { it.text })
+        }
+
+    @Test
+    fun `chats keep their own messages, and each is listed with its title and last words`() =
+        runTest {
+            val repo = repository(FakeNetwork(initial = true))
+            runCurrent()
+
+            repo.send("chat-a", "order biryani from Imperio")
+            repo.send("chat-b", "book a bus to Pune")
+            repo.send("chat-a", "no onions")
+
+            assertEquals(
+                listOf("order biryani from Imperio", "no onions"),
+                repo.messages("chat-a").first().map { it.text },
+            )
+            assertEquals(listOf("book a bus to Pune"), repo.messages("chat-b").first().map { it.text })
+            assertEquals(
+                listOf("chat-a", "chat-b", "chat-a"),
+                remote.chatsSentTo,
+                "in the order written, each to its own chat",
+            )
+
+            val list = repo.chats().first()
+            assertEquals(listOf("chat-a", "chat-b"), list.map { it.id }, "the most recently used first")
+            assertEquals("order biryani from Imperio", list[0].title)
+            assertEquals("no onions", list[0].lastText)
+            assertEquals("book a bus to Pune", list[1].title)
+        }
+
+    @Test
+    fun `a reply lands in its own chat, and work going on in the background shows in the list`() =
+        runTest {
+            val repo = repository(FakeNetwork(initial = true))
+            runCurrent()
+            repo.send("chat-a", "order food")
+            repo.send("chat-b", "hello")
+
+            remote.incoming.emit(
+                RemoteEvent.NewMessage(
+                    id = "srv-1",
+                    text = "Looking for biryani",
+                    task = TaskCard("order food", TaskStatus.Working, null),
+                    atMillis = 5_000,
+                    chatId = "chat-a",
+                ),
+            )
+            runCurrent()
+
+            assertEquals(listOf("order food", "Looking for biryani"), repo.messages("chat-a").first().map { it.text })
+            assertEquals(listOf("hello"), repo.messages("chat-b").first().map { it.text })
+            val list = repo.chats().first().associateBy { it.id }
+            assertEquals(TaskStatus.Working, list.getValue("chat-a").status)
+            assertNull(list.getValue("chat-b").status)
+
+            remote.incoming.emit(RemoteEvent.TaskProgress("srv-1", TaskStatus.NeedsYou, step = null))
+            runCurrent()
+            assertEquals(
+                TaskStatus.NeedsYou,
+                repo
+                    .chats()
+                    .first()
+                    .first { it.id == "chat-a" }
+                    .status,
+            )
+        }
+
+    @Test
+    fun `a reply for a chat started on another device makes its entry in the list`() =
+        runTest {
+            val repo = repository(FakeNetwork(initial = true))
+            runCurrent()
+
+            remote.incoming.emit(
+                RemoteEvent.NewMessage("srv-9", "Done!", task = null, atMillis = 9_000, chatId = "elsewhere"),
+            )
+            runCurrent()
+
+            val chat = repo.chats().first().single()
+            assertEquals("elsewhere", chat.id)
+            assertEquals("", chat.title)
+            assertEquals("Done!", chat.lastText)
+        }
+
+    @Test
+    fun `only the chat on screen is read aloud`() =
+        runTest {
+            val repo = repository(FakeNetwork(initial = true))
+            runCurrent()
+            repo.setActiveChat("chat-a")
+
+            remote.incoming.emit(RemoteEvent.Spoken(ByteArray(3), "audio/mpeg", chatId = "chat-b"))
+            runCurrent()
+            assertEquals(0, player.played.size, "a reply for another chat waits for the user to open it")
+
+            remote.incoming.emit(RemoteEvent.Spoken(ByteArray(4), "audio/mpeg", chatId = "chat-a"))
+            runCurrent()
+            assertEquals(listOf(4 to "audio/mpeg"), player.played)
+
+            repo.setActiveChat(null)
+            remote.incoming.emit(RemoteEvent.Spoken(ByteArray(5), "audio/mpeg", chatId = "chat-a"))
+            runCurrent()
+            assertEquals(1, player.played.size)
+        }
+
+    @Test
+    fun `deleting a chat removes it here once the backend agrees, and not while its work is running`() =
+        runTest {
+            val repo = repository(FakeNetwork(initial = true))
+            runCurrent()
+            repo.send("chat-a", "order food")
+            repo.send("chat-b", "hello")
+
+            remote.deleteResult = SendResult.Rejected
+            assertEquals(DeleteResult.Busy, repo.deleteChat("chat-a"))
+            assertEquals(2, repo.chats().first().size, "nothing was removed")
+
+            remote.deleteResult = SendResult.Retryable
+            assertEquals(DeleteResult.Offline, repo.deleteChat("chat-a"))
+            assertEquals(2, repo.chats().first().size)
+
+            remote.deleteResult = SendResult.Delivered
+            assertEquals(DeleteResult.Deleted, repo.deleteChat("chat-a"))
+            assertEquals(listOf("chat-b"), repo.chats().first().map { it.id })
+            assertEquals(emptyList<ChatMessage>(), repo.messages("chat-a").first())
+            assertEquals(listOf("chat-b"), repo.messages("chat-b").first().map { "chat-b" })
+        }
+
+    @Test
+    fun `the conversation from before there were chats is listed, titled by what was first asked`() =
+        runTest {
+            dao.upsert(ChatMessageEntity("old-1", SenderValue.USER, "order my usual biryani", SendStateValue.SENT, 100))
+            dao.upsert(ChatMessageEntity("old-2", SenderValue.PAMBI, "Done!", SendStateValue.SENT, 200))
+
+            val repo = repository(FakeNetwork(initial = true))
+            runCurrent()
+
+            val chat = repo.chats().first().single()
+            assertEquals("default", chat.id)
+            assertEquals("order my usual biryani", chat.title)
+            assertEquals("Done!", chat.lastText)
         }
 }

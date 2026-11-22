@@ -1,5 +1,6 @@
 package com.pambilabs.core.database
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
@@ -25,6 +26,31 @@ object TaskStatusValue {
     const val CANCELLED = "cancelled"
 }
 
+/** The id of the conversation that existed before there were several, and still has its own place in the list. */
+const val DEFAULT_CHAT_ID = "default"
+
+/** One conversation. Its work runs on the backend beside any other chat's. */
+@Entity(tableName = "chats")
+data class ChatEntity(
+    /** Chosen on the phone (a UUID), so a chat can be started offline; the backend creates its side on first use. */
+    @PrimaryKey val id: String,
+    /** The first thing the user asked. Empty until then. */
+    val title: String,
+    val createdAtMillis: Long,
+    /** The last message in either direction; the list is ordered by it. */
+    val updatedAtMillis: Long,
+)
+
+/** A chat as the list needs it: its last words and what its work is doing. */
+data class ChatSummaryRow(
+    val id: String,
+    val title: String,
+    val updatedAtMillis: Long,
+    val lastText: String?,
+    /** The status of the newest task card in the chat, if it has any. */
+    val taskStatus: String?,
+)
+
 @Entity(tableName = "chat_messages")
 data class ChatMessageEntity(
     /** Client-generated, also used as the Idempotency-Key when the message is sent, so retries are safe. */
@@ -37,4 +63,6 @@ data class ChatMessageEntity(
     val taskTitle: String? = null,
     val taskStatus: String? = null,
     val taskStep: String? = null,
+    /** Which chat the message belongs to. Messages from before there were chats are in [DEFAULT_CHAT_ID]. */
+    @ColumnInfo(defaultValue = DEFAULT_CHAT_ID) val chatId: String = DEFAULT_CHAT_ID,
 )

@@ -2,6 +2,7 @@ package com.pambilabs.core.data.chat
 
 import app.cash.turbine.test
 import com.pambilabs.core.data.FakeApi
+import com.pambilabs.core.data.FakeLocation
 import com.pambilabs.core.data.MemorySessionStore
 import com.pambilabs.core.data.MemoryStreamState
 import com.pambilabs.core.data.network.ApiResult
@@ -20,6 +21,7 @@ import kotlinx.serialization.json.Json
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -29,6 +31,7 @@ class BackendChatRemoteTest {
     private val state = MemoryStreamState()
     private val online = MutableStateFlow(true)
     private val retries = mutableListOf<Int>()
+    private val locations = FakeLocation()
 
     private fun remote() =
         BackendChatRemote(
@@ -39,6 +42,7 @@ class BackendChatRemoteTest {
             online = online,
             clock = { 1_900_000_000_000L },
             json = Json { ignoreUnknownKeys = true },
+            locations = locations,
             waitBeforeRetry = { retries += it },
         )
 
@@ -86,13 +90,17 @@ class BackendChatRemoteTest {
                 assertEquals(TaskStatus.Working, progress.status)
                 cancelAndIgnoreRemainingEvents()
             }
-            assertEquals(StreamSnapshot("1900000000001", "task-1", "srv-1900000000001"), state.snapshot)
+            assertEquals(
+                StreamSnapshot("1900000000001", mapOf("default" to ChatTaskRef("task-1", "srv-1900000000001"))),
+                state.snapshot,
+            )
         }
 
     @Test
     fun `a later reply for the same task updates that card instead of making a new one`() =
         runTest {
-            state.snapshot = StreamSnapshot("1900000000001", "task-1", "srv-1900000000001")
+            state.snapshot =
+                StreamSnapshot("1900000000001", mapOf("default" to ChatTaskRef("task-1", "srv-1900000000001")))
             api.latestTask = ApiResult.Ok(task("succeeded"))
             api.streams += streamOf(reply("1900000000009", "Your order is placed."))
 
@@ -138,6 +146,140 @@ class BackendChatRemoteTest {
                 assertEquals("srv-1900000000002", request.taskId)
                 cancelAndIgnoreRemainingEvents()
             }
+        }
+
+    @Test
+    fun `a spoken reply is fetched and handed over after its text`() =
+        runTest {
+            api.streams +=
+                streamOf(
+                    reply("1900000000001", "Done."),
+                    SseEvent("1900000000002", "audio", """{"id":"spk-1","mime":"audio/wav"}"""),
+                )
+
+            remote().events.test {
+                assertEquals("Done.", (awaitItem() as RemoteEvent.NewMessage).text)
+                val spoken = awaitItem() as RemoteEvent.Spoken
+                assertEquals(3, spoken.audio.size)
+                assertEquals("audio/wav", spoken.mimeType)
+                cancelAndIgnoreRemainingEvents()
+            }
+            assertTrue(api.calls.contains("spoken:spk-1"))
+        }
+
+    @Test
+    fun `a spoken reply that cannot be fetched, or cannot be read, is skipped`() =
+        runTest {
+            api.spoken = ApiResult.Failure(404, "http_404")
+            api.streams +=
+                streamOf(
+                    SseEvent("1900000000002", "audio", """{"id":"spk-gone"}"""),
+                    SseEvent("1900000000003", "audio", "not json"),
+                    reply("1900000000004", "Still here."),
+                )
+
+            remote().events.test {
+                assertEquals("Still here.", (awaitItem() as RemoteEvent.NewMessage).text)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    private fun taskIn(
+        id: String,
+        state: String,
+        goal: String,
+    ) = TaskDto(id = id, state = state, goal = goal)
+
+    @Test
+    fun `replies are filed under the chat the backend names, and each chat has its own task card`() =
+        runTest {
+            api.latestTasks["chat-a"] = ApiResult.Ok(taskIn("task-a", "running", "order food"))
+            api.latestTasks["chat-b"] = ApiResult.Ok(taskIn("task-b", "running", "book a bus"))
+            api.streams +=
+                streamOf(
+                    SseEvent("1900000000001", "message", """{"text":"Looking for biryani","chat":"chat-a"}"""),
+                    SseEvent("1900000000002", "message", """{"text":"Checking buses","chat":"chat-b"}"""),
+                )
+
+            remote().events.test {
+                val first = awaitItem() as RemoteEvent.NewMessage
+                assertEquals("chat-a", first.chatId)
+                assertEquals("order food", first.task?.title)
+                awaitItem() // chat-a's task progress
+                val second = awaitItem() as RemoteEvent.NewMessage
+                assertEquals("chat-b", second.chatId)
+                assertEquals("book a bus", second.task?.title)
+                cancelAndIgnoreRemainingEvents()
+            }
+            assertEquals(listOf("chat-a", "chat-b"), api.latestTaskAsked.filter { it.startsWith("chat-") }.take(2))
+            // Each chat remembers which of its messages carries its own task's card.
+            assertEquals(
+                mapOf(
+                    "chat-a" to ChatTaskRef("task-a", "srv-1900000000001"),
+                    "chat-b" to ChatTaskRef("task-b", "srv-1900000000002"),
+                ),
+                state.snapshot.chats,
+            )
+        }
+
+    @Test
+    fun `a task left running in a chat is brought up to date when the app reconnects`() =
+        runTest {
+            state.snapshot =
+                StreamSnapshot(
+                    chats =
+                        mapOf(
+                            "chat-a" to ChatTaskRef("task-a", "srv-a"),
+                            "chat-b" to ChatTaskRef("task-b", "srv-b"),
+                        ),
+                )
+            api.latestTasks["chat-a"] = ApiResult.Ok(taskIn("task-a", "succeeded", "order food"))
+            api.latestTasks["chat-b"] = ApiResult.Ok(taskIn("task-other", "running", "something newer"))
+            api.streams += streamOf()
+
+            remote().events.test {
+                // chat-a finished while the app was away; chat-b's task is a different one, so it is left alone.
+                val progress = awaitItem() as RemoteEvent.TaskProgress
+                assertEquals("srv-a", progress.messageId)
+                assertEquals(TaskStatus.Done, progress.status)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `a message and a recording go to the chat they were written in`() =
+        runTest {
+            val remote = remote()
+            remote.send("m1", "order food", "chat-a")
+            assertEquals("chat-a", api.lastChat)
+            remote.sendVoice("v1", ByteArray(2), "audio/mp4", "chat-b")
+            assertEquals("chat-b", api.lastChat)
+        }
+
+    @Test
+    fun `cancelling finds the chat from the card, and deleting a chat that is gone is fine`() =
+        runTest {
+            state.snapshot =
+                StreamSnapshot(
+                    chats =
+                        mapOf(
+                            "chat-a" to ChatTaskRef("task-a", "srv-a"),
+                            "chat-b" to ChatTaskRef("task-b", "srv-b"),
+                        ),
+                )
+            val remote = remote()
+
+            assertEquals(SendResult.Delivered, remote.cancelTask("srv-b"))
+            assertEquals(listOf("cancel:task-b"), api.calls)
+
+            api.deleteChat = ApiResult.Failure(404, "http_404")
+            assertEquals(SendResult.Delivered, remote.deleteChat("chat-a"))
+            api.deleteChat = ApiResult.Failure(409, "http_409")
+            assertEquals(SendResult.Rejected, remote.deleteChat("chat-a"))
+            api.deleteChat = ApiResult.Offline
+            assertEquals(SendResult.Retryable, remote.deleteChat("chat-a"))
+            // The original conversation was never a chat on the backend.
+            assertEquals(SendResult.Delivered, remote.deleteChat("default"))
         }
 
     @Test
@@ -214,6 +356,35 @@ class BackendChatRemoteTest {
         }
 
     @Test
+    fun `a message and a recording carry where the phone is, when it can say`() =
+        runTest {
+            val remote = remote()
+            remote.send("m1", "order food")
+            assertEquals(locations.at, api.lastLocation)
+
+            remote.sendVoice("v1", ByteArray(3), "audio/mp4")
+            assertEquals(locations.at, api.lastLocation)
+
+            // Location switched off: the message still goes, with no position.
+            locations.permitted = false
+            assertEquals(SendResult.Delivered, remote.send("m2", "order food"))
+            assertNull(api.lastLocation)
+        }
+
+    @Test
+    fun `a spoken message goes out with its type, and the answer is mapped like a typed one`() =
+        runTest {
+            val remote = remote()
+            assertEquals(SendResult.Delivered, remote.sendVoice("v1", ByteArray(5), "audio/mp4"))
+            assertEquals(listOf("voice:v1:5:audio/mp4"), api.calls)
+
+            api.sendVoice = ApiResult.Offline
+            assertEquals(SendResult.Retryable, remote.sendVoice("v2", ByteArray(5), "audio/mp4"))
+            api.sendVoice = ApiResult.Failure(415, "http_415")
+            assertEquals(SendResult.Rejected, remote.sendVoice("v3", ByteArray(5), "audio/mp4"))
+        }
+
+    @Test
     fun `approving sends the device id and the signature`() =
         runTest {
             val result = remote().approve("srv-1", "appr-1", "c2ln")
@@ -246,7 +417,7 @@ class BackendChatRemoteTest {
     @Test
     fun `cancelling resolves the app's task id to the backend's`() =
         runTest {
-            state.snapshot = StreamSnapshot(taskId = "task-1", ownerId = "srv-1")
+            state.snapshot = StreamSnapshot(chats = mapOf("default" to ChatTaskRef("task-1", "srv-1")))
             val remote = remote()
 
             assertEquals(SendResult.Delivered, remote.cancelTask("srv-1"))

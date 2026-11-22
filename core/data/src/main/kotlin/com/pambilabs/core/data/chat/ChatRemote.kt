@@ -1,6 +1,7 @@
 package com.pambilabs.core.data.chat
 
 import com.pambilabs.core.data.task.TaskPrompt
+import com.pambilabs.core.database.DEFAULT_CHAT_ID
 import kotlinx.coroutines.flow.Flow
 
 sealed interface SendResult {
@@ -20,6 +21,14 @@ sealed interface RemoteEvent {
         val text: String,
         val task: TaskCard?,
         val atMillis: Long,
+        val chatId: String = DEFAULT_CHAT_ID,
+    ) : RemoteEvent
+
+    /** A reply to say out loud. The text of the same reply has already arrived as a [NewMessage]. */
+    class Spoken(
+        val audio: ByteArray,
+        val mimeType: String,
+        val chatId: String = DEFAULT_CHAT_ID,
     ) : RemoteEvent
 
     /** [prompt] replaces whatever the task was waiting for; null means it is not waiting for anything. */
@@ -38,7 +47,19 @@ interface ChatRemote {
     suspend fun send(
         messageId: String,
         text: String,
+        chatId: String = DEFAULT_CHAT_ID,
     ): SendResult
+
+    /** A spoken message; the backend hears it in whatever Indian language it is in. */
+    suspend fun sendVoice(
+        messageId: String,
+        audio: ByteArray,
+        mimeType: String,
+        chatId: String = DEFAULT_CHAT_ID,
+    ): SendResult
+
+    /** Removes a chat on the backend. Delivered also when it was already gone; Rejected while its work is running. */
+    suspend fun deleteChat(chatId: String): SendResult
 
     /** All task actions are idempotent: repeating one with the same arguments changes nothing. */
     suspend fun chooseOption(

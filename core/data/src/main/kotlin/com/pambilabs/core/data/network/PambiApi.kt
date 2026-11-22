@@ -1,5 +1,7 @@
 package com.pambilabs.core.data.network
 
+import com.pambilabs.core.data.location.DeviceLocation
+import com.pambilabs.core.database.DEFAULT_CHAT_ID
 import kotlinx.coroutines.flow.Flow
 
 /** The outcome of one backend call. Nothing here ever carries user data in its text. */
@@ -26,6 +28,12 @@ internal class StreamException(
     val result: ApiResult<Nothing>,
 ) : Exception("stream failed")
 
+/** A spoken reply: the audio and its type ("audio/wav"). */
+internal class SpokenAudio(
+    val bytes: ByteArray,
+    val mimeType: String,
+)
+
 /** INTERIM hand-written client for docs/app-api.md. See ApiModels.kt. */
 internal interface PambiApi {
     suspend fun requestOtp(phoneE164: String): ApiResult<Unit>
@@ -40,13 +48,53 @@ internal interface PambiApi {
 
     suspend fun revokeDevice(deviceId: String): ApiResult<Unit>
 
+    suspend fun saveName(name: String): ApiResult<Unit>
+
+    suspend fun savePlace(
+        label: String,
+        line: String,
+        city: String,
+        pincode: String,
+        location: DeviceLocation?,
+    ): ApiResult<Unit>
+
+    suspend fun places(): ApiResult<List<PlaceDto>>
+
+    suspend fun deletePlace(id: String): ApiResult<Unit>
+
+    /** The name on the user's profile; empty when none is saved. */
+    suspend fun profileName(): ApiResult<String>
+
+    /** Records what the user agreed to. [types] are the backend's names, [version] names the text they saw. */
+    suspend fun recordConsents(
+        types: List<String>,
+        version: String,
+    ): ApiResult<Unit>
+
+    /** [location] is sent with the message, so "order food" can mean "near here". */
     suspend fun sendMessage(
         idempotencyKey: String,
         text: String,
+        location: DeviceLocation?,
+        chat: String = DEFAULT_CHAT_ID,
     ): ApiResult<Unit>
 
+    suspend fun deleteChat(chat: String): ApiResult<Unit>
+
+    /** Sends a spoken message. The backend turns it into text in the language that was spoken. */
+    suspend fun sendVoice(
+        idempotencyKey: String,
+        audio: ByteArray,
+        mimeType: String,
+        location: DeviceLocation?,
+        chat: String = DEFAULT_CHAT_ID,
+    ): ApiResult<Unit>
+
+    /** A spoken reply the stream announced, by its id. */
+    suspend fun spokenReply(id: String): ApiResult<SpokenAudio>
+
     /** Ok(null) when the user has no task yet. */
-    suspend fun latestTask(): ApiResult<TaskDto?>
+    suspend fun latestTask(chat: String = DEFAULT_CHAT_ID): ApiResult<TaskDto?>
 
     suspend fun decide(
         approvalId: String,

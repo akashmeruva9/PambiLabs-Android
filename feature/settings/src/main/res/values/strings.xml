@@ -9,4 +9,40 @@
     <string name="settings_terms">Terms of Use</string>
     <string name="settings_support">Contact support</string>
     <string name="settings_version">Version</string>
+
+    <string name="settings_name">Your name</string>
+    <string name="settings_name_not_set">Not set</string>
+    <string name="settings_name_dialog_title">What should I call you?</string>
+    <string name="settings_save">Save</string>
+    <string name="settings_cancel">Cancel</string>
+    <string name="settings_addresses">Saved addresses</string>
+    <string name="settings_speak_replies">Speak replies</string>
+    <string name="settings_speak_replies_hint">When you talk to Pambi, it talks back. The text always shows too.</string>
+    <string name="settings_location">Location</string>
+    <string name="settings_location_on">On while using the app</string>
+    <string name="settings_location_off">Off. Tap to turn on</string>
+    <string name="settings_error_network">No connection. Check your internet and try again.</string>
+    <string name="settings_error_unknown">That didn\'t work. Please try again.</string>
+
+    <string name="addresses_title">Saved addresses</string>
+    <string name="addresses_back">Back</string>
+    <string name="addresses_intro">Pambi uses these when a site asks where to deliver or pick up, so it doesn\'t have to ask you every time.</string>
+    <string name="addresses_empty">No addresses yet.</string>
+    <string name="addresses_add">Add an address</string>
+    <string name="addresses_pinned">Near-me detection on</string>
+    <string name="addresses_remove">Remove</string>
+    <string name="addresses_remove_title">Remove this address?</string>
+    <string name="addresses_remove_body">Pambi will forget %1$s.</string>
+    <string name="addresses_retry">Try again</string>
+    <string name="addresses_form_title">New address</string>
+    <string name="addresses_label_default">Home</string>
+    <string name="addresses_label">Name for this address (Home, Work…)</string>
+    <string name="addresses_line">House, street and area</string>
+    <string name="addresses_city">City</string>
+    <string name="addresses_pincode">PIN code</string>
+    <string name="addresses_pin_here">I\'m at this address now. Remember this spot so Pambi knows when I\'m near it.</string>
+    <string name="addresses_prefilling">Finding your address…</string>
+    <string name="addresses_prefilled">Filled in from where you are. Please check it and fix anything that\'s wrong.</string>
+    <string name="addresses_prefill_none">Couldn\'t work out the address from your location. Please type it in.</string>
+    <string name="addresses_save">Save address</string>
 </resources>

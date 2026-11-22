@@ -1,11 +1,14 @@
 package com.pambilabs.core.data.chat
 
 import com.pambilabs.core.data.di.ApplicationScope
+import com.pambilabs.core.data.location.LocationProvider
 import com.pambilabs.core.data.network.NetworkMonitor
 import com.pambilabs.core.data.network.PambiApi
 import com.pambilabs.core.data.session.SessionStore
 import com.pambilabs.core.data.task.OfflineFirstTaskRepository
 import com.pambilabs.core.data.task.TaskRepository
+import com.pambilabs.core.data.voice.AudioPlayer
+import com.pambilabs.core.data.voice.SpeakReplies
 import com.pambilabs.core.database.ChatMessageDao
 import com.pambilabs.core.database.TaskDao
 import dagger.Binds
@@ -33,6 +36,7 @@ internal abstract class ChatBindingsModule {
             state: StreamState,
             network: NetworkMonitor,
             json: Json,
+            locations: LocationProvider,
         ): ChatRemote =
             BackendChatRemote(
                 api = api,
@@ -42,6 +46,7 @@ internal abstract class ChatBindingsModule {
                 online = network.isOnline,
                 clock = System::currentTimeMillis,
                 json = json,
+                locations = locations,
             )
 
         @Provides
@@ -50,6 +55,8 @@ internal abstract class ChatBindingsModule {
             dao: ChatMessageDao,
             taskDao: TaskDao,
             remote: ChatRemote,
+            player: AudioPlayer,
+            speakReplies: SpeakReplies,
             network: NetworkMonitor,
             @ApplicationScope scope: CoroutineScope,
         ): ChatRepository =
@@ -57,6 +64,8 @@ internal abstract class ChatBindingsModule {
                 dao = dao,
                 taskDao = taskDao,
                 remote = remote,
+                player = player,
+                speakReplies = speakReplies,
                 network = network,
                 scope = scope,
                 clock = System::currentTimeMillis,

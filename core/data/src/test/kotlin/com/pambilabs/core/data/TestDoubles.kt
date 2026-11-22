@@ -2,15 +2,22 @@ package com.pambilabs.core.data
 
 import com.pambilabs.core.data.chat.StreamSnapshot
 import com.pambilabs.core.data.chat.StreamState
+import com.pambilabs.core.data.location.DeviceLocation
+import com.pambilabs.core.data.location.LocationProvider
 import com.pambilabs.core.data.network.ApiResult
 import com.pambilabs.core.data.network.PambiApi
+import com.pambilabs.core.data.network.PlaceDto
+import com.pambilabs.core.data.network.SpokenAudio
 import com.pambilabs.core.data.network.SseEvent
 import com.pambilabs.core.data.network.TaskDto
 import com.pambilabs.core.data.network.TokensDto
 import com.pambilabs.core.data.session.SessionStore
 import com.pambilabs.core.data.session.StoredSession
+import com.pambilabs.core.data.voice.AudioPlayer
+import com.pambilabs.core.data.voice.SpeakReplies
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 
 internal class MemorySessionStore(
@@ -55,7 +62,29 @@ internal class FakeApi : PambiApi {
     var verifyOtp: ApiResult<TokensDto> = ApiResult.Ok(TokensDto("access-1", "refresh-1"))
     var registerDevice: ApiResult<String> = ApiResult.Ok("dev-1")
     var revokeDevice: ApiResult<Unit> = ApiResult.Ok(Unit)
+    var saveName: ApiResult<Unit> = ApiResult.Ok(Unit)
+    var recordConsents: ApiResult<Unit> = ApiResult.Ok(Unit)
+    var savePlace: ApiResult<Unit> = ApiResult.Ok(Unit)
+    var places: ApiResult<List<PlaceDto>> = ApiResult.Ok(emptyList())
+    var deletePlace: ApiResult<Unit> = ApiResult.Ok(Unit)
+    var profileName: ApiResult<String> = ApiResult.Ok("")
+
+    var deleteChat: ApiResult<Unit> = ApiResult.Ok(Unit)
+
+    /** What each chat's latest task is, when it differs from [latestTask]. */
+    val latestTasks = mutableMapOf<String, ApiResult<TaskDto?>>()
+
+    /** The chats [latestTask] was asked about, in order. */
+    val latestTaskAsked = mutableListOf<String>()
+
+    /** The chat the last message or recording was sent into. */
+    var lastChat: String? = null
+
+    /** The location the last call that takes one was given. */
+    var lastLocation: DeviceLocation? = null
     var sendMessage: ApiResult<Unit> = ApiResult.Ok(Unit)
+    var sendVoice: ApiResult<Unit> = ApiResult.Ok(Unit)
+    var spoken: ApiResult<SpokenAudio> = ApiResult.Ok(SpokenAudio(byteArrayOf(1, 2, 3), "audio/wav"))
     var latestTask: ApiResult<TaskDto?> = ApiResult.Ok(null)
     var decide: ApiResult<Unit> = ApiResult.Ok(Unit)
     var cancel: ApiResult<Unit> = ApiResult.Ok(Unit)
@@ -85,17 +114,85 @@ internal class FakeApi : PambiApi {
         return revokeDevice
     }
 
+    override suspend fun saveName(name: String): ApiResult<Unit> {
+        calls += "saveName:$name"
+        return saveName
+    }
+
+    override suspend fun savePlace(
+        label: String,
+        line: String,
+        city: String,
+        pincode: String,
+        location: DeviceLocation?,
+    ): ApiResult<Unit> {
+        calls += "place:$label:$line:$city:$pincode"
+        lastLocation = location
+        return savePlace
+    }
+
+    override suspend fun places(): ApiResult<List<PlaceDto>> {
+        calls += "places"
+        return places
+    }
+
+    override suspend fun deletePlace(id: String): ApiResult<Unit> {
+        calls += "deletePlace:$id"
+        return deletePlace
+    }
+
+    override suspend fun profileName(): ApiResult<String> {
+        calls += "profileName"
+        return profileName
+    }
+
+    override suspend fun recordConsents(
+        types: List<String>,
+        version: String,
+    ): ApiResult<Unit> {
+        calls += "consents:${types.joinToString(",")}:$version"
+        return recordConsents
+    }
+
+    override suspend fun sendVoice(
+        idempotencyKey: String,
+        audio: ByteArray,
+        mimeType: String,
+        location: DeviceLocation?,
+        chat: String,
+    ): ApiResult<Unit> {
+        calls += "voice:$idempotencyKey:${audio.size}:$mimeType"
+        lastLocation = location
+        lastChat = chat
+        return sendVoice
+    }
+
+    override suspend fun spokenReply(id: String): ApiResult<SpokenAudio> {
+        calls += "spoken:$id"
+        return spoken
+    }
+
     override suspend fun sendMessage(
         idempotencyKey: String,
         text: String,
+        location: DeviceLocation?,
+        chat: String,
     ): ApiResult<Unit> {
         calls += "send:$idempotencyKey"
+        lastLocation = location
+        lastChat = chat
         return sendMessage
     }
 
-    override suspend fun latestTask(): ApiResult<TaskDto?> {
+    override suspend fun latestTask(chat: String): ApiResult<TaskDto?> {
         calls += "latestTask"
-        return latestTask
+        latestTaskAsked += chat
+        return latestTasks[chat] ?: latestTask
+    }
+
+    override suspend fun deleteChat(chat: String): ApiResult<Unit> {
+        calls += "deleteChat:$chat"
+        return deleteChat
     }
 
     override suspend fun decide(
@@ -119,5 +216,44 @@ internal class FakeApi : PambiApi {
                 throw com.pambilabs.core.data.network
                     .StreamException(ApiResult.Offline)
             }
+    }
+}
+
+/** A phone that is at a fixed place, or has no location to give. */
+internal class FakeLocation(
+    var permitted: Boolean = true,
+    var at: DeviceLocation? = DeviceLocation(12.9716, 77.6412, 25f),
+) : LocationProvider {
+    override fun hasPermission() = permitted
+
+    override suspend fun current(): DeviceLocation? = if (permitted) at else null
+}
+
+/** A speaker that remembers what it was asked to say. */
+internal class FakePlayer : AudioPlayer {
+    val played = mutableListOf<Pair<Int, String>>()
+    var stops = 0
+
+    override suspend fun play(
+        audio: ByteArray,
+        mimeType: String,
+    ) {
+        played += audio.size to mimeType
+    }
+
+    override fun stop() {
+        stops++
+    }
+}
+
+internal class FakeSpeakReplies(
+    var on: Boolean = true,
+) : SpeakReplies {
+    override val enabled: Flow<Boolean> get() = flowOf(on)
+
+    override suspend fun isEnabled() = on
+
+    override suspend fun setEnabled(value: Boolean) {
+        on = value
     }
 }

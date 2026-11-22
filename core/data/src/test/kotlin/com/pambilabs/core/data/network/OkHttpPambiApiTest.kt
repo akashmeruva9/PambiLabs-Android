@@ -1,6 +1,7 @@
 package com.pambilabs.core.data.network
 
 import com.pambilabs.core.data.MemorySessionStore
+import com.pambilabs.core.data.location.DeviceLocation
 import com.pambilabs.core.data.session.StoredSession
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -68,7 +69,7 @@ class OkHttpPambiApiTest {
         runBlocking {
             server.enqueue(json("""{"message_id":"app:m1"}""", 202))
 
-            val result = api().sendMessage("m1", "order my usual")
+            val result = api().sendMessage("m1", "order my usual", null)
 
             assertEquals(ApiResult.Ok(Unit), result)
             val request = server.takeRequest()
@@ -85,7 +86,7 @@ class OkHttpPambiApiTest {
             server.enqueue(json(tokens))
             server.enqueue(json("{}", 202))
 
-            val result = api().sendMessage("m1", "hi")
+            val result = api().sendMessage("m1", "hi", null)
 
             assertEquals(ApiResult.Ok(Unit), result)
             assertEquals("Bearer access-1", server.takeRequest().getHeader("Authorization"))
@@ -123,7 +124,7 @@ class OkHttpPambiApiTest {
                 }
 
             val api = api()
-            val results = (1..4).map { async { api.sendMessage("m$it", "hi") } }.awaitAll()
+            val results = (1..4).map { async { api.sendMessage("m$it", "hi", null) } }.awaitAll()
 
             assertTrue(results.all { it == ApiResult.Ok(Unit) }, results.toString())
             assertEquals(1, refreshes.get())
@@ -135,7 +136,7 @@ class OkHttpPambiApiTest {
             server.enqueue(problem(401, "invalid_token"))
             server.enqueue(problem(401, "session_ended"))
 
-            val result = api().sendMessage("m1", "hi")
+            val result = api().sendMessage("m1", "hi", null)
 
             assertEquals(ApiResult.SignedOut, result)
             assertNull(sessions.current.value)
@@ -148,7 +149,7 @@ class OkHttpPambiApiTest {
             server.enqueue(problem(401, "invalid_token"))
             server.enqueue(MockResponse().setResponseCode(503))
 
-            val result = api().sendMessage("m1", "hi")
+            val result = api().sendMessage("m1", "hi", null)
 
             assertEquals(ApiResult.Offline, result)
             assertEquals("refresh-1", sessions.current.value?.refresh)
@@ -160,8 +161,10 @@ class OkHttpPambiApiTest {
         runBlocking {
             sessions.clear()
 
-            assertEquals(ApiResult.SignedOut, api().sendMessage("m1", "hi"))
+            assertEquals(ApiResult.SignedOut, api().sendMessage("m1", "hi", null))
             assertEquals(0, server.requestCount)
+            // The app is told, so it sends the user to sign in instead of waiting for a connection.
+            assertEquals(1, signedOutCalls)
         }
 
     @Test
@@ -200,7 +203,7 @@ class OkHttpPambiApiTest {
         runBlocking {
             server.shutdown()
 
-            assertEquals(ApiResult.Offline, api().sendMessage("m1", "hi"))
+            assertEquals(ApiResult.Offline, api().sendMessage("m1", "hi", null))
         }
 
     @Test
@@ -242,6 +245,158 @@ class OkHttpPambiApiTest {
                 """{"decision":"approve","device_id":"dev-1","signature":"c2ln"}""",
                 request.body.readUtf8(),
             )
+        }
+
+    @Test
+    fun `the name and the consents are sent as the backend expects`() =
+        runBlocking {
+            server.enqueue(json("""{"saved":true}"""))
+            server.enqueue(json("""{"recorded":true}""", 201))
+
+            assertEquals(ApiResult.Ok(Unit), api().saveName("Asha"))
+            assertEquals(ApiResult.Ok(Unit), api().recordConsents(listOf("terms_and_privacy"), "2026-11"))
+
+            val name = server.takeRequest()
+            assertEquals("PUT", name.method)
+            assertEquals("/v1/me/name", name.path)
+            assertEquals("""{"name":"Asha"}""", name.body.readUtf8())
+            val consent = server.takeRequest()
+            assertEquals("/v1/me/consents", consent.path)
+            assertEquals("""{"consents":["terms_and_privacy"],"version":"2026-11"}""", consent.body.readUtf8())
+        }
+
+    @Test
+    fun `a recording is sent as the body with its audio type and the idempotency key`() =
+        runBlocking {
+            server.enqueue(json("""{"message_id":"app:v1"}""", 202))
+
+            assertEquals(ApiResult.Ok(Unit), api().sendVoice("v1", byteArrayOf(1, 2, 3), "audio/mp4", null))
+
+            val request = server.takeRequest()
+            assertEquals("/v1/voice", request.path)
+            assertEquals("audio/mp4", request.getHeader("Content-Type"))
+            assertEquals("v1", request.getHeader("Idempotency-Key"))
+            assertEquals("Bearer access-1", request.getHeader("Authorization"))
+            assertEquals(listOf<Byte>(1, 2, 3), request.body.readByteArray().toList())
+        }
+
+    @Test
+    fun `the phone's position goes with a message in a header, with a dot whatever the language`() =
+        runBlocking {
+            server.enqueue(json("{}", 202))
+            java.util.Locale.setDefault(java.util.Locale.GERMANY)
+
+            api().sendMessage("m1", "order food", DeviceLocation(12.97161, 77.64123, 24.6f))
+            java.util.Locale.setDefault(java.util.Locale.ENGLISH)
+
+            assertEquals("12.97161,77.64123,25", server.takeRequest().getHeader("X-Pambi-Location"))
+        }
+
+    @Test
+    fun `no position means no header`() =
+        runBlocking {
+            server.enqueue(json("{}", 202))
+
+            api().sendMessage("m1", "hi", null)
+
+            assertNull(server.takeRequest().getHeader("X-Pambi-Location"))
+        }
+
+    @Test
+    fun `an address with a position carries it, and the saved list is read`() =
+        runBlocking {
+            server.enqueue(json("""{"id":"p1"}""", 201))
+            server.enqueue(
+                json(
+                    """{"places":[{"id":"p1","label":"Home","line":"12 MG Road","city":"Pune","pincode":"411001",
+                    |"lat":18.52,"lon":73.85},{"id":"p2","label":"Work","line":"x","city":"y","pincode":"560001"}]}
+                    """.trimMargin(),
+                ),
+            )
+            server.enqueue(json("""{"deleted":true}"""))
+            server.enqueue(json("""{"user_id":"u","name":"Asha"}"""))
+
+            api().savePlace("Home", "12 MG Road", "Pune", "411001", DeviceLocation(18.52, 73.85, 10f))
+            assertEquals(
+                """{"label":"Home","line":"12 MG Road","city":"Pune","pincode":"411001","lat":18.52,"lon":73.85}""",
+                server.takeRequest().body.readUtf8(),
+            )
+
+            val places = (api().places() as ApiResult.Ok).value
+            assertEquals(listOf("Home", "Work"), places.map { it.label })
+            assertEquals(18.52, places[0].lat)
+            assertNull(places[1].lat)
+            assertEquals("GET", server.takeRequest().method)
+
+            assertEquals(ApiResult.Ok(Unit), api().deletePlace("p1"))
+            val delete = server.takeRequest()
+            assertEquals("DELETE", delete.method)
+            assertEquals("/v1/me/places/p1", delete.path)
+
+            assertEquals(ApiResult.Ok("Asha"), api().profileName())
+        }
+
+    @Test
+    fun `an address is sent as the backend expects`() =
+        runBlocking {
+            server.enqueue(json("""{"id":"place-1"}""", 201))
+
+            assertEquals(ApiResult.Ok(Unit), api().savePlace("Home", "12 MG Road", "Bengaluru", "560038", null))
+
+            val request = server.takeRequest()
+            assertEquals("/v1/me/places", request.path)
+            assertEquals(
+                """{"label":"Home","line":"12 MG Road","city":"Bengaluru","pincode":"560038"}""",
+                request.body.readUtf8(),
+            )
+        }
+
+    @Test
+    fun `a spoken reply is fetched as bytes with its audio type`() =
+        runBlocking {
+            server.enqueue(
+                MockResponse()
+                    .setHeader("Content-Type", "audio/mpeg; charset=binary")
+                    .setBody(okio.Buffer().write(byteArrayOf(7, 8, 9))),
+            )
+
+            val audio = (api().spokenReply("spk-1") as ApiResult.Ok).value
+
+            assertEquals(listOf<Byte>(7, 8, 9), audio.bytes.toList())
+            assertEquals("audio/mpeg", audio.mimeType)
+            assertEquals("/v1/audio/spk-1", server.takeRequest().path)
+        }
+
+    @Test
+    fun `a spoken reply that is gone is a failure, not a crash`() =
+        runBlocking {
+            server.enqueue(problem(404, "http_404"))
+
+            assertEquals(ApiResult.Failure(404, "http_404"), api().spokenReply("spk-old"))
+        }
+
+    @Test
+    fun `a chat is named in a header, and the original conversation has none`() =
+        runBlocking {
+            server.enqueue(json("{}", 202))
+            server.enqueue(json("{}", 202))
+            server.enqueue(problem(404, "http_404"))
+            server.enqueue(problem(404, "http_404"))
+            server.enqueue(json("""{"deleted":true}"""))
+
+            api().sendMessage("m1", "hi", null, "chat-a")
+            api().sendMessage("m2", "hi", null)
+            api().latestTask("chat-a")
+            api().latestTask()
+            assertEquals(ApiResult.Ok(Unit), api().deleteChat("chat-a"))
+
+            assertEquals("chat-a", server.takeRequest().getHeader("X-Pambi-Chat"))
+            assertNull(server.takeRequest().getHeader("X-Pambi-Chat"))
+            assertEquals("chat-a", server.takeRequest().getHeader("X-Pambi-Chat"))
+            assertNull(server.takeRequest().getHeader("X-Pambi-Chat"))
+            val delete = server.takeRequest()
+            assertEquals("DELETE", delete.method)
+            assertEquals("/v1/chats/chat-a", delete.path)
         }
 
     @Test

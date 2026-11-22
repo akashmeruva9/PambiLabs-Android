@@ -2,8 +2,13 @@ package com.pambilabs.core.data.chat
 
 import com.pambilabs.core.data.network.NetworkMonitor
 import com.pambilabs.core.data.task.encode
+import com.pambilabs.core.data.voice.AudioPlayer
+import com.pambilabs.core.data.voice.Recording
+import com.pambilabs.core.data.voice.SpeakReplies
+import com.pambilabs.core.database.ChatEntity
 import com.pambilabs.core.database.ChatMessageDao
 import com.pambilabs.core.database.ChatMessageEntity
+import com.pambilabs.core.database.DEFAULT_CHAT_ID
 import com.pambilabs.core.database.SendStateValue
 import com.pambilabs.core.database.SenderValue
 import com.pambilabs.core.database.TaskDao
@@ -26,6 +31,8 @@ internal class OfflineFirstChatRepository(
     private val dao: ChatMessageDao,
     private val taskDao: TaskDao,
     private val remote: ChatRemote,
+    private val player: AudioPlayer,
+    private val speakReplies: SpeakReplies,
     network: NetworkMonitor,
     scope: CoroutineScope,
     private val clock: () -> Long,
@@ -33,11 +40,25 @@ internal class OfflineFirstChatRepository(
 ) : ChatRepository {
     private val flushLock = Mutex()
 
+    private companion object {
+        const val MAX_TITLE = 60
+    }
+
     @Volatile
     private var online = false
 
     init {
         scope.launch {
+            // The conversation from before there were chats keeps its place in the list.
+            dao.lastActivity(DEFAULT_CHAT_ID)?.let {
+                dao.insertChatIfMissing(
+                    ChatEntity(DEFAULT_CHAT_ID, title = "", createdAtMillis = it, updatedAtMillis = it),
+                )
+                // It was never titled: call it what the user first asked.
+                dao.firstUserText(DEFAULT_CHAT_ID)?.let { first ->
+                    dao.setTitleIfEmpty(DEFAULT_CHAT_ID, first.take(MAX_TITLE))
+                }
+            }
             dao.resetInterruptedSends()
             network.isOnline.collect { isOnline ->
                 online = isOnline
@@ -47,21 +68,73 @@ internal class OfflineFirstChatRepository(
         scope.launch { remote.events.collect(::apply) }
     }
 
-    override fun messages(): Flow<List<ChatMessage>> = dao.observeAll().map { rows -> rows.map { it.toModel() } }
+    @Volatile
+    private var activeChat: String? = null
 
-    override suspend fun send(text: String) {
+    override fun chats(): Flow<List<ChatSummary>> =
+        dao.observeChats().map { rows ->
+            rows.map {
+                ChatSummary(it.id, it.title, it.lastText, it.taskStatus?.toTaskStatus(), it.updatedAtMillis)
+            }
+        }
+
+    override fun messages(chatId: String): Flow<List<ChatMessage>> =
+        dao.observe(chatId).map { rows -> rows.map { it.toModel() } }
+
+    override fun setActiveChat(chatId: String?) {
+        activeChat = chatId
+    }
+
+    override suspend fun send(
+        chatId: String,
+        text: String,
+    ) {
         val trimmed = text.trim()
         if (trimmed.isEmpty()) return
+        val now = clock()
+        // A chat is listed from its first message, titled by what was asked.
+        dao.insertChatIfMissing(ChatEntity(chatId, title = "", createdAtMillis = now, updatedAtMillis = now))
+        dao.setTitleIfEmpty(chatId, trimmed.take(MAX_TITLE))
+        dao.touchChat(chatId, now)
         dao.upsert(
             ChatMessageEntity(
                 id = newId(),
                 sender = SenderValue.USER,
                 text = trimmed,
                 sendState = SendStateValue.PENDING,
-                createdAtMillis = clock(),
+                createdAtMillis = now,
+                chatId = chatId,
             ),
         )
         flushOutbox()
+    }
+
+    override suspend fun deleteChat(chatId: String): DeleteResult {
+        when (remote.deleteChat(chatId)) {
+            SendResult.Delivered -> Unit
+            SendResult.Rejected -> return DeleteResult.Busy
+            SendResult.Retryable -> return DeleteResult.Offline
+        }
+        dao.deleteTasksOf(chatId)
+        dao.deleteMessages(chatId)
+        dao.deleteChat(chatId)
+        return DeleteResult.Deleted
+    }
+
+    override fun stopSpeaking() = player.stop()
+
+    override suspend fun sendVoice(
+        chatId: String,
+        recording: Recording,
+    ): SendResult {
+        // The id is the idempotency key; a recording is sent once, so a fresh one each time is right.
+        val result = remote.sendVoice(newId(), recording.bytes, recording.mimeType, chatId)
+        if (result == SendResult.Delivered) {
+            val now = clock()
+            dao.insertChatIfMissing(ChatEntity(chatId, title = "", createdAtMillis = now, updatedAtMillis = now))
+            dao.touchChat(chatId, now)
+        }
+        return result
     }
 
     override suspend fun retry(messageId: String) {
@@ -76,7 +149,7 @@ internal class OfflineFirstChatRepository(
         flushLock.withLock {
             for (message in dao.outbox()) {
                 dao.setSendState(message.id, SendStateValue.SENDING)
-                when (remote.send(message.id, message.text)) {
+                when (remote.send(message.id, message.text, message.chatId)) {
                     SendResult.Delivered -> {
                         dao.setSendState(message.id, SendStateValue.SENT)
                     }
@@ -98,6 +171,16 @@ internal class OfflineFirstChatRepository(
     private suspend fun apply(event: RemoteEvent) {
         when (event) {
             is RemoteEvent.NewMessage -> {
+                // A reply for a chat this phone has not seen (started on another device) makes its entry.
+                dao.insertChatIfMissing(
+                    ChatEntity(
+                        event.chatId,
+                        title = "",
+                        createdAtMillis = event.atMillis,
+                        updatedAtMillis = event.atMillis,
+                    ),
+                )
+                dao.touchChat(event.chatId, event.atMillis)
                 dao.upsert(
                     ChatMessageEntity(
                         id = event.id,
@@ -108,6 +191,7 @@ internal class OfflineFirstChatRepository(
                         taskTitle = event.task?.title,
                         taskStatus = event.task?.status?.toValue() ?: event.task?.let { TaskStatusValue.WORKING },
                         taskStep = event.task?.currentStep,
+                        chatId = event.chatId,
                     ),
                 )
                 event.task?.let { task ->
@@ -120,6 +204,12 @@ internal class OfflineFirstChatRepository(
                         )
                     }
                 }
+            }
+
+            is RemoteEvent.Spoken -> {
+                // The text is already on screen. Say it as well, unless the user turned that off, and only
+                // for the chat the user is looking at: another chat's reply is for later.
+                if (event.chatId == activeChat && speakReplies.isEnabled()) player.play(event.audio, event.mimeType)
             }
 
             is RemoteEvent.TaskProgress -> {

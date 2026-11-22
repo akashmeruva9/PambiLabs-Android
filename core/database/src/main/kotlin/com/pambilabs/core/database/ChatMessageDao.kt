@@ -8,8 +8,54 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface ChatMessageDao {
-    @Query("SELECT * FROM chat_messages ORDER BY createdAtMillis ASC, id ASC")
-    fun observeAll(): Flow<List<ChatMessageEntity>>
+    @Query("SELECT * FROM chat_messages WHERE chatId = :chatId ORDER BY createdAtMillis ASC, id ASC")
+    fun observe(chatId: String): Flow<List<ChatMessageEntity>>
+
+    @Query(
+        "SELECT c.id AS id, c.title AS title, c.updatedAtMillis AS updatedAtMillis, " +
+            "(SELECT m.text FROM chat_messages m WHERE m.chatId = c.id " +
+            "ORDER BY m.createdAtMillis DESC, m.id DESC LIMIT 1) AS lastText, " +
+            "(SELECT m.taskStatus FROM chat_messages m WHERE m.chatId = c.id AND m.taskStatus IS NOT NULL " +
+            "ORDER BY m.createdAtMillis DESC, m.id DESC LIMIT 1) AS taskStatus " +
+            "FROM chats c ORDER BY c.updatedAtMillis DESC, c.id DESC",
+    )
+    fun observeChats(): Flow<List<ChatSummaryRow>>
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertChatIfMissing(chat: ChatEntity)
+
+    @Query("UPDATE chats SET updatedAtMillis = :atMillis WHERE id = :id")
+    suspend fun touchChat(
+        id: String,
+        atMillis: Long,
+    )
+
+    @Query("UPDATE chats SET title = :title WHERE id = :id AND title = ''")
+    suspend fun setTitleIfEmpty(
+        id: String,
+        title: String,
+    )
+
+    @Query("SELECT COUNT(*) FROM chat_messages WHERE chatId = :chatId")
+    suspend fun messageCount(chatId: String): Int
+
+    @Query(
+        "SELECT text FROM chat_messages WHERE chatId = :chatId AND sender = '${SenderValue.USER}' " +
+            "ORDER BY createdAtMillis ASC, id ASC LIMIT 1",
+    )
+    suspend fun firstUserText(chatId: String): String?
+
+    @Query("SELECT MAX(createdAtMillis) FROM chat_messages WHERE chatId = :chatId")
+    suspend fun lastActivity(chatId: String): Long?
+
+    @Query("DELETE FROM tasks WHERE id IN (SELECT id FROM chat_messages WHERE chatId = :chatId)")
+    suspend fun deleteTasksOf(chatId: String)
+
+    @Query("DELETE FROM chat_messages WHERE chatId = :chatId")
+    suspend fun deleteMessages(chatId: String)
+
+    @Query("DELETE FROM chats WHERE id = :chatId")
+    suspend fun deleteChat(chatId: String)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(message: ChatMessageEntity)
@@ -47,4 +93,7 @@ interface ChatMessageDao {
 
     @Query("DELETE FROM chat_messages")
     suspend fun clear()
+
+    @Query("DELETE FROM chats")
+    suspend fun clearChats()
 }

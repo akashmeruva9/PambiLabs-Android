@@ -16,7 +16,11 @@ internal class DataStoreSessionRepository
     constructor(
         private val dataStore: DataStore<Preferences>,
     ) : SessionRepository {
-        override val isOnboarded: Flow<Boolean> = dataStore.data.map { it[ONBOARDED] ?: false }
+        // Onboarded only while a session is stored too. Without the session every call is refused,
+        // so chat would wait forever: this happens after an upgrade from a build with a fake sign-in,
+        // or when the Keystore key is lost. Such a user signs in again.
+        override val isOnboarded: Flow<Boolean> =
+            dataStore.data.map { (it[ONBOARDED] ?: false) && (it[SIGNED_IN] ?: false) }
 
         override suspend fun isOnboardedNow(): Boolean = isOnboarded.first()
 
@@ -30,5 +34,8 @@ internal class DataStoreSessionRepository
 
         private companion object {
             val ONBOARDED = booleanPreferencesKey("onboarded")
+
+            /** Written by the session store; the same key. */
+            val SIGNED_IN = booleanPreferencesKey("signed_in")
         }
     }

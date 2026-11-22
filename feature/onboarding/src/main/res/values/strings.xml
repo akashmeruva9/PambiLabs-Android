@@ -36,6 +36,7 @@
     <string name="onboarding_consent_read_privacy">Read Privacy Policy</string>
     <string name="onboarding_consent_store_profile">Pambi may save details I give it, such as addresses and traveller info, to complete tasks for me. My data stays in India.</string>
     <string name="onboarding_consent_control_note">Pambi never pays, sends or books anything without your approval. You can export or delete your data anytime in Settings.</string>
+    <string name="onboarding_consent_age">I am 18 years old or older.</string>
     <string name="onboarding_consent_agree">Agree and continue</string>
 
     <string name="onboarding_error_network">No connection. Check your internet and try again.</string>
@@ -43,4 +44,5 @@
     <string name="onboarding_error_code_expired">This code has expired. Tap Resend code to get a new one.</string>
     <string name="onboarding_error_too_many_attempts">Too many tries. Wait a few minutes, then request a new code.</string>
     <string name="onboarding_error_unknown">We couldn\'t do that. Please try again in a moment.</string>
+
 </resources>

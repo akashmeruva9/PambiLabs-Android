@@ -88,6 +88,11 @@ internal fun ConsentScreen(
                 checked = ConsentType.StoreProfileForTasks in state.granted,
                 onCheckedChange = { onConsentToggled(ConsentType.StoreProfileForTasks, it) },
             )
+            ConsentRow(
+                text = R.string.onboarding_consent_age,
+                checked = ConsentType.AgeOver18 in state.granted,
+                onCheckedChange = { onConsentToggled(ConsentType.AgeOver18, it) },
+            )
             Text(
                 text = stringResource(R.string.onboarding_consent_control_note),
                 style = MaterialTheme.typography.bodyMedium,

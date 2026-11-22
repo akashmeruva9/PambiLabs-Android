@@ -1,5 +1,6 @@
 package com.pambilabs.core.data.account
 
+import com.pambilabs.core.data.location.LocationProvider
 import com.pambilabs.core.data.network.PambiApi
 import com.pambilabs.core.data.session.SessionStore
 import dagger.Binds
@@ -12,11 +13,14 @@ import javax.inject.Singleton
 @Module
 @InstallIn(SingletonComponent::class)
 internal abstract class AccountModule {
-    // The backend has no profile or consent endpoints yet, so these two stay stand-ins.
-    @Binds
-    abstract fun bindAccountRepository(impl: FakeAccountRepository): AccountRepository
-
     companion object {
+        @Provides
+        @Singleton
+        fun provideAccountRepository(
+            api: PambiApi,
+            locations: LocationProvider,
+        ): AccountRepository = BackendAccountRepository(api, locations)
+
         @Provides
         @Singleton
         fun provideDeviceRepository(

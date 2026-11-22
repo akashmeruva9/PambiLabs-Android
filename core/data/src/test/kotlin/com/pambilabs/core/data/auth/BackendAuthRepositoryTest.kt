@@ -3,6 +3,7 @@ package com.pambilabs.core.data.auth
 import com.pambilabs.core.data.FakeApi
 import com.pambilabs.core.data.MemorySessionStore
 import com.pambilabs.core.data.MemoryStreamState
+import com.pambilabs.core.data.chat.ChatTaskRef
 import com.pambilabs.core.data.chat.StreamSnapshot
 import com.pambilabs.core.data.network.ApiResult
 import com.pambilabs.core.data.network.TokensDto
@@ -15,7 +16,7 @@ import org.junit.jupiter.api.Test
 class BackendAuthRepositoryTest {
     private val api = FakeApi()
     private val sessions = MemorySessionStore()
-    private val stream = MemoryStreamState(StreamSnapshot("old", "task-0", "srv-0"))
+    private val stream = MemoryStreamState(StreamSnapshot("old", mapOf("default" to ChatTaskRef("task-0", "srv-0"))))
     private val phone = PhoneNumber.parse("98765 43210")!!
     private var ids = 0
     private val repo = BackendAuthRepository(api, sessions, stream) { "challenge-${ids++}" }

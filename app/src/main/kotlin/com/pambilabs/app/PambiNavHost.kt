@@ -5,13 +5,22 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ModalDrawerSheet
+import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -22,9 +31,11 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
 import com.pambilabs.feature.approval.ApprovalDestination
 import com.pambilabs.feature.approval.ApprovalRoute
 import com.pambilabs.feature.chat.ChatDestination
+import com.pambilabs.feature.chat.ChatHistoryDrawer
 import com.pambilabs.feature.chat.ChatRoute
 import com.pambilabs.feature.explore.ExploreDestination
 import com.pambilabs.feature.explore.ExploreRoute
@@ -38,12 +49,15 @@ import com.pambilabs.feature.onboarding.OtpDestination
 import com.pambilabs.feature.onboarding.OtpRoute
 import com.pambilabs.feature.onboarding.PhoneDestination
 import com.pambilabs.feature.onboarding.PhoneRoute
+import com.pambilabs.feature.settings.SavedAddressesDestination
+import com.pambilabs.feature.settings.SavedAddressesRoute
 import com.pambilabs.feature.settings.SettingsDestination
 import com.pambilabs.feature.settings.SettingsRoute
 import com.pambilabs.feature.task.TaskDestination
 import com.pambilabs.feature.task.TaskRoute
 import com.pambilabs.feature.vault.VaultDestination
 import com.pambilabs.feature.vault.VaultRoute
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -58,65 +72,113 @@ fun PambiNavHost(startsOnboarded: Boolean) {
     // Bottom bar only in the main app, and out of the way while the keyboard is open (the chat needs the room).
     val showBottomBar = isOnTopLevel && !WindowInsets.isImeVisible
 
-    Scaffold(
-        contentWindowInsets = WindowInsets.safeDrawing,
-        bottomBar = {
-            if (showBottomBar) {
-                NavigationBar {
-                    TopLevelDestination.entries.forEach { tab ->
-                        val selected = currentDestination?.hierarchy?.any { it.hasRoute(tab.routeClass) } == true
-                        NavigationBarItem(
-                            selected = selected,
-                            onClick = { navController.navigateToTab(tab) },
-                            icon = { Icon(painterResource(tab.icon), contentDescription = null) },
-                            label = { Text(stringResource(tab.label)) },
-                        )
-                    }
-                }
-            }
-        },
-    ) { innerPadding ->
-        NavHost(
-            navController = navController,
-            startDestination = if (startsOnboarded) ChatDestination() else LanguageDestination,
-            modifier = Modifier.padding(innerPadding),
-        ) {
-            onboardingGraph(navController)
-            composable<ChatDestination> {
-                ChatRoute(onOpenTask = { navController.navigate(TaskDestination(it)) })
-            }
-            composable<TaskDestination> {
-                TaskRoute(
-                    onBack = { navController.popBackStack() },
-                    onReviewApproval = { navController.navigate(ApprovalDestination(it)) },
-                )
-            }
-            composable<ApprovalDestination> {
-                ApprovalRoute(
-                    onApproved = { navController.popBackStack() },
-                    onBack = { navController.popBackStack() },
-                )
-            }
-            composable<ExploreDestination> {
-                ExploreRoute(
-                    onTry = { prompt ->
-                        // Open the chat with the prompt typed in; the user decides whether to send it.
-                        navController.navigate(ChatDestination(initialPrompt = prompt)) {
-                            popUpTo<ChatDestination> { inclusive = true }
-                            launchSingleTop = true
-                        }
+    // Opening the app starts a fresh chat, as ChatGPT does; nothing is saved until the first message is sent.
+    val firstChatId = rememberSaveable { newChatId() }
+    val openChatId =
+        backStackEntry?.takeIf { it.destination.hasRoute<ChatDestination>() }?.toRoute<ChatDestination>()?.chatId
+    var lastChatId by rememberSaveable { mutableStateOf(firstChatId) }
+    LaunchedEffect(openChatId) { if (openChatId != null) lastChatId = openChatId }
+
+    val drawerState = rememberDrawerState(DrawerValue.Closed)
+    val scope = rememberCoroutineScope()
+    val openChat: (String, String?) -> Unit = { id, prompt ->
+        navController.navigate(ChatDestination(id, prompt)) {
+            // One chat on screen at a time, always at the bottom of the stack: the other tabs sit on top of it.
+            popUpTo<ChatDestination> { inclusive = true }
+            launchSingleTop = true
+        }
+    }
+
+    ModalNavigationDrawer(
+        drawerState = drawerState,
+        // The menu belongs to the main app; it is not reachable while signing up.
+        gesturesEnabled = isOnTopLevel,
+        drawerContent = {
+            ModalDrawerSheet {
+                ChatHistoryDrawer(
+                    selectedChatId = openChatId,
+                    onNewChat = {
+                        scope.launch { drawerState.close() }
+                        openChat(newChatId(), null)
+                    },
+                    onOpenChat = {
+                        scope.launch { drawerState.close() }
+                        openChat(it, null)
                     },
                 )
             }
-            composable<VaultDestination> { VaultRoute() }
-            composable<SettingsDestination> { SettingsRoute() }
+        },
+    ) {
+        Scaffold(
+            contentWindowInsets = WindowInsets.safeDrawing,
+            bottomBar = {
+                if (showBottomBar) {
+                    NavigationBar {
+                        TopLevelDestination.entries.forEach { tab ->
+                            val selected = currentDestination?.hierarchy?.any { it.hasRoute(tab.routeClass) } == true
+                            NavigationBarItem(
+                                selected = selected,
+                                onClick = {
+                                    if (tab == TopLevelDestination.Chat) {
+                                        openChat(lastChatId, null)
+                                    } else {
+                                        navController.navigateToTab(tab)
+                                    }
+                                },
+                                icon = { Icon(painterResource(tab.icon), contentDescription = null) },
+                                label = { Text(stringResource(tab.label)) },
+                            )
+                        }
+                    }
+                }
+            },
+        ) { innerPadding ->
+            NavHost(
+                navController = navController,
+                startDestination = if (startsOnboarded) ChatDestination(firstChatId) else LanguageDestination,
+                modifier = Modifier.padding(innerPadding),
+            ) {
+                onboardingGraph(navController)
+                composable<ChatDestination> {
+                    ChatRoute(
+                        onMenu = { scope.launch { drawerState.open() } },
+                        onNewChat = { openChat(newChatId(), null) },
+                        onOpenTask = { navController.navigate(TaskDestination(it)) },
+                    )
+                }
+                composable<TaskDestination> {
+                    TaskRoute(
+                        onBack = { navController.popBackStack() },
+                        onReviewApproval = { navController.navigate(ApprovalDestination(it)) },
+                    )
+                }
+                composable<ApprovalDestination> {
+                    ApprovalRoute(
+                        onApproved = { navController.popBackStack() },
+                        onBack = { navController.popBackStack() },
+                    )
+                }
+                composable<ExploreDestination> {
+                    ExploreRoute(
+                        // Open a new chat with the prompt typed in; the user decides whether to send it.
+                        onTry = { prompt -> openChat(newChatId(), prompt) },
+                    )
+                }
+                composable<VaultDestination> { VaultRoute() }
+                composable<SettingsDestination> {
+                    SettingsRoute(onOpenAddresses = { navController.navigate(SavedAddressesDestination) })
+                }
+                composable<SavedAddressesDestination> {
+                    SavedAddressesRoute(onBack = { navController.popBackStack() })
+                }
+            }
         }
     }
 }
 
 private fun NavHostController.navigateToTab(tab: TopLevelDestination) {
     navigate(tab.route) {
-        // Chat is home. Tabs never pile up, and each tab keeps its own state when you come back.
+        // The chat is home. Tabs never pile up, and each tab keeps its own state when you come back.
         popUpTo<ChatDestination> { saveState = true }
         launchSingleTop = true
         restoreState = true
@@ -147,10 +209,16 @@ private fun androidx.navigation.NavGraphBuilder.onboardingGraph(navController: N
         ConsentRoute(
             onCompleted = {
                 // Onboarding is finished for good: Back from the chat must leave the app, not re-enter sign-up.
-                navController.navigate(ChatDestination()) {
+                navController.navigate(ChatDestination(newChatId())) {
                     popUpTo<LanguageDestination> { inclusive = true }
                 }
             },
         )
     }
 }
+
+/** A new chat's id: chosen here, so a chat starts at once, offline too. Letters, digits and dashes only. */
+private fun newChatId(): String =
+    java.util.UUID
+        .randomUUID()
+        .toString()

@@ -1,12 +1,15 @@
 package com.pambilabs.core.data.chat
 
+import com.pambilabs.core.data.location.LocationProvider
 import com.pambilabs.core.data.network.ApiResult
 import com.pambilabs.core.data.network.PambiApi
+import com.pambilabs.core.data.network.SpokenDto
 import com.pambilabs.core.data.network.SseEvent
 import com.pambilabs.core.data.network.StreamException
 import com.pambilabs.core.data.network.StreamMessageDto
 import com.pambilabs.core.data.network.TaskDto
 import com.pambilabs.core.data.session.SessionStore
+import com.pambilabs.core.database.DEFAULT_CHAT_ID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -36,6 +39,7 @@ internal class BackendChatRemote(
     private val online: Flow<Boolean>,
     private val clock: () -> Long,
     private val json: Json,
+    private val locations: LocationProvider,
     private val waitBeforeRetry: suspend (attempt: Int) -> Unit = { delay(backoffMillis(it)) },
 ) : ChatRemote {
     override val events: Flow<RemoteEvent> =
@@ -54,6 +58,7 @@ internal class BackendChatRemote(
                     when (event.type) {
                         SseEvent.OPEN -> attempt = 0
                         "message" -> handleMessage(event, emit)
+                        "audio" -> handleAudio(event, emit)
                     }
                 }
             } catch (e: CancellationException) {
@@ -68,39 +73,55 @@ internal class BackendChatRemote(
         }
     }
 
-    /** On connecting, bring the current task's card up to date, in case it changed while the app was away. */
+    /**
+     * On connecting, bring every chat's current task card up to date, in case it changed while the app was away:
+     * a task left running in one chat may have finished, or be waiting for the user, in the meantime.
+     */
     private suspend fun catchUp(emit: suspend (RemoteEvent) -> Unit) {
-        val task = (api.latestTask() as? ApiResult.Ok)?.value ?: return
-        val snapshot = state.read()
-        if (task.id == snapshot.taskId && snapshot.ownerId != null) emit(progress(snapshot.ownerId, task))
+        for ((chatId, ref) in state.read().chats) {
+            val task = (api.latestTask(chatId) as? ApiResult.Ok)?.value ?: continue
+            if (task.id == ref.taskId) emit(progress(ref.ownerId, task))
+        }
+    }
+
+    /** The backend has a spoken version of the last reply ready: fetch it. A reply that cannot be fetched is skipped. */
+    private suspend fun handleAudio(
+        event: SseEvent,
+        emit: suspend (RemoteEvent) -> Unit,
+    ) {
+        val spoken = runCatching { json.decodeFromString(SpokenDto.serializer(), event.data) }.getOrNull() ?: return
+        val audio = (api.spokenReply(spoken.id) as? ApiResult.Ok)?.value ?: return
+        emit(RemoteEvent.Spoken(audio.bytes, audio.mimeType, spoken.chat ?: DEFAULT_CHAT_ID))
     }
 
     private suspend fun handleMessage(
         event: SseEvent,
         emit: suspend (RemoteEvent) -> Unit,
     ) {
-        val text =
-            runCatching { json.decodeFromString(StreamMessageDto.serializer(), event.data).text }.getOrNull()
-                ?: return
+        val message =
+            runCatching { json.decodeFromString(StreamMessageDto.serializer(), event.data) }.getOrNull() ?: return
+        val text = message.text
+        val chatId = message.chat ?: DEFAULT_CHAT_ID
         val id = "srv-${event.id ?: clock()}"
         val at = event.id?.toLongOrNull()?.takeIf { it >= MIN_EPOCH_MILLIS } ?: clock()
-        val task = (api.latestTask() as? ApiResult.Ok)?.value
+        val task = (api.latestTask(chatId) as? ApiResult.Ok)?.value
         val snapshot = state.read()
+        val ref = snapshot.chats[chatId]
         when {
-            task != null && task.id == snapshot.taskId && snapshot.ownerId != null -> {
-                emit(RemoteEvent.NewMessage(id, text, task = null, atMillis = at))
-                emit(progress(snapshot.ownerId, task))
+            task != null && ref != null && task.id == ref.taskId -> {
+                emit(RemoteEvent.NewMessage(id, text, task = null, atMillis = at, chatId = chatId))
+                emit(progress(ref.ownerId, task))
             }
 
             task != null && !task.isEnded() -> {
                 val card = TaskCard(task.goal, task.status(), currentStep = null)
-                emit(RemoteEvent.NewMessage(id, text, card, at))
-                state.write(snapshot.copy(taskId = task.id, ownerId = id))
+                emit(RemoteEvent.NewMessage(id, text, card, at, chatId))
+                state.write(snapshot.with(chatId, ChatTaskRef(task.id, ownerId = id)))
                 emit(progress(id, task))
             }
 
             else -> {
-                emit(RemoteEvent.NewMessage(id, text, task = null, atMillis = at))
+                emit(RemoteEvent.NewMessage(id, text, task = null, atMillis = at, chatId = chatId))
             }
         }
         event.id?.let { state.write(state.read().copy(lastEventId = it)) }
@@ -114,7 +135,24 @@ internal class BackendChatRemote(
     override suspend fun send(
         messageId: String,
         text: String,
-    ): SendResult = api.sendMessage(messageId, text).toSendResult()
+        chatId: String,
+    ): SendResult = api.sendMessage(messageId, text, locations.current(), chatId).toSendResult()
+
+    override suspend fun sendVoice(
+        messageId: String,
+        audio: ByteArray,
+        mimeType: String,
+        chatId: String,
+    ): SendResult = api.sendVoice(messageId, audio, mimeType, locations.current(), chatId).toSendResult()
+
+    override suspend fun deleteChat(chatId: String): SendResult {
+        // The original conversation was never a chat on the backend, and a chat it never heard of is already gone.
+        if (chatId == DEFAULT_CHAT_ID) return SendResult.Delivered
+        return when (val r = api.deleteChat(chatId)) {
+            is ApiResult.Failure -> if (r.status == NOT_FOUND) SendResult.Delivered else r.toSendResult()
+            else -> r.toSendResult()
+        }
+    }
 
     /** The backend asks questions in words and takes the answer as a message, so there are no options to choose. */
     override suspend fun chooseOption(
@@ -133,10 +171,13 @@ internal class BackendChatRemote(
     }
 
     override suspend fun cancelTask(taskId: String): SendResult {
-        val snapshot = state.read()
-        val backendTaskId = snapshot.taskId
-        if (snapshot.ownerId != taskId || backendTaskId == null) return SendResult.Rejected
-        return when (val r = api.cancelTask(backendTaskId)) {
+        // The card's message id says which chat's task this is.
+        val ref =
+            state
+                .read()
+                .chats.values
+                .firstOrNull { it.ownerId == taskId } ?: return SendResult.Rejected
+        return when (val r = api.cancelTask(ref.taskId)) {
             // Already over: stopping it again changes nothing.
             is ApiResult.Failure -> if (r.status == CONFLICT) SendResult.Delivered else r.toSendResult()
 
@@ -159,6 +200,7 @@ internal class BackendChatRemote(
         /** Event ids are milliseconds since the epoch; anything smaller is not a time. */
         private const val MIN_EPOCH_MILLIS = 1_000_000_000_000L
         private const val CONFLICT = 409
+        private const val NOT_FOUND = 404
         private const val UNAUTHORIZED = 401
         private const val REQUEST_TIMEOUT = 408
         private const val TOO_MANY_REQUESTS = 429

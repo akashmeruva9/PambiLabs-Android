@@ -1,7 +1,9 @@
 package com.pambilabs.core.data.network
 
+import com.pambilabs.core.data.location.DeviceLocation
 import com.pambilabs.core.data.session.SessionStore
 import com.pambilabs.core.data.session.StoredSession
+import com.pambilabs.core.database.DEFAULT_CHAT_ID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -24,6 +26,7 @@ import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import java.io.IOException
+import java.util.Locale
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
@@ -72,9 +75,57 @@ internal class OkHttpPambiApi(
                 .build()
         }.discard()
 
+    override suspend fun saveName(name: String): ApiResult<Unit> =
+        signedIn { token ->
+            Request
+                .Builder()
+                .url(url("v1/me/name"))
+                .header("Authorization", "Bearer $token")
+                .put(json.encode(NameBody.serializer(), NameBody(name)))
+                .build()
+        }.discard()
+
+    override suspend fun savePlace(
+        label: String,
+        line: String,
+        city: String,
+        pincode: String,
+        location: DeviceLocation?,
+    ): ApiResult<Unit> =
+        signedIn { token ->
+            val body = PlaceBody(label, line, city, pincode, location?.latitude, location?.longitude)
+            post("v1/me/places", json.encode(PlaceBody.serializer(), body), token)
+        }.discard()
+
+    override suspend fun places(): ApiResult<List<PlaceDto>> =
+        signedIn { token -> get("v1/me/places", token) }.parse(PlacesDto.serializer()).map { it.places }
+
+    override suspend fun deletePlace(id: String): ApiResult<Unit> =
+        signedIn { token ->
+            Request
+                .Builder()
+                .url(url("v1/me/places/$id"))
+                .header("Authorization", "Bearer $token")
+                .delete()
+                .build()
+        }.discard()
+
+    override suspend fun profileName(): ApiResult<String> =
+        signedIn { token -> get("v1/me", token) }.parse(MeDto.serializer()).map { it.name }
+
+    override suspend fun recordConsents(
+        types: List<String>,
+        version: String,
+    ): ApiResult<Unit> =
+        signedIn { token ->
+            post("v1/me/consents", json.encode(ConsentsBody.serializer(), ConsentsBody(types, version)), token)
+        }.discard()
+
     override suspend fun sendMessage(
         idempotencyKey: String,
         text: String,
+        location: DeviceLocation?,
+        chat: String,
     ): ApiResult<Unit> =
         signedIn { token ->
             post(
@@ -82,11 +133,65 @@ internal class OkHttpPambiApi(
                 json.encode(MessageBody.serializer(), MessageBody(text)),
                 token,
                 idempotencyKey,
+                location,
+                chat,
             )
         }.discard()
 
-    override suspend fun latestTask(): ApiResult<TaskDto?> =
-        when (val r = signedIn { token -> get("v1/tasks/latest", token) }.parse(TaskDto.serializer())) {
+    override suspend fun deleteChat(chat: String): ApiResult<Unit> =
+        signedIn { token ->
+            Request
+                .Builder()
+                .url(url("v1/chats/$chat"))
+                .header("Authorization", "Bearer $token")
+                .delete()
+                .build()
+        }.discard()
+
+    override suspend fun sendVoice(
+        idempotencyKey: String,
+        audio: ByteArray,
+        mimeType: String,
+        location: DeviceLocation?,
+        chat: String,
+    ): ApiResult<Unit> =
+        signedIn { token ->
+            post("v1/voice", audio.toRequestBody(mimeType.toMediaType()), token, idempotencyKey, location, chat)
+        }.discard()
+
+    override suspend fun spokenReply(id: String): ApiResult<SpokenAudio> =
+        when (val r = signedIn { token -> get("v1/audio/$id", token) }) {
+            is ApiResult.Ok -> {
+                r.value.use { response ->
+                    try {
+                        val type =
+                            response
+                                .header("Content-Type")
+                                ?.substringBefore(";")
+                                ?.trim()
+                                .orEmpty()
+                        ApiResult.Ok(SpokenAudio(response.body.bytes(), type.ifEmpty { "audio/wav" }))
+                    } catch (_: IOException) {
+                        ApiResult.Offline
+                    }
+                }
+            }
+
+            is ApiResult.Failure -> {
+                r
+            }
+
+            ApiResult.Offline -> {
+                ApiResult.Offline
+            }
+
+            ApiResult.SignedOut -> {
+                ApiResult.SignedOut
+            }
+        }
+
+    override suspend fun latestTask(chat: String): ApiResult<TaskDto?> =
+        when (val r = signedIn { token -> get("v1/tasks/latest", token, chat) }.parse(TaskDto.serializer())) {
             is ApiResult.Ok -> ApiResult.Ok(r.value)
             is ApiResult.Failure -> if (r.status == NOT_FOUND) ApiResult.Ok(null) else r
             ApiResult.Offline -> ApiResult.Offline
@@ -155,11 +260,13 @@ internal class OkHttpPambiApi(
     private fun get(
         path: String,
         token: String,
+        chat: String = DEFAULT_CHAT_ID,
     ): Request =
         Request
             .Builder()
             .url(url(path))
             .header("Authorization", "Bearer $token")
+            .apply { if (chat != DEFAULT_CHAT_ID) header("X-Pambi-Chat", chat) }
             .get()
             .build()
 
@@ -168,6 +275,8 @@ internal class OkHttpPambiApi(
         body: RequestBody,
         token: String? = null,
         idempotencyKey: String? = null,
+        location: DeviceLocation? = null,
+        chat: String = DEFAULT_CHAT_ID,
     ): Request =
         Request
             .Builder()
@@ -175,8 +284,14 @@ internal class OkHttpPambiApi(
             .apply {
                 if (token != null) header("Authorization", "Bearer $token")
                 if (idempotencyKey != null) header("Idempotency-Key", idempotencyKey)
+                if (location != null) header("X-Pambi-Location", location.asHeader())
+                if (chat != DEFAULT_CHAT_ID) header("X-Pambi-Chat", chat)
             }.post(body)
             .build()
+
+    /** "lat,lon,accuracy": rounded to about a metre, with a dot as the decimal mark whatever the phone's language. */
+    private fun DeviceLocation.asHeader(): String =
+        String.format(Locale.ROOT, "%.5f,%.5f,%.0f", latitude, longitude, accuracyMeters)
 
     private fun <T> Json.encode(
         serializer: KSerializer<T>,
@@ -214,12 +329,12 @@ internal class OkHttpPambiApi(
         onCall: ((Call) -> Unit)? = null,
         build: (token: String) -> Request,
     ): ApiResult<Response> {
-        val first = sessions.read() ?: return ApiResult.SignedOut
+        val first = sessions.read() ?: return endSession()
         val result = open(build(first.access), http, onCall)
         if (result !is ApiResult.Failure || result.status != UNAUTHORIZED) return result
         return when (refresh(staleAccess = first.access)) {
             Refresh.Done -> {
-                val renewed = sessions.read() ?: return ApiResult.SignedOut
+                val renewed = sessions.read() ?: return endSession()
                 open(build(renewed.access), http, onCall)
             }
 
@@ -231,6 +346,12 @@ internal class OkHttpPambiApi(
                 ApiResult.SignedOut
             }
         }
+    }
+
+    /** No usable session is stored: tell the app, so it sends the user to sign in rather than wait. */
+    private suspend fun endSession(): ApiResult.SignedOut {
+        onSignedOut()
+        return ApiResult.SignedOut
     }
 
     private enum class Refresh { Done, Offline, Over }

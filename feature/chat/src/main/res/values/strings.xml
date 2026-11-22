@@ -1,14 +1,49 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="chat_title" translatable="false">Pambi</string>
-    <string name="chat_empty_title">Hi, I\'m Pambi.</string>
-    <string name="chat_empty_body">Tell me what you need done, like ordering food or booking a bus. I\'ll show you every step and ask before I spend anything.</string>
+    <string name="chat_thinking">Pambi is working on it</string>
+    <string name="chat_menu">Chat history</string>
+
+    <string name="chats_title">Chats</string>
+    <string name="chats_new">New chat</string>
+    <string name="chats_today">Today</string>
+    <string name="chats_yesterday">Yesterday</string>
+    <string name="chats_last_7_days">Previous 7 days</string>
+    <string name="chats_older">Older</string>
+    <string name="chats_options">Chat options</string>
+    <string name="chats_untitled">New chat</string>
+    <string name="chats_empty_body">Start a chat and ask Pambi to do something. Every chat can have its own task running in the background, so you can start another while one is busy.</string>
+    <string name="chats_delete">Delete</string>
+    <string name="chats_delete_title">Delete this chat?</string>
+    <string name="chats_delete_body">%1$s and everything said in it will be removed.</string>
+    <string name="chats_delete_busy">Pambi is still working on something in this chat. Cancel that first, then delete the chat.</string>
+    <string name="chats_delete_offline">No connection. Check your internet and try again.</string>
+    <string name="chats_cancel">Cancel</string>
+    <string name="chat_empty_title">What can I get done for you?</string>
+    <string name="chat_empty_body">Tell me what you need, like a meal, a bus or a cab. I\'ll do the steps and only ask when I need you.</string>
     <string name="chat_input_hint">Ask Pambi to do something</string>
     <string name="chat_send">Send</string>
 
-    <string name="chat_quick_food">Order food</string>
-    <string name="chat_quick_bus">Book a bus</string>
-    <string name="chat_quick_cab">Book a cab</string>
+    <string name="chat_location_title">Use your location?</string>
+    <string name="chat_location_body">When you ask Pambi to do something, like ordering food, it uses where you are to pick the right address and nearby places. Pambi reads your location only while the app is open, and doesn\'t keep it. You can turn this off anytime in Settings.</string>
+    <string name="chat_location_allow">Allow</string>
+    <string name="chat_location_not_now">Not now</string>
+
+    <string name="chat_mic_start">Speak your request</string>
+    <string name="chat_mic_stop">Stop and send</string>
+    <string name="chat_mic_cancel">Cancel recording</string>
+    <string name="chat_voice_listening">Listening… %1$s</string>
+    <string name="chat_voice_sending">Sending what you said…</string>
+    <string name="chat_voice_too_short">That was too short. Tap the microphone and speak a little longer.</string>
+    <string name="chat_voice_no_connection">Couldn\'t send what you said. Check your connection and try again.</string>
+    <string name="chat_voice_failed">Couldn\'t send that. Please try again, or type your request.</string>
+    <string name="chat_voice_mic_unavailable">The microphone isn\'t available right now. Close other apps that use it, or type your request.</string>
+    <string name="chat_voice_permission_denied">The microphone is off for Pambi. You can turn it on in your phone\'s settings, or type your request.</string>
+    <string name="chat_voice_permission_title">Allow the microphone?</string>
+    <string name="chat_voice_permission_body">Pambi listens only while you are recording a message. It turns what you say into text, in the language you speak, and doesn\'t save the recording.</string>
+    <string name="chat_voice_permission_allow">Allow</string>
+    <string name="chat_voice_permission_not_now">Not now</string>
+
 
     <string name="chat_state_waiting">Waiting for connection…</string>
     <string name="chat_state_failed_retry">Not sent. Tap to try again.</string>

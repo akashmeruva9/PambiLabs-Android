@@ -20,6 +20,55 @@ internal data class VerifyBody(
 )
 
 @Serializable
+internal data class NameBody(
+    val name: String,
+)
+
+@Serializable
+internal data class PlaceBody(
+    val label: String,
+    val line: String,
+    val city: String,
+    val pincode: String,
+    val lat: Double? = null,
+    val lon: Double? = null,
+)
+
+@Serializable
+internal data class PlaceDto(
+    val id: String,
+    val label: String,
+    val line: String,
+    val city: String,
+    val pincode: String,
+    val lat: Double? = null,
+    val lon: Double? = null,
+)
+
+@Serializable
+internal data class PlacesDto(
+    val places: List<PlaceDto> = emptyList(),
+)
+
+@Serializable
+internal data class SpokenDto(
+    val id: String,
+    /** Which chat the reply belongs to; absent for the original conversation. */
+    val chat: String? = null,
+)
+
+@Serializable
+internal data class MeDto(
+    val name: String = "",
+)
+
+@Serializable
+internal data class ConsentsBody(
+    val consents: List<String>,
+    val version: String,
+)
+
+@Serializable
 internal data class RefreshBody(
     @SerialName("refresh_token") val refreshToken: String,
 )
@@ -63,6 +112,8 @@ internal data class ProblemDto(
 @Serializable
 internal data class StreamMessageDto(
     val text: String = "",
+    /** Which chat the reply belongs to; absent for the original conversation. */
+    val chat: String? = null,
 )
 
 @Serializable

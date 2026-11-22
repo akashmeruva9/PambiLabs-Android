@@ -1,5 +1,8 @@
 package com.pambilabs.core.data.chat
 
+/** The conversation from before there were several: it is still listed, and the backend has no id for it. */
+const val DEFAULT_CHAT: String = com.pambilabs.core.database.DEFAULT_CHAT_ID
+
 enum class Sender { User, Pambi }
 
 enum class SendState { Pending, Sending, Sent, Failed }
@@ -12,6 +15,17 @@ data class TaskCard(
     val status: TaskStatus,
     /** Plain-language current step, e.g. "Searching for buses…". */
     val currentStep: String?,
+)
+
+/** A chat as the list shows it. */
+data class ChatSummary(
+    val id: String,
+    /** What the user first asked; empty before that. */
+    val title: String,
+    val lastText: String?,
+    /** What the chat's latest task is doing, so work going on in the background shows. Null if it has none. */
+    val status: TaskStatus?,
+    val updatedAtMillis: Long,
 )
 
 data class ChatMessage(

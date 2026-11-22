@@ -70,10 +70,17 @@ class ConsentViewModelTest {
         assertFalse(vm.uiState.value.canContinue)
 
         vm.onConsentToggled(ConsentType.StoreProfileForTasks, true)
+        assertFalse(vm.uiState.value.canContinue, "the age confirmation is needed too")
+
+        vm.onConsentToggled(ConsentType.AgeOver18, true)
         assertTrue(vm.uiState.value.canContinue)
 
         vm.onConsentToggled(ConsentType.TermsAndPrivacy, false)
         assertFalse(vm.uiState.value.canContinue)
+
+        vm.onConsentToggled(ConsentType.TermsAndPrivacy, true)
+        vm.onConsentToggled(ConsentType.AgeOver18, false)
+        assertFalse(vm.uiState.value.canContinue, "under 18 cannot continue")
     }
 
     @Test
