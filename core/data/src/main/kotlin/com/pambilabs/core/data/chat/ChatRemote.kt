@@ -26,6 +26,7 @@ sealed interface RemoteEvent {
         val linkUrl: String? = null,
         val linkLabel: String? = null,
         val linkKind: String? = null,
+        val linkPackage: String? = null,
     ) : RemoteEvent
 
     /** A reply to say out loud. The text of the same reply has already arrived as a [NewMessage]. */

@@ -62,6 +62,8 @@ internal data class StreamLinkDto(
     val url: String = "",
     val label: String = "",
     val kind: String = "",
+    /** The merchant's Android app, for kind "app". */
+    @SerialName("package") val appPackage: String? = null,
 )
 
 @Serializable

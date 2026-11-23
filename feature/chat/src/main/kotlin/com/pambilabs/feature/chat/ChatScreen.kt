@@ -2,6 +2,7 @@ package com.pambilabs.feature.chat
 
 import android.Manifest
 import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -58,6 +59,7 @@ import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pambilabs.core.data.chat.ChatMessage
+import com.pambilabs.core.data.chat.MessageLink
 import com.pambilabs.core.data.chat.SendState
 import com.pambilabs.core.data.chat.Sender
 import com.pambilabs.core.data.chat.TaskCard
@@ -171,14 +173,7 @@ fun ChatRoute(
         onSend = { withLocation(viewModel::onSend) },
         onRetry = viewModel::onRetry,
         onOpenTask = onOpenTask,
-        onOpenLink = { url ->
-            // An https link to a merchant opens its app when installed (Android App Links), else the browser.
-            try {
-                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-            } catch (e: ActivityNotFoundException) {
-                Toast.makeText(context, R.string.chat_link_no_app, Toast.LENGTH_LONG).show()
-            }
-        },
+        onOpenLink = { link -> openLink(context, link) },
         onQuickReply = { text -> withLocation { viewModel.onQuickReply(text) } },
         onMenu = onMenu,
         onNewChat = onNewChat,
@@ -199,7 +194,7 @@ internal fun ChatScreen(
     onMenu: () -> Unit,
     onNewChat: () -> Unit,
     modifier: Modifier = Modifier,
-    onOpenLink: (String) -> Unit = {},
+    onOpenLink: (MessageLink) -> Unit = {},
     onQuickReply: (String) -> Unit = {},
 ) {
     Column(modifier = modifier.fillMaxSize()) {
@@ -305,3 +300,35 @@ private fun VoiceNoticeText(notice: VoiceNotice?) {
                 .semantics { liveRegion = LiveRegionMode.Polite },
     )
 }
+
+/**
+ * Opens a link from Pambi. A merchant link opens in that merchant's app (its App Link, or else the app itself);
+ * without the app it opens in the browser. Nothing here ever pays: the user does that in the merchant's app.
+ */
+private fun openLink(
+    context: Context,
+    link: MessageLink,
+) {
+    val uri = Uri.parse(link.url)
+    val pkg = link.appPackage
+    if (pkg != null) {
+        val inApp = Intent(Intent.ACTION_VIEW, uri).setPackage(pkg).addCategory(Intent.CATEGORY_BROWSABLE)
+        if (tryStart(context, inApp)) return
+        // The app is installed but does not claim this link: open the app itself.
+        context.packageManager.getLaunchIntentForPackage(pkg)?.let { if (tryStart(context, it)) return }
+    }
+    if (!tryStart(context, Intent(Intent.ACTION_VIEW, uri))) {
+        Toast.makeText(context, R.string.chat_link_no_app, Toast.LENGTH_LONG).show()
+    }
+}
+
+private fun tryStart(
+    context: Context,
+    intent: Intent,
+): Boolean =
+    try {
+        context.startActivity(intent)
+        true
+    } catch (e: ActivityNotFoundException) {
+        false
+    }

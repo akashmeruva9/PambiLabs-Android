@@ -29,6 +29,7 @@ internal fun ChatMessageEntity.toModel() =
                             "secure" -> LinkKind.SecurePage
                             else -> LinkKind.Other
                         },
+                    appPackage = linkPackage,
                 )
             },
         task =

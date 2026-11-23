@@ -108,6 +108,8 @@ internal class BackendChatRemote(
         val chatId = message.chat ?: DEFAULT_CHAT_ID
         // Only web links are opened: a link the backend sends is https (or http on a development build).
         val link = message.link?.takeIf { it.url.startsWith("https://") || it.url.startsWith("http://") }
+        // Only a well-formed Android package name is kept.
+        val appPackage = link?.appPackage?.takeIf { PACKAGE.matches(it) }
         message.secret?.let { s ->
             val kind =
                 when (s.kind) {
@@ -134,6 +136,7 @@ internal class BackendChatRemote(
                         link?.url,
                         link?.label,
                         link?.kind,
+                        appPackage,
                     ),
                 )
                 emit(progress(ref.ownerId, task))
@@ -141,7 +144,7 @@ internal class BackendChatRemote(
 
             task != null && !task.isEnded() -> {
                 val card = TaskCard(task.goal, task.status(), currentStep = null)
-                emit(RemoteEvent.NewMessage(id, text, card, at, chatId, link?.url, link?.label, link?.kind))
+                emit(RemoteEvent.NewMessage(id, text, card, at, chatId, link?.url, link?.label, link?.kind, appPackage))
                 state.write(snapshot.with(chatId, ChatTaskRef(task.id, ownerId = id)))
                 emit(progress(id, task))
             }
@@ -157,6 +160,7 @@ internal class BackendChatRemote(
                         link?.url,
                         link?.label,
                         link?.kind,
+                        appPackage,
                     ),
                 )
             }
@@ -247,3 +251,5 @@ internal class BackendChatRemote(
         fun backoffMillis(attempt: Int): Long = minOf(30_000L, 1_000L shl minOf(attempt, 5))
     }
 }
+
+private val PACKAGE = Regex("^[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z][a-zA-Z0-9_]*)+$")

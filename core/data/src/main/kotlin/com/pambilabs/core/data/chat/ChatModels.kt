@@ -54,4 +54,6 @@ data class MessageLink(
     val url: String,
     val label: String,
     val kind: LinkKind,
+    /** The merchant's Android app to open the link in; null to let Android choose. */
+    val appPackage: String? = null,
 )

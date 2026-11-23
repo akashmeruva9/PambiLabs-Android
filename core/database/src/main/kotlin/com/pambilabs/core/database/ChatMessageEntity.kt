@@ -70,4 +70,6 @@ data class ChatMessageEntity(
     val linkLabel: String? = null,
     /** "app" or "secure"; unknown values are shown as a plain link. */
     val linkKind: String? = null,
+    /** The merchant's Android app the link opens in, e.g. com.grofers.customerapp; null for none. */
+    val linkPackage: String? = null,
 )

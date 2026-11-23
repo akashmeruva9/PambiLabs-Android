@@ -195,6 +195,7 @@ internal class OfflineFirstChatRepository(
                         linkUrl = event.linkUrl,
                         linkLabel = event.linkLabel,
                         linkKind = event.linkKind,
+                        linkPackage = event.linkPackage,
                     ),
                 )
                 event.task?.let { task ->

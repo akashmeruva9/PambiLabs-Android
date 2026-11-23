@@ -16,6 +16,21 @@
         android:name="android.hardware.microphone"
         android:required="false" />
 
+    <!-- Merchant apps Pambi hands a ready cart to, so their links can open in them. -->
+    <queries>
+        <package android:name="com.grofers.customerapp" />
+        <package android:name="com.zeptoconsumerapp" />
+        <package android:name="in.swiggy.android" />
+        <package android:name="com.application.zomato" />
+        <package android:name="com.application.zomato.district" />
+        <package android:name="com.bt.bms" />
+        <package android:name="com.bigbasket.mobileapp" />
+        <package android:name="in.amazon.mShop.android.shopping" />
+        <package android:name="com.flipkart.android" />
+        <package android:name="com.jpl.jiomart" />
+        <package android:name="com.aranoah.healthkart.plus" />
+    </queries>
+
     <application
         android:name=".PambiApp"
         android:allowBackup="false"

@@ -145,12 +145,12 @@ class BackendChatRemoteTest {
                     SseEvent(
                         "1900000000001",
                         "message",
-                        """{"text":"Your cart is ready.","link":{"url":"https://www.amazon.in/gp/cart/view.html","label":"Open Amazon","kind":"app"}}""",
+                        """{"text":"Your cart is ready.","link":{"url":"https://www.amazon.in/gp/cart/view.html","label":"Open Amazon","kind":"app","package":"in.amazon.mShop.android.shopping"}}""",
                     ),
                     SseEvent(
                         "1900000000002",
                         "message",
-                        """{"text":"Odd link","link":{"url":"intent://evil#Intent;end","label":"Open","kind":"app"}}""",
+                        """{"text":"Odd link","link":{"url":"intent://evil#Intent;end","label":"Open","kind":"app","package":"x; rm -rf"}}""",
                     ),
                 )
 
@@ -159,6 +159,7 @@ class BackendChatRemoteTest {
                 assertEquals("https://www.amazon.in/gp/cart/view.html", first.linkUrl)
                 assertEquals("Open Amazon", first.linkLabel)
                 assertEquals("app", first.linkKind)
+                assertEquals("in.amazon.mShop.android.shopping", first.linkPackage)
                 val second = awaitItem() as RemoteEvent.NewMessage
                 assertNull(second.linkUrl)
                 cancelAndIgnoreRemainingEvents()

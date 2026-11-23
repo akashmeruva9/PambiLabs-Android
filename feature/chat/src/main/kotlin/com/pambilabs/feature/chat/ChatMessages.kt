@@ -77,7 +77,7 @@ internal fun MessageList(
     onRetry: (String) -> Unit,
     onOpenTask: (String) -> Unit,
     modifier: Modifier = Modifier,
-    onOpenLink: (String) -> Unit = {},
+    onOpenLink: (MessageLink) -> Unit = {},
     onQuickReply: (String) -> Unit = {},
 ) {
     val listState = rememberLazyListState()
@@ -136,7 +136,7 @@ private fun MessageItem(
     showMark: Boolean,
     onRetry: (String) -> Unit,
     onOpenTask: (String) -> Unit,
-    onOpenLink: (String) -> Unit,
+    onOpenLink: (MessageLink) -> Unit,
     onQuickReply: ((String) -> Unit)?,
 ) {
     val fromUser = message.sender == Sender.User || message.isVoiceEcho()
@@ -169,11 +169,11 @@ private fun MessageItem(
 @Composable
 private fun LinkActions(
     link: MessageLink,
-    onOpenLink: (String) -> Unit,
+    onOpenLink: (MessageLink) -> Unit,
     onQuickReply: ((String) -> Unit)?,
 ) {
     Column(modifier = Modifier.padding(start = 36.dp, top = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Button(onClick = { onOpenLink(link.url) }, modifier = Modifier.heightIn(min = 48.dp)) {
+        Button(onClick = { onOpenLink(link) }, modifier = Modifier.heightIn(min = 48.dp)) {
             Text(link.label.ifBlank { stringResource(R.string.chat_link_open) })
         }
         if (link.kind == LinkKind.MerchantApp && onQuickReply != null) {
