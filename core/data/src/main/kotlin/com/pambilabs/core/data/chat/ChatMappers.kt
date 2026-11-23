@@ -27,6 +27,7 @@ internal fun ChatMessageEntity.toModel() =
                         when (linkKind) {
                             "app" -> LinkKind.MerchantApp
                             "secure" -> LinkKind.SecurePage
+                            "review" -> LinkKind.Review
                             else -> LinkKind.Other
                         },
                     appPackage = linkPackage,

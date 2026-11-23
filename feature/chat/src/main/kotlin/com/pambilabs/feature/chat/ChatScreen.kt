@@ -59,7 +59,9 @@ import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pambilabs.core.data.chat.ChatMessage
+import com.pambilabs.core.data.chat.LinkKind
 import com.pambilabs.core.data.chat.MessageLink
+import com.pambilabs.core.data.chat.REVIEW_SCHEME
 import com.pambilabs.core.data.chat.SendState
 import com.pambilabs.core.data.chat.Sender
 import com.pambilabs.core.data.chat.TaskCard
@@ -71,6 +73,7 @@ fun ChatRoute(
     onNewChat: () -> Unit,
     onOpenTask: (taskId: String) -> Unit,
     modifier: Modifier = Modifier,
+    onOpenReview: (taskId: String) -> Unit = {},
     viewModel: ChatViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -173,7 +176,15 @@ fun ChatRoute(
         onSend = { withLocation(viewModel::onSend) },
         onRetry = viewModel::onRetry,
         onOpenTask = onOpenTask,
-        onOpenLink = { link -> openLink(context, link) },
+        onOpenLink = { link ->
+            if (link.kind ==
+                LinkKind.Review
+            ) {
+                onOpenReview(link.url.removePrefix(REVIEW_SCHEME))
+            } else {
+                openLink(context, link)
+            }
+        },
         onQuickReply = { text -> withLocation { viewModel.onQuickReply(text) } },
         onMenu = onMenu,
         onNewChat = onNewChat,

@@ -7,6 +7,7 @@ import com.pambilabs.core.data.location.LocationProvider
 import com.pambilabs.core.data.network.ApiResult
 import com.pambilabs.core.data.network.PambiApi
 import com.pambilabs.core.data.network.PlaceDto
+import com.pambilabs.core.data.network.ReviewSessionDto
 import com.pambilabs.core.data.network.SpokenAudio
 import com.pambilabs.core.data.network.SseEvent
 import com.pambilabs.core.data.network.TaskDto
@@ -210,6 +211,20 @@ internal class FakeApi : PambiApi {
     }
 
     var secret: ApiResult<Unit> = ApiResult.Ok(Unit)
+    var review: ApiResult<ReviewSessionDto> = ApiResult.Failure(409, null)
+
+    override suspend fun reviewSession(taskId: String): ApiResult<ReviewSessionDto> {
+        calls += "review-session:$taskId"
+        return review
+    }
+
+    override suspend fun reviewed(
+        taskId: String,
+        outcome: String,
+    ): ApiResult<Unit> {
+        calls += "reviewed:$taskId:$outcome"
+        return ApiResult.Ok(Unit)
+    }
 
     override suspend fun submitSecret(
         taskId: String,

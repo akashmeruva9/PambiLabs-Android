@@ -37,6 +37,8 @@ import com.pambilabs.feature.approval.ApprovalRoute
 import com.pambilabs.feature.chat.ChatDestination
 import com.pambilabs.feature.chat.ChatHistoryDrawer
 import com.pambilabs.feature.chat.ChatRoute
+import com.pambilabs.feature.chat.ReviewDestination
+import com.pambilabs.feature.chat.ReviewRoute
 import com.pambilabs.feature.chat.SecretBoxHost
 import com.pambilabs.feature.explore.ExploreDestination
 import com.pambilabs.feature.explore.ExploreRoute
@@ -145,7 +147,11 @@ fun PambiNavHost(startsOnboarded: Boolean) {
                         onMenu = { scope.launch { drawerState.open() } },
                         onNewChat = { openChat(newChatId(), null) },
                         onOpenTask = { navController.navigate(TaskDestination(it)) },
+                        onOpenReview = { navController.navigate(ReviewDestination(it)) },
                     )
+                }
+                composable<ReviewDestination> {
+                    ReviewRoute(onClose = { navController.popBackStack() })
                 }
                 composable<TaskDestination> {
                     TaskRoute(

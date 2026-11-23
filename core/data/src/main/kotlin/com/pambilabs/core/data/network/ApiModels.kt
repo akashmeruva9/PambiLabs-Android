@@ -127,6 +127,40 @@ internal data class StreamMessageDto(
     val link: StreamLinkDto? = null,
     /** Asks for a one-time code or a site login in a secure box; absent on most. */
     val secret: StreamSecretDto? = null,
+    /** The final page is ready for the user to review in the app; absent on most. */
+    val review: StreamReviewDto? = null,
+)
+
+@Serializable
+internal data class StreamReviewDto(
+    @SerialName("task_id") val taskId: String = "",
+    val host: String = "",
+)
+
+@Serializable
+internal data class ReviewSessionDto(
+    val url: String = "",
+    val host: String = "",
+    val cookies: List<ReviewCookieDto> = emptyList(),
+    @SerialName("local_storage") val localStorage: Map<String, Map<String, String>> = emptyMap(),
+    @SerialName("expires_at") val expiresAt: Double = 0.0,
+)
+
+@Serializable
+internal data class ReviewCookieDto(
+    val name: String = "",
+    val value: String = "",
+    val domain: String = "",
+    val path: String = "/",
+    val secure: Boolean = false,
+    @SerialName("http_only") val httpOnly: Boolean = false,
+    @SerialName("same_site") val sameSite: String = "",
+    val expires: Double = 0.0,
+)
+
+@Serializable
+internal data class ReviewedBody(
+    val outcome: String,
 )
 
 @Serializable

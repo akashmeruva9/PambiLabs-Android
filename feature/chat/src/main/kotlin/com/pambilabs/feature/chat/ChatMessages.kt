@@ -174,7 +174,19 @@ private fun LinkActions(
 ) {
     Column(modifier = Modifier.padding(start = 36.dp, top = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Button(onClick = { onOpenLink(link) }, modifier = Modifier.heightIn(min = 48.dp)) {
-            Text(link.label.ifBlank { stringResource(R.string.chat_link_open) })
+            Text(
+                link.label.ifBlank {
+                    stringResource(
+                        if (link.kind ==
+                            LinkKind.Review
+                        ) {
+                            R.string.review_button
+                        } else {
+                            R.string.chat_link_open
+                        },
+                    )
+                },
+            )
         }
         if (link.kind == LinkKind.MerchantApp && onQuickReply != null) {
             val paid = stringResource(R.string.chat_handoff_paid)

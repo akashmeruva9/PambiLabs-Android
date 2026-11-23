@@ -104,6 +104,15 @@ internal interface PambiApi {
 
     suspend fun cancelTask(taskId: String): ApiResult<Unit>
 
+    /** The final page and its site session, while the task waits for the user to review it in the app. */
+    suspend fun reviewSession(taskId: String): ApiResult<ReviewSessionDto>
+
+    /** The user finished ("done") or backed out of ("cancelled") the review. */
+    suspend fun reviewed(
+        taskId: String,
+        outcome: String,
+    ): ApiResult<Unit>
+
     /** Sends a one-time code, or a site's username and password, to a task waiting for it. Never via the chat. */
     suspend fun submitSecret(
         taskId: String,

@@ -46,6 +46,9 @@ enum class LinkKind {
     /** The secure page where the user operates the task's browser themselves. */
     SecurePage,
 
+    /** Opens the final page in the app's own review browser; the url is "pambi-review:<taskId>". */
+    Review,
+
     /** A value from a newer backend: shown as a plain link. */
     Other,
 }

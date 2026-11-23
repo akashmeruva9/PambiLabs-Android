@@ -194,6 +194,26 @@ class BackendChatRemoteTest {
         }
 
     @Test
+    fun `a review request becomes an in-app Review button, never a web link`() =
+        runTest {
+            api.latestTask = ApiResult.Ok(task("succeeded"))
+            api.streams +=
+                streamOf(
+                    SseEvent(
+                        "1900000000001",
+                        "message",
+                        """{"text":"Ready for you to check on Blinkit.","review":{"task_id":"t7","host":"blinkit.com"}}""",
+                    ),
+                )
+            remote().events.test {
+                val m = awaitItem() as RemoteEvent.NewMessage
+                assertEquals(REVIEW_SCHEME + "t7", m.linkUrl)
+                assertEquals("review", m.linkKind)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
     fun `a quote becomes the approval prompt carrying the hash to sign`() =
         runTest {
             api.latestTask = ApiResult.Ok(task("waiting_approval", approval()))

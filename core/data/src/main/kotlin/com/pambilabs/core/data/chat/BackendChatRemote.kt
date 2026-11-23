@@ -6,6 +6,7 @@ import com.pambilabs.core.data.network.PambiApi
 import com.pambilabs.core.data.network.SpokenDto
 import com.pambilabs.core.data.network.SseEvent
 import com.pambilabs.core.data.network.StreamException
+import com.pambilabs.core.data.network.StreamLinkDto
 import com.pambilabs.core.data.network.StreamMessageDto
 import com.pambilabs.core.data.network.TaskDto
 import com.pambilabs.core.data.secret.SecretKind
@@ -107,7 +108,11 @@ internal class BackendChatRemote(
         val text = message.text
         val chatId = message.chat ?: DEFAULT_CHAT_ID
         // Only web links are opened: a link the backend sends is https (or http on a development build).
-        val link = message.link?.takeIf { it.url.startsWith("https://") || it.url.startsWith("http://") }
+        val link =
+            message.review?.takeIf { it.taskId.isNotBlank() }?.let {
+                // A review opens inside the app, never in another app or the browser.
+                StreamLinkDto(url = REVIEW_SCHEME + it.taskId, label = "", kind = "review")
+            } ?: message.link?.takeIf { it.url.startsWith("https://") || it.url.startsWith("http://") }
         // Only a well-formed Android package name is kept.
         val appPackage = link?.appPackage?.takeIf { PACKAGE.matches(it) }
         message.secret?.let { s ->
@@ -253,3 +258,6 @@ internal class BackendChatRemote(
 }
 
 private val PACKAGE = Regex("^[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z][a-zA-Z0-9_]*)+$")
+
+/** The link of a message that opens a task's final page in the app's review browser. */
+const val REVIEW_SCHEME = "pambi-review:"

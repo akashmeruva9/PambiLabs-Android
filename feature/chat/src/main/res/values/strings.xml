@@ -74,4 +74,13 @@
     <string name="secret_notification_otp">A site sent you a code. Tap to enter it.</string>
     <string name="secret_notification_login">A site needs your login. Tap to enter it securely.</string>
     <string name="secret_notification_title">Pambi needs you</string>
+    <string name="review_secure">Secure page</string>
+    <string name="review_hint">The site\'s own page, opened by Pambi. Check it, change anything, and pay or submit here.</string>
+    <string name="review_done">I\'ve finished</string>
+    <string name="review_cancel">Cancel</string>
+    <string name="review_button">Review</string>
+    <string name="review_closed">This is no longer waiting for you. Check the chat for what happened.</string>
+    <string name="review_offline">No connection. Check your internet and try again.</string>
+    <string name="review_ok">OK</string>
+    <string name="review_send_failed">That didn\'t go through. Try again.</string>
 </resources>

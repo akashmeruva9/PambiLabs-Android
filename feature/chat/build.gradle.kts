@@ -11,4 +11,5 @@ dependencies {
     implementation(project(":core:data"))
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.webkit)
 }
