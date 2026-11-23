@@ -11,6 +11,9 @@ import com.pambilabs.core.data.network.QuoteDto
 import com.pambilabs.core.data.network.SseEvent
 import com.pambilabs.core.data.network.StreamException
 import com.pambilabs.core.data.network.TaskDto
+import com.pambilabs.core.data.secret.SecretKind
+import com.pambilabs.core.data.secret.SecretRequest
+import com.pambilabs.core.data.secret.SecretRequests
 import com.pambilabs.core.data.session.StoredSession
 import com.pambilabs.core.data.task.TaskPrompt
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -43,8 +46,11 @@ class BackendChatRemoteTest {
             clock = { 1_900_000_000_000L },
             json = Json { ignoreUnknownKeys = true },
             locations = locations,
+            secrets = secrets,
             waitBeforeRetry = { retries += it },
         )
+
+    private val secrets = SecretRequests()
 
     private fun reply(
         id: String,
@@ -157,6 +163,33 @@ class BackendChatRemoteTest {
                 assertNull(second.linkUrl)
                 cancelAndIgnoreRemainingEvents()
             }
+        }
+
+    @Test
+    fun `a code or login request opens the secure box, and unknown kinds are ignored`() =
+        runTest {
+            api.latestTask = ApiResult.Ok(task("waiting_user"))
+            api.streams +=
+                streamOf(
+                    SseEvent(
+                        "1900000000001",
+                        "message",
+                        """{"text":"shop.example needs your login.","secret":{"task_id":"t9","kind":"login","host":"shop.example"}}""",
+                    ),
+                    SseEvent(
+                        "1900000000002",
+                        "message",
+                        """{"text":"odd","secret":{"task_id":"t10","kind":"card","host":"x"}}""",
+                    ),
+                )
+            remote().events.test {
+                awaitItem()
+                cancelAndIgnoreRemainingEvents()
+            }
+            assertEquals(
+                SecretRequest("t9", SecretKind.Login, "shop.example", "shop.example needs your login."),
+                secrets.request.value,
+            )
         }
 
     @Test

@@ -104,6 +104,14 @@ internal interface PambiApi {
 
     suspend fun cancelTask(taskId: String): ApiResult<Unit>
 
+    /** Sends a one-time code, or a site's username and password, to a task waiting for it. Never via the chat. */
+    suspend fun submitSecret(
+        taskId: String,
+        code: String? = null,
+        username: String? = null,
+        password: String? = null,
+    ): ApiResult<Unit>
+
     /**
      * Server-sent events from after [lastEventId]. Starts with an [SseEvent.OPEN] event once connected. Ends when
      * the server closes the connection; throws [StreamException] if it cannot be opened.

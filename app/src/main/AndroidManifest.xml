@@ -2,6 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Asked only when a site first needs a code or login, to reach the user when Pambi is in the background. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Asked for only when the user first taps the microphone, with an explanation. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- Asked for on the first message, with an explanation; only while the app is open. -->

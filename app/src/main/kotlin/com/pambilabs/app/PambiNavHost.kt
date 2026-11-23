@@ -37,6 +37,7 @@ import com.pambilabs.feature.approval.ApprovalRoute
 import com.pambilabs.feature.chat.ChatDestination
 import com.pambilabs.feature.chat.ChatHistoryDrawer
 import com.pambilabs.feature.chat.ChatRoute
+import com.pambilabs.feature.chat.SecretBoxHost
 import com.pambilabs.feature.explore.ExploreDestination
 import com.pambilabs.feature.explore.ExploreRoute
 import com.pambilabs.feature.onboarding.ConsentDestination
@@ -174,6 +175,8 @@ fun PambiNavHost(startsOnboarded: Boolean) {
             }
         }
     }
+    // A code or login a task waits for is entered in a secure box over whatever screen is open.
+    SecretBoxHost()
 }
 
 private fun NavHostController.navigateToTab(tab: TopLevelDestination) {

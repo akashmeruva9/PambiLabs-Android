@@ -8,6 +8,9 @@ import com.pambilabs.core.data.network.SseEvent
 import com.pambilabs.core.data.network.StreamException
 import com.pambilabs.core.data.network.StreamMessageDto
 import com.pambilabs.core.data.network.TaskDto
+import com.pambilabs.core.data.secret.SecretKind
+import com.pambilabs.core.data.secret.SecretRequest
+import com.pambilabs.core.data.secret.SecretRequests
 import com.pambilabs.core.data.session.SessionStore
 import com.pambilabs.core.database.DEFAULT_CHAT_ID
 import kotlinx.coroutines.CancellationException
@@ -40,6 +43,7 @@ internal class BackendChatRemote(
     private val clock: () -> Long,
     private val json: Json,
     private val locations: LocationProvider,
+    private val secrets: SecretRequests = SecretRequests(),
     private val waitBeforeRetry: suspend (attempt: Int) -> Unit = { delay(backoffMillis(it)) },
 ) : ChatRemote {
     override val events: Flow<RemoteEvent> =
@@ -104,6 +108,15 @@ internal class BackendChatRemote(
         val chatId = message.chat ?: DEFAULT_CHAT_ID
         // Only web links are opened: a link the backend sends is https (or http on a development build).
         val link = message.link?.takeIf { it.url.startsWith("https://") || it.url.startsWith("http://") }
+        message.secret?.let { s ->
+            val kind =
+                when (s.kind) {
+                    "otp" -> SecretKind.Otp
+                    "login" -> SecretKind.Login
+                    else -> null
+                }
+            if (kind != null && s.taskId.isNotBlank()) secrets.open(SecretRequest(s.taskId, kind, s.host, text))
+        }
         val id = "srv-${event.id ?: clock()}"
         val at = event.id?.toLongOrNull()?.takeIf { it >= MIN_EPOCH_MILLIS } ?: clock()
         val task = (api.latestTask(chatId) as? ApiResult.Ok)?.value

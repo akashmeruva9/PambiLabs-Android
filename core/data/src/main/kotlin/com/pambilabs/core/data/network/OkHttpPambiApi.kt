@@ -214,6 +214,20 @@ internal class OkHttpPambiApi(
     override suspend fun cancelTask(taskId: String): ApiResult<Unit> =
         signedIn { token -> post("v1/tasks/$taskId/cancel", EMPTY_BODY, token) }.discard()
 
+    override suspend fun submitSecret(
+        taskId: String,
+        code: String?,
+        username: String?,
+        password: String?,
+    ): ApiResult<Unit> =
+        signedIn { token ->
+            post(
+                "v1/tasks/$taskId/secret",
+                json.encode(SecretBody.serializer(), SecretBody(code, username, password)),
+                token,
+            )
+        }.discard()
+
     override fun stream(lastEventId: String?): Flow<SseEvent> =
         flow {
             val job = currentCoroutineContext().job

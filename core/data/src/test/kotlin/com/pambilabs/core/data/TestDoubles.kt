@@ -209,6 +209,19 @@ internal class FakeApi : PambiApi {
         return cancel
     }
 
+    var secret: ApiResult<Unit> = ApiResult.Ok(Unit)
+
+    override suspend fun submitSecret(
+        taskId: String,
+        code: String?,
+        username: String?,
+        password: String?,
+    ): ApiResult<Unit> {
+        // The values themselves are not recorded, only which were given.
+        calls += "secret:$taskId:${code != null}:${username != null}:${password != null}"
+        return secret
+    }
+
     override fun stream(lastEventId: String?): Flow<SseEvent> {
         streamStarts += lastEventId
         return streams.removeFirstOrNull()

@@ -57,4 +57,21 @@
     <string name="chat_handoff_paid">I\'ve paid</string>
     <string name="chat_handoff_not_buying">Not buying</string>
     <string name="chat_link_no_app">Couldn\'t open that. Is the app installed?</string>
+    <string name="secret_otp_title">Code from %1$s</string>
+    <string name="secret_login_title">Log in to %1$s</string>
+    <string name="secret_otp_label">One-time code</string>
+    <string name="secret_username_label">Email or username</string>
+    <string name="secret_password_label">Password</string>
+    <string name="secret_otp_privacy">The code goes straight to the site. Pambi\'s AI never sees it.</string>
+    <string name="secret_login_privacy">Saved encrypted so you\'re not asked again, and typed only into this site. Pambi\'s AI never sees it.</string>
+    <string name="secret_send">Continue</string>
+    <string name="secret_not_now">Not now</string>
+    <string name="secret_problem_code">Enter the 4 to 8 digit code.</string>
+    <string name="secret_problem_incomplete">Enter both the email or username and the password.</string>
+    <string name="secret_problem_rejected">That didn\'t go through. The task may have moved on; check the chat.</string>
+    <string name="secret_problem_offline">No connection. Check your internet and try again.</string>
+    <string name="secret_notification_channel">Codes and logins</string>
+    <string name="secret_notification_otp">A site sent you a code. Tap to enter it.</string>
+    <string name="secret_notification_login">A site needs your login. Tap to enter it securely.</string>
+    <string name="secret_notification_title">Pambi needs you</string>
 </resources>

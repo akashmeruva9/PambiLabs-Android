@@ -4,6 +4,7 @@ import com.pambilabs.core.data.di.ApplicationScope
 import com.pambilabs.core.data.location.LocationProvider
 import com.pambilabs.core.data.network.NetworkMonitor
 import com.pambilabs.core.data.network.PambiApi
+import com.pambilabs.core.data.secret.SecretRequests
 import com.pambilabs.core.data.session.SessionStore
 import com.pambilabs.core.data.task.OfflineFirstTaskRepository
 import com.pambilabs.core.data.task.TaskRepository
@@ -37,6 +38,7 @@ internal abstract class ChatBindingsModule {
             network: NetworkMonitor,
             json: Json,
             locations: LocationProvider,
+            secrets: SecretRequests,
         ): ChatRemote =
             BackendChatRemote(
                 api = api,
@@ -47,6 +49,7 @@ internal abstract class ChatBindingsModule {
                 clock = System::currentTimeMillis,
                 json = json,
                 locations = locations,
+                secrets = secrets,
             )
 
         @Provides

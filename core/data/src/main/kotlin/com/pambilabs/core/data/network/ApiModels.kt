@@ -123,6 +123,23 @@ internal data class StreamMessageDto(
     val chat: String? = null,
     /** A button to show under the message; absent on most. */
     val link: StreamLinkDto? = null,
+    /** Asks for a one-time code or a site login in a secure box; absent on most. */
+    val secret: StreamSecretDto? = null,
+)
+
+@Serializable
+internal data class StreamSecretDto(
+    @SerialName("task_id") val taskId: String = "",
+    /** "otp" or "login". */
+    val kind: String = "",
+    val host: String = "",
+)
+
+@Serializable
+internal data class SecretBody(
+    val code: String? = null,
+    val username: String? = null,
+    val password: String? = null,
 )
 
 @Serializable
