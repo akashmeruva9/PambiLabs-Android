@@ -3,7 +3,6 @@ package com.pambilabs.feature.chat
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.pambilabs.core.data.account.PaymentsPrompt
 import com.pambilabs.core.data.chat.ChatMessage
 import com.pambilabs.core.data.chat.ChatRepository
 import com.pambilabs.core.data.chat.DEFAULT_CHAT
@@ -16,7 +15,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -61,7 +59,6 @@ class ChatViewModel
         private val chat: ChatRepository,
         private val recorder: VoiceRecorder,
         private val location: LocationExplained,
-        private val paymentsPrompt: PaymentsPrompt,
     ) : ViewModel() {
         /** Which chat this screen is: part of the route, so it survives the process being recreated. */
         private val chatId: String = savedStateHandle.get<String>("chatId") ?: DEFAULT_CHAT
@@ -70,10 +67,6 @@ class ChatViewModel
         private val notice = MutableStateFlow<VoiceNotice?>(null)
         private var timer: Job? = null
         private val explained = MutableStateFlow(true)
-        private val _showPaymentsPrompt = MutableStateFlow(false)
-
-        /** Offer once, on a new chat, to save a UPI ID so Pambi can pay without asking. */
-        val showPaymentsPrompt: StateFlow<Boolean> = _showPaymentsPrompt.asStateFlow()
 
         init {
             viewModelScope.launch { explained.value = location.isExplained() }
@@ -97,16 +90,6 @@ class ChatViewModel
                     locationExplained = known,
                 )
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), ChatUiState())
-
-        /** Looks again, e.g. when the user comes back from setting up payments. */
-        fun refreshPaymentsPrompt() {
-            viewModelScope.launch { _showPaymentsPrompt.value = paymentsPrompt.shouldShow() }
-        }
-
-        fun onPaymentsPromptDismissed() {
-            _showPaymentsPrompt.value = false
-            viewModelScope.launch { paymentsPrompt.dismiss() }
-        }
 
         fun onInputChanged(text: String) {
             notice.value = null

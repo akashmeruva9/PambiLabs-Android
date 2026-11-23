@@ -13,9 +13,6 @@ import javax.inject.Singleton
 @Module
 @InstallIn(SingletonComponent::class)
 internal abstract class AccountModule {
-    @Binds
-    abstract fun bindPaymentsPrompt(impl: DataStorePaymentsPrompt): PaymentsPrompt
-
     companion object {
         @Provides
         @Singleton

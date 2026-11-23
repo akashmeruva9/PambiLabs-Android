@@ -162,7 +162,6 @@ private fun MessageItem(
     }
 }
 
-/** The user's words: a cream bubble on the dark theme (the website's "bone"), right-aligned. */
 /**
  * The button under a message that opens the merchant's app (on the cart Pambi filled) or the secure page. For a cart
  * handed to the merchant's app, the newest message also offers the two answers Pambi is waiting for.
@@ -192,6 +191,7 @@ private fun LinkActions(
     }
 }
 
+/** The user's words: a cream bubble on the dark theme (the website's "bone"), right-aligned. */
 @Composable
 private fun UserBubble(
     text: String,

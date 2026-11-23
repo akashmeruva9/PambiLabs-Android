@@ -5,7 +5,6 @@ import com.pambilabs.core.data.auth.AuthResult
 import com.pambilabs.core.data.location.LocationProvider
 import com.pambilabs.core.data.network.ApiResult
 import com.pambilabs.core.data.network.PambiApi
-import com.pambilabs.core.data.network.UpiDto
 
 internal class BackendAccountRepository(
     private val api: PambiApi,
@@ -50,47 +49,6 @@ internal class BackendAccountRepository(
         }
 
     override suspend fun deletePlace(id: String): AuthResult<Unit> = api.deletePlace(id).toAuth()
-
-    override suspend fun upi(): AuthResult<SavedUpi?> =
-        when (val r = api.upi()) {
-            is ApiResult.Ok -> AuthResult.Success(r.value.toSaved())
-            ApiResult.Offline -> AuthResult.Failure(AuthError.Network)
-            else -> AuthResult.Failure(AuthError.Unknown)
-        }
-
-    override suspend fun saveUpi(
-        upiId: String,
-        app: UpiApp,
-    ): AuthResult<SavedUpi> {
-        val id = upiId.trim().lowercase()
-        // The screen checks first and explains; this only keeps a bad one from being sent.
-        if (!isUpiId(id)) return AuthResult.Failure(AuthError.Unknown)
-        return when (val r = api.saveUpi(id, app.backendName)) {
-            is ApiResult.Ok -> {
-                r.value.toSaved()?.let { AuthResult.Success(it) }
-                    ?: AuthResult.Failure(AuthError.Unknown)
-            }
-
-            ApiResult.Offline -> {
-                AuthResult.Failure(AuthError.Network)
-            }
-
-            else -> {
-                AuthResult.Failure(AuthError.Unknown)
-            }
-        }
-    }
-
-    override suspend fun deleteUpi(): AuthResult<Unit> = api.deleteUpi().toAuth()
-
-    private fun UpiDto.toSaved(): SavedUpi? =
-        if (saved &&
-            upiId.isNotEmpty()
-        ) {
-            SavedUpi(upiId, UpiApp.fromBackend(app))
-        } else {
-            null
-        }
 
     override suspend fun profileName(): AuthResult<String> =
         when (val r = api.profileName()) {

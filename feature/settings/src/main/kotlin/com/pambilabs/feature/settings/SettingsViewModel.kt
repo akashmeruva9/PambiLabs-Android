@@ -25,8 +25,6 @@ data class SettingsUiState(
     val nameDraft: String = "",
     val isSavingName: Boolean = false,
     val nameError: AuthError? = null,
-    /** The saved UPI ID, masked ("as•••@ybl"); null when none is saved or it has not been read yet. */
-    val upi: String? = null,
     /** Whether Pambi speaks its replies when the user spoke to it. */
     val speakReplies: Boolean = true,
     /** Whether the app may read the phone's location right now. */
@@ -78,7 +76,6 @@ class SettingsViewModel
             _uiState.update { it.copy(locationOn = location.hasPermission()) }
             viewModelScope.launch {
                 (account.profileName() as? AuthResult.Success)?.let { r -> _uiState.update { it.copy(name = r.value) } }
-                (account.upi() as? AuthResult.Success)?.let { r -> _uiState.update { it.copy(upi = r.value?.masked) } }
             }
         }
 

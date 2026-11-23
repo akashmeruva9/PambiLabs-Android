@@ -53,10 +53,6 @@
     <string name="chat_task_done">Done</string>
     <string name="chat_task_cancelled">Cancelled</string>
     <string name="chat_task_failed">Couldn\'t finish</string>
-    <string name="chat_payments_title">Set up payments once</string>
-    <string name="chat_payments_body">Add your UPI ID so Pambi can pay at checkout. You still approve every payment, and enter your PIN only in your UPI app.</string>
-    <string name="chat_payments_set_up">Add UPI ID</string>
-    <string name="chat_payments_not_now">Not now</string>
     <string name="chat_link_open">Open</string>
     <string name="chat_handoff_paid">I\'ve paid</string>
     <string name="chat_handoff_not_buying">Not buying</string>

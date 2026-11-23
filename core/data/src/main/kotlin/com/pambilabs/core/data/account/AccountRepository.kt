@@ -31,20 +31,6 @@ interface AccountRepository {
 
     suspend fun deletePlace(id: String): AuthResult<Unit>
 
-    /** The UPI ID the user pays with, masked; null when none is saved. */
-    suspend fun upi(): AuthResult<SavedUpi?>
-
-    /**
-     * Saves the UPI ID Pambi types at checkouts. Each payment still needs the user's approval in Pambi, and then
-     * their PIN in their UPI app; Pambi never sees or keeps the PIN.
-     */
-    suspend fun saveUpi(
-        upiId: String,
-        app: UpiApp,
-    ): AuthResult<SavedUpi>
-
-    suspend fun deleteUpi(): AuthResult<Unit>
-
     /** The name saved on the profile; empty when none is. */
     suspend fun profileName(): AuthResult<String>
 

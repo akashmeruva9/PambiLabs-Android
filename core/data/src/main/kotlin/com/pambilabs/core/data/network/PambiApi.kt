@@ -62,16 +62,6 @@ internal interface PambiApi {
 
     suspend fun deletePlace(id: String): ApiResult<Unit>
 
-    /** The saved UPI ID, masked; null when none is saved. */
-    suspend fun upi(): ApiResult<UpiDto>
-
-    suspend fun saveUpi(
-        upiId: String,
-        app: String,
-    ): ApiResult<UpiDto>
-
-    suspend fun deleteUpi(): ApiResult<Unit>
-
     /** The name on the user's profile; empty when none is saved. */
     suspend fun profileName(): ApiResult<String>
 

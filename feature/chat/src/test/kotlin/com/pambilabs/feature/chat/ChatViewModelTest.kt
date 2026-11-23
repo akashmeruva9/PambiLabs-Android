@@ -2,7 +2,6 @@ package com.pambilabs.feature.chat
 
 import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
-import com.pambilabs.core.data.account.PaymentsPrompt
 import com.pambilabs.core.data.chat.ChatMessage
 import com.pambilabs.core.data.chat.ChatRepository
 import com.pambilabs.core.data.chat.SendResult
@@ -39,7 +38,6 @@ class ChatViewModelTest {
         }
 
     private val recorder = mockk<VoiceRecorder>(relaxed = true)
-    private val paymentsPrompt = mockk<PaymentsPrompt>(relaxed = true)
     private val location =
         mockk<LocationExplained>(relaxed = true) {
             coEvery { isExplained() } returns false
@@ -54,8 +52,7 @@ class ChatViewModelTest {
     @Test
     fun `state combines the conversation and the typed text`() =
         runTest {
-            val vm =
-                ChatViewModel(SavedStateHandle(mapOf("chatId" to "chat-a")), chat, recorder, location, paymentsPrompt)
+            val vm = ChatViewModel(SavedStateHandle(mapOf("chatId" to "chat-a")), chat, recorder, location)
             vm.uiState.test {
                 assertEquals(ChatUiState(locationExplained = false), awaitItem())
 
@@ -70,8 +67,7 @@ class ChatViewModelTest {
     @Test
     fun `send is disabled for blank input`() =
         runTest {
-            val vm =
-                ChatViewModel(SavedStateHandle(mapOf("chatId" to "chat-a")), chat, recorder, location, paymentsPrompt)
+            val vm = ChatViewModel(SavedStateHandle(mapOf("chatId" to "chat-a")), chat, recorder, location)
             vm.uiState.test {
                 awaitItem()
                 vm.onInputChanged("   ")
@@ -84,8 +80,7 @@ class ChatViewModelTest {
     @Test
     fun `sending clears the field and hands the text to the outbox`() =
         runTest {
-            val vm =
-                ChatViewModel(SavedStateHandle(mapOf("chatId" to "chat-a")), chat, recorder, location, paymentsPrompt)
+            val vm = ChatViewModel(SavedStateHandle(mapOf("chatId" to "chat-a")), chat, recorder, location)
             vm.uiState.test {
                 awaitItem()
                 vm.onInputChanged("Book a bus")
@@ -100,7 +95,7 @@ class ChatViewModelTest {
 
     @Test
     fun `blank text is never sent`() {
-        val vm = ChatViewModel(SavedStateHandle(mapOf("chatId" to "chat-a")), chat, recorder, location, paymentsPrompt)
+        val vm = ChatViewModel(SavedStateHandle(mapOf("chatId" to "chat-a")), chat, recorder, location)
         vm.onInputChanged("  ")
         vm.onSend()
         coVerify(exactly = 0) { chat.send(any(), any()) }
@@ -108,7 +103,7 @@ class ChatViewModelTest {
 
     @Test
     fun `retry is forwarded to the repository`() {
-        val vm = ChatViewModel(SavedStateHandle(mapOf("chatId" to "chat-a")), chat, recorder, location, paymentsPrompt)
+        val vm = ChatViewModel(SavedStateHandle(mapOf("chatId" to "chat-a")), chat, recorder, location)
         vm.onRetry("m1")
         coVerify { chat.retry("m1") }
     }
@@ -122,7 +117,6 @@ class ChatViewModelTest {
                     chat,
                     recorder,
                     location,
-                    paymentsPrompt,
                 )
             vm.uiState.test {
                 assertEquals("Book a bus", expectMostRecentItem().input)
@@ -138,8 +132,7 @@ class ChatViewModelTest {
             every { recorder.start() } returns true
             every { recorder.stop() } returns heard()
             coEvery { chat.sendVoice(any(), any()) } returns SendResult.Delivered
-            val vm =
-                ChatViewModel(SavedStateHandle(mapOf("chatId" to "chat-a")), chat, recorder, location, paymentsPrompt)
+            val vm = ChatViewModel(SavedStateHandle(mapOf("chatId" to "chat-a")), chat, recorder, location)
             vm.uiState.test {
                 awaitItem()
                 vm.onMicTapped()
@@ -159,8 +152,7 @@ class ChatViewModelTest {
         runTest {
             every { recorder.start() } returns true
             every { recorder.stop() } returns heard(millis = 200)
-            val vm =
-                ChatViewModel(SavedStateHandle(mapOf("chatId" to "chat-a")), chat, recorder, location, paymentsPrompt)
+            val vm = ChatViewModel(SavedStateHandle(mapOf("chatId" to "chat-a")), chat, recorder, location)
             vm.uiState.test {
                 awaitItem()
                 vm.onMicTapped()
@@ -177,8 +169,7 @@ class ChatViewModelTest {
         runTest {
             every { recorder.start() } returns true
             every { recorder.stop() } returns heard()
-            val vm =
-                ChatViewModel(SavedStateHandle(mapOf("chatId" to "chat-a")), chat, recorder, location, paymentsPrompt)
+            val vm = ChatViewModel(SavedStateHandle(mapOf("chatId" to "chat-a")), chat, recorder, location)
             vm.uiState.test {
                 awaitItem()
                 coEvery { chat.sendVoice(any(), any()) } returns SendResult.Retryable
@@ -198,8 +189,7 @@ class ChatViewModelTest {
     fun `a microphone that cannot start, or a refused permission, is reported`() =
         runTest {
             every { recorder.start() } returns false
-            val vm =
-                ChatViewModel(SavedStateHandle(mapOf("chatId" to "chat-a")), chat, recorder, location, paymentsPrompt)
+            val vm = ChatViewModel(SavedStateHandle(mapOf("chatId" to "chat-a")), chat, recorder, location)
             vm.uiState.test {
                 awaitItem()
                 vm.onMicTapped()
@@ -219,8 +209,7 @@ class ChatViewModelTest {
     fun `cancelling throws the recording away`() =
         runTest {
             every { recorder.start() } returns true
-            val vm =
-                ChatViewModel(SavedStateHandle(mapOf("chatId" to "chat-a")), chat, recorder, location, paymentsPrompt)
+            val vm = ChatViewModel(SavedStateHandle(mapOf("chatId" to "chat-a")), chat, recorder, location)
             vm.uiState.test {
                 awaitItem()
                 vm.onMicTapped()
@@ -239,8 +228,7 @@ class ChatViewModelTest {
             every { recorder.start() } returns true
             every { recorder.stop() } returns heard(millis = 29_000)
             coEvery { chat.sendVoice(any(), any()) } returns SendResult.Delivered
-            val vm =
-                ChatViewModel(SavedStateHandle(mapOf("chatId" to "chat-a")), chat, recorder, location, paymentsPrompt)
+            val vm = ChatViewModel(SavedStateHandle(mapOf("chatId" to "chat-a")), chat, recorder, location)
             vm.uiState.test {
                 awaitItem()
                 vm.onMicTapped()
@@ -255,8 +243,7 @@ class ChatViewModelTest {
     @Test
     fun `the user is asked about the location until they have answered once`() =
         runTest {
-            val vm =
-                ChatViewModel(SavedStateHandle(mapOf("chatId" to "chat-a")), chat, recorder, location, paymentsPrompt)
+            val vm = ChatViewModel(SavedStateHandle(mapOf("chatId" to "chat-a")), chat, recorder, location)
             vm.uiState.test {
                 awaitItem()
                 assertFalse(vm.uiState.value.locationExplained)
@@ -273,8 +260,7 @@ class ChatViewModelTest {
     fun `Pambi stops talking when the user starts to speak or sends something`() =
         runTest {
             every { recorder.start() } returns true
-            val vm =
-                ChatViewModel(SavedStateHandle(mapOf("chatId" to "chat-a")), chat, recorder, location, paymentsPrompt)
+            val vm = ChatViewModel(SavedStateHandle(mapOf("chatId" to "chat-a")), chat, recorder, location)
             vm.uiState.test {
                 awaitItem()
                 vm.onMicTapped()
@@ -292,8 +278,7 @@ class ChatViewModelTest {
     fun `a chat reads and writes only its own conversation, and is the one that is spoken`() =
         runTest {
             coEvery { chat.sendVoice(any(), any()) } returns SendResult.Delivered
-            val vm =
-                ChatViewModel(SavedStateHandle(mapOf("chatId" to "chat-b")), chat, recorder, location, paymentsPrompt)
+            val vm = ChatViewModel(SavedStateHandle(mapOf("chatId" to "chat-b")), chat, recorder, location)
             vm.uiState.test {
                 awaitItem()
                 vm.onInputChanged("hello")
@@ -309,7 +294,7 @@ class ChatViewModelTest {
     @Test
     fun `a chat opened without an id is the original conversation`() =
         runTest {
-            val vm = ChatViewModel(SavedStateHandle(), chat, recorder, location, paymentsPrompt)
+            val vm = ChatViewModel(SavedStateHandle(), chat, recorder, location)
             vm.uiState.test {
                 awaitItem()
                 cancelAndIgnoreRemainingEvents()
