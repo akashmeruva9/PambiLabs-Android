@@ -8,9 +8,11 @@ import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -20,9 +22,9 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -98,7 +100,10 @@ private fun Message(
     }
 }
 
-/** A Chrome-like browser: the address bar and controls on top, the page, then Pambi's own two buttons. */
+/**
+ * A browser like Chrome: one slim bar on top (close, padlock and site, reload, Done, menu), a loading line, and the
+ * page filling the rest of the screen. Telling Pambi the user backed out is in the menu.
+ */
 @Composable
 private fun ReviewBrowser(
     state: ReviewUiState.Ready,
@@ -108,63 +113,72 @@ private fun ReviewBrowser(
 ) {
     val browser = rememberBrowserState(state.pass)
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-        AddressBar(browser, onClose)
-        if (browser.loading) {
-            LinearProgressIndicator(
-                progress = { browser.progress / FULL },
-                modifier = Modifier.fillMaxWidth(),
-            )
+        AddressBar(browser, state, onClose, onDone, onCancel)
+        Box(Modifier.fillMaxWidth().height(2.dp)) {
+            if (browser.loading) {
+                LinearProgressIndicator(progress = { browser.progress / FULL }, modifier = Modifier.fillMaxSize())
+            }
         }
         BrowserPage(state.pass, browser, onLeave = onClose, modifier = Modifier.weight(1f).fillMaxWidth())
-        ReviewActions(state, onDone, onCancel)
     }
 }
 
 @Composable
 private fun AddressBar(
     browser: BrowserState,
+    state: ReviewUiState.Ready,
     onClose: () -> Unit,
+    onDone: () -> Unit,
+    onCancel: () -> Unit,
 ) {
-    Surface(tonalElevation = 3.dp) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconText("✕", stringResource(R.string.browser_close), onClose)
-            Column(Modifier.weight(1f).padding(horizontal = 4.dp)) {
+    Surface(tonalElevation = 2.dp) {
+        Column {
+            Row(Modifier.fillMaxWidth().padding(end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconText("✕", stringResource(R.string.browser_close), onClose)
+                val lock = stringResource(if (browser.secure) R.string.review_secure else R.string.browser_not_secure)
                 Text(
-                    browser.title.ifBlank { browser.host },
-                    style = MaterialTheme.typography.titleSmall,
+                    if (browser.secure) "🔒" else "⚠",
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.semantics { contentDescription = lock },
+                )
+                Text(
+                    browser.host,
+                    style = MaterialTheme.typography.bodyMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).padding(horizontal = 6.dp),
                 )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    val lock =
-                        stringResource(if (browser.secure) R.string.review_secure else R.string.browser_not_secure)
-                    Text(
-                        if (browser.secure) "🔒" else "⚠",
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.semantics { contentDescription = lock },
-                    )
-                    Text(
-                        browser.host,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(start = 4.dp),
-                    )
+                if (browser.loading) {
+                    IconText("✕", stringResource(R.string.browser_stop)) { browser.webView?.stopLoading() }
+                } else {
+                    IconText("⟳", stringResource(R.string.browser_reload)) { browser.webView?.reload() }
                 }
+                Button(
+                    onClick = onDone,
+                    enabled = !state.sending,
+                    contentPadding = PaddingValues(horizontal = 14.dp),
+                    modifier = Modifier.heightIn(min = 48.dp).padding(vertical = 6.dp),
+                ) { Text(stringResource(R.string.review_done_short)) }
+                BrowserMenu(browser, state, onCancel)
             }
-            if (browser.loading) {
-                IconText("✕", stringResource(R.string.browser_stop)) { browser.webView?.stopLoading() }
-            } else {
-                IconText("⟳", stringResource(R.string.browser_reload)) { browser.webView?.reload() }
+            if (state.failed) {
+                Text(
+                    stringResource(R.string.review_send_failed),
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(start = 16.dp, bottom = 4.dp),
+                )
             }
-            BrowserMenu(browser)
         }
     }
 }
 
 @Composable
-private fun BrowserMenu(browser: BrowserState) {
+private fun BrowserMenu(
+    browser: BrowserState,
+    state: ReviewUiState.Ready,
+    onCancel: () -> Unit,
+) {
     var open by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val copied = stringResource(R.string.browser_link_copied)
@@ -204,6 +218,15 @@ private fun BrowserMenu(browser: BrowserState) {
                     Toast.makeText(context, copied, Toast.LENGTH_SHORT).show()
                 },
             )
+            HorizontalDivider()
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.review_dont_go_ahead)) },
+                enabled = !state.sending,
+                onClick = {
+                    open = false
+                    onCancel()
+                },
+            )
         }
     }
 }
@@ -217,41 +240,9 @@ private fun IconText(
 ) {
     TextButton(
         onClick = onClick,
+        contentPadding = PaddingValues(0.dp),
         modifier = Modifier.heightIn(min = 48.dp).widthIn(min = 48.dp).semantics { contentDescription = label },
     ) { Text(symbol, style = MaterialTheme.typography.titleMedium) }
-}
-
-/** Pambi's part: what this page is, and telling Pambi the user finished or backed out. */
-@Composable
-private fun ReviewActions(
-    state: ReviewUiState.Ready,
-    onDone: () -> Unit,
-    onCancel: () -> Unit,
-) {
-    Surface(tonalElevation = 3.dp) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-            Text(
-                stringResource(R.string.review_hint),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            if (state.failed) {
-                Text(stringResource(R.string.review_send_failed), color = MaterialTheme.colorScheme.error)
-            }
-            Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(
-                    onClick = onCancel,
-                    enabled = !state.sending,
-                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                ) { Text(stringResource(R.string.review_cancel)) }
-                Button(
-                    onClick = onDone,
-                    enabled = !state.sending,
-                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                ) { Text(stringResource(R.string.review_done)) }
-            }
-        }
-    }
 }
 
 /**
