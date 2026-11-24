@@ -61,21 +61,17 @@ class ReviewViewModel
             }
         }
 
-        /** [done]: the user finished (paid, ordered or submitted); otherwise they backed out. */
-        fun onFinish(done: Boolean) {
+        /**
+         * The user closed the page, after paying or not. Pambi checks the site itself and tells them in the chat
+         * whether the order went through, so the app never asks.
+         */
+        fun onClose() {
             val ready = state.value as? ReviewUiState.Ready ?: return
+            if (ready.sending) return
             state.value = ready.copy(sending = true, failed = false)
             viewModelScope.launch {
                 state.value =
-                    if (reviews.finish(
-                            taskId,
-                            done,
-                        )
-                    ) {
-                        ReviewUiState.Finished
-                    } else {
-                        ready.copy(sending = false, failed = true)
-                    }
+                    if (reviews.close(taskId)) ReviewUiState.Finished else ready.copy(sending = false, failed = true)
             }
         }
     }

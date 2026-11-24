@@ -75,13 +75,11 @@
     <string name="secret_notification_login">A site needs your login. Tap to enter it securely.</string>
     <string name="secret_notification_title">Pambi needs you</string>
     <string name="review_secure">Secure page</string>
-    <string name="review_done_short">Done</string>
-    <string name="review_dont_go_ahead">Don\'t go ahead</string>
-    <string name="review_button">Review</string>
+    <string name="review_button">Review and pay</string>
     <string name="review_closed">This is no longer waiting for you. Check the chat for what happened.</string>
     <string name="review_offline">No connection. Check your internet and try again.</string>
     <string name="review_ok">OK</string>
-    <string name="review_send_failed">That didn\'t go through. Try again.</string>
+    <string name="review_send_failed">Couldn\'t reach Pambi. Tap ✕ again to close anyway.</string>
     <!-- In-app browser -->
     <string name="browser_close">Close</string>
     <string name="browser_reload">Reload</string>

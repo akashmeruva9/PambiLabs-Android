@@ -107,7 +107,7 @@ internal interface PambiApi {
     /** The final page and its site session, while the task waits for the user to review it in the app. */
     suspend fun reviewSession(taskId: String): ApiResult<ReviewSessionDto>
 
-    /** The user finished ("done") or backed out of ("cancelled") the review. */
+    /** The user left the review: "closed" (Pambi checks the site), or "done" / "cancelled". */
     suspend fun reviewed(
         taskId: String,
         outcome: String,

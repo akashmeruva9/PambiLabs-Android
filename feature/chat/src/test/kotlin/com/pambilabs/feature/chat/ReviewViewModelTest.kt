@@ -33,27 +33,27 @@ class ReviewViewModelTest {
     private fun vm() = ReviewViewModel(SavedStateHandle(mapOf("taskId" to "t1")), repo)
 
     @Test
-    fun `the page opens, and finishing tells the backend`() =
+    fun `the page opens, and closing it tells the backend`() =
         runTest {
             coEvery { repo.open("t1") } returns ReviewOpen.Ready(pass)
-            coEvery { repo.finish("t1", true) } returns true
+            coEvery { repo.close("t1") } returns true
             val vm = vm()
             assertEquals(ReviewUiState.Ready(pass), vm.uiState.value)
-            vm.onFinish(done = true)
-            coVerify { repo.finish("t1", true) }
+            vm.onClose()
+            coVerify(exactly = 1) { repo.close("t1") }
             assertEquals(ReviewUiState.Finished, vm.uiState.value)
         }
 
     @Test
-    fun `a closed review says so, and a failed finish can be retried`() =
+    fun `a closed review says so, and a failed close can be retried`() =
         runTest {
             coEvery { repo.open("t1") } returns ReviewOpen.Closed
             assertEquals(ReviewUiState.Closed, vm().uiState.value)
 
             coEvery { repo.open("t1") } returns ReviewOpen.Ready(pass)
-            coEvery { repo.finish("t1", false) } returns false
+            coEvery { repo.close("t1") } returns false
             val vm = vm()
-            vm.onFinish(done = false)
+            vm.onClose()
             assertTrue((vm.uiState.value as ReviewUiState.Ready).failed)
         }
 }

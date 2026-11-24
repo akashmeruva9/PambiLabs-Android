@@ -22,7 +22,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -73,12 +72,9 @@ fun ReviewRoute(
         }
 
         is ReviewUiState.Ready -> {
-            ReviewBrowser(
-                s,
-                onClose = onClose,
-                onDone = { viewModel.onFinish(true) },
-                onCancel = { viewModel.onFinish(false) },
-            )
+            // Closing is the only way out: Pambi then checks the site for the order and reports in the chat.
+            // If Pambi can't be reached, a second tap closes anyway; the task keeps waiting and can be reopened.
+            ReviewBrowser(s, onClose = { if (s.failed) onClose() else viewModel.onClose() })
         }
     }
 }
@@ -101,19 +97,17 @@ private fun Message(
 }
 
 /**
- * A browser like Chrome: one slim bar on top (close, padlock and site, reload, Done, menu), a loading line, and the
- * page filling the rest of the screen. Telling Pambi the user backed out is in the menu.
+ * A browser like Chrome: one slim bar on top (close, padlock and site, reload, menu), a loading line, and the page
+ * filling the rest of the screen. The user pays on the page and closes it; Pambi does the rest.
  */
 @Composable
 private fun ReviewBrowser(
     state: ReviewUiState.Ready,
     onClose: () -> Unit,
-    onDone: () -> Unit,
-    onCancel: () -> Unit,
 ) {
     val browser = rememberBrowserState(state.pass)
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-        AddressBar(browser, state, onClose, onDone, onCancel)
+        AddressBar(browser, state, onClose)
         Box(Modifier.fillMaxWidth().height(2.dp)) {
             if (browser.loading) {
                 LinearProgressIndicator(progress = { browser.progress / FULL }, modifier = Modifier.fillMaxSize())
@@ -128,8 +122,6 @@ private fun AddressBar(
     browser: BrowserState,
     state: ReviewUiState.Ready,
     onClose: () -> Unit,
-    onDone: () -> Unit,
-    onCancel: () -> Unit,
 ) {
     Surface(tonalElevation = 2.dp) {
         Column {
@@ -153,13 +145,7 @@ private fun AddressBar(
                 } else {
                     IconText("⟳", stringResource(R.string.browser_reload)) { browser.webView?.reload() }
                 }
-                Button(
-                    onClick = onDone,
-                    enabled = !state.sending,
-                    contentPadding = PaddingValues(horizontal = 14.dp),
-                    modifier = Modifier.heightIn(min = 48.dp).padding(vertical = 6.dp),
-                ) { Text(stringResource(R.string.review_done_short)) }
-                BrowserMenu(browser, state, onCancel)
+                BrowserMenu(browser)
             }
             if (state.failed) {
                 Text(
@@ -174,11 +160,7 @@ private fun AddressBar(
 }
 
 @Composable
-private fun BrowserMenu(
-    browser: BrowserState,
-    state: ReviewUiState.Ready,
-    onCancel: () -> Unit,
-) {
+private fun BrowserMenu(browser: BrowserState) {
     var open by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val copied = stringResource(R.string.browser_link_copied)
@@ -216,15 +198,6 @@ private fun BrowserMenu(
                         .getSystemService(ClipboardManager::class.java)
                         ?.setPrimaryClip(ClipData.newPlainText(browser.host, browser.url))
                     Toast.makeText(context, copied, Toast.LENGTH_SHORT).show()
-                },
-            )
-            HorizontalDivider()
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.review_dont_go_ahead)) },
-                enabled = !state.sending,
-                onClick = {
-                    open = false
-                    onCancel()
                 },
             )
         }

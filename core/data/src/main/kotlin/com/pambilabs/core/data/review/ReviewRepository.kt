@@ -78,9 +78,6 @@ class ReviewRepository
                 }
             }
 
-        /** True when the backend took the answer. */
-        suspend fun finish(
-            taskId: String,
-            done: Boolean,
-        ): Boolean = api.reviewed(taskId, if (done) "done" else "cancelled") is ApiResult.Ok
+        /** Tells the backend the user closed the page; Pambi then checks the site for the order itself. True when taken. */
+        suspend fun close(taskId: String): Boolean = api.reviewed(taskId, "closed") is ApiResult.Ok
     }
