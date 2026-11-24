@@ -6,7 +6,9 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.net.Uri
+import android.view.ViewGroup
 import android.view.WindowManager
 import android.webkit.CookieManager
 import android.webkit.WebResourceRequest
@@ -160,6 +162,10 @@ private fun ReviewWebView(
     val webView =
         remember {
             WebView(context).apply {
+                // Fill the space given. With the default wrap-content height a WebView reports a zero-height
+                // viewport to the page (100vh = 0), and sites that lay out in a full-screen box render blank.
+                layoutParams =
+                    ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
                 settings.javaScriptEnabled = true // merchant checkouts need it
                 settings.domStorageEnabled = true
                 settings.allowFileAccess = false
@@ -306,10 +312,15 @@ private fun restoreLocalStorage(
     }
 }
 
-/** No screenshots or screen recording while a checkout is open. */
+/**
+ * No screenshots or screen recording while a checkout is open. Test (debuggable) builds allow them, so pages
+ * can be captured while testing; release builds always block them.
+ */
 @Composable
 private fun SecureWindow() {
-    val activity = LocalContext.current.findActivity()
+    val context = LocalContext.current
+    if (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) return
+    val activity = context.findActivity()
     DisposableEffect(activity) {
         activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         onDispose { activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }
