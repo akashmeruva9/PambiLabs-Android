@@ -15,9 +15,24 @@
     <uses-feature
         android:name="android.hardware.microphone"
         android:required="false" />
+    <!-- Asked for only when a page in the review browser asks for the camera (video KYC) and the user allows it. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature
+        android:name="android.hardware.camera"
+        android:required="false" />
 
     <!-- Merchant apps Pambi hands a ready cart to, so their links can open in them. -->
     <queries>
+        <!-- Payment apps a checkout page can pay through (web Payment Request API, e.g. Google Pay). -->
+        <intent>
+            <action android:name="org.chromium.intent.action.PAY" />
+        </intent>
+        <intent>
+            <action android:name="org.chromium.intent.action.IS_READY_TO_PAY" />
+        </intent>
+        <intent>
+            <action android:name="org.chromium.intent.action.UPDATE_PAYMENT_DETAILS" />
+        </intent>
         <package android:name="com.grofers.customerapp" />
         <package android:name="com.zeptoconsumerapp" />
         <package android:name="in.swiggy.android" />

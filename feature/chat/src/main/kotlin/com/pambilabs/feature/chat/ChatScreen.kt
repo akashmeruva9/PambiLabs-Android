@@ -56,6 +56,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pambilabs.core.data.chat.ChatMessage
@@ -320,7 +321,7 @@ private fun openLink(
     context: Context,
     link: MessageLink,
 ) {
-    val uri = Uri.parse(link.url)
+    val uri = link.url.toUri()
     val pkg = link.appPackage
     if (pkg != null) {
         val inApp = Intent(Intent.ACTION_VIEW, uri).setPackage(pkg).addCategory(Intent.CATEGORY_BROWSABLE)
