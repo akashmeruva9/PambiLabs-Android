@@ -13,6 +13,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -23,9 +25,12 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -45,6 +50,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -173,6 +179,7 @@ fun ChatRoute(
         onStopRecording = viewModel::onStopRecording,
         onCancelRecording = viewModel::onCancelRecording,
         onInputChanged = viewModel::onInputChanged,
+        onSuggestion = viewModel::onInputChanged,
         onSend = { withLocation(viewModel::onSend) },
         onRetry = viewModel::onRetry,
         onOpenTask = onOpenTask,
@@ -207,12 +214,13 @@ internal fun ChatScreen(
     modifier: Modifier = Modifier,
     onOpenLink: (MessageLink) -> Unit = {},
     onQuickReply: (String) -> Unit = {},
+    onSuggestion: (String) -> Unit = {},
 ) {
     Column(modifier = modifier.fillMaxSize()) {
         Header(onMenu = onMenu, onNewChat = onNewChat)
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             if (state.messages.isEmpty()) {
-                EmptyState(modifier = Modifier.align(Alignment.Center))
+                EmptyState(onSuggestion = onSuggestion, modifier = Modifier.fillMaxSize())
             } else {
                 MessageList(
                     state.messages,
@@ -268,14 +276,19 @@ private fun Header(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun EmptyState(modifier: Modifier = Modifier) {
+private fun EmptyState(
+    onSuggestion: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    // Scrolls, so nothing is cut off at a large font size or with the keyboard open.
     Column(
-        modifier = modifier.padding(horizontal = 40.dp),
+        modifier = modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
     ) {
-        PambiMark(56.dp)
+        PambiMark(48.dp)
         Text(
             text = stringResource(R.string.chat_empty_title),
             style = MaterialTheme.typography.headlineMedium,
@@ -283,10 +296,36 @@ private fun EmptyState(modifier: Modifier = Modifier) {
         )
         Text(
             text = stringResource(R.string.chat_empty_body),
-            style = MaterialTheme.typography.bodyLarge,
+            style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
+        // Ideas to start from. Tapping one fills the message box; the user decides whether to send it.
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(top = 8.dp),
+        ) {
+            listOf(
+                R.string.chat_suggest_food,
+                R.string.chat_suggest_bus,
+                R.string.chat_suggest_cab,
+                R.string.chat_suggest_train,
+            ).forEach { res ->
+                val text = stringResource(res)
+                Surface(
+                    onClick = { onSuggestion(text) },
+                    shape = CircleShape,
+                    color = Color.Transparent,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 18.dp)) {
+                        Text(text = text, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
+        }
     }
 }
 

@@ -14,7 +14,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -30,6 +29,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -75,7 +75,7 @@ fun ChatHistoryDrawer(
                 Text(
                     stringResource(
                         R.string.chats_delete_body,
-                        summary.title.ifEmpty { stringResource(R.string.chats_untitled) },
+                        summary.label(stringResource(R.string.chats_untitled)),
                     ),
                 )
             },
@@ -118,16 +118,28 @@ internal fun ChatHistoryContent(
                 modifier = Modifier.padding(start = 12.dp),
             )
         }
-        Button(
-            onClick = onNewChat,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).heightIn(min = 52.dp),
+        // Quiet, like the apps people already know: one row, not a loud button.
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .clickable(role = Role.Button, onClick = onNewChat)
+                    .heightIn(min = 52.dp)
+                    .padding(horizontal = 16.dp),
         ) {
             Icon(
                 painter = painterResource(R.drawable.ic_new_chat),
                 contentDescription = null,
                 modifier = Modifier.size(20.dp),
             )
-            Text(stringResource(R.string.chats_new), modifier = Modifier.padding(start = 10.dp))
+            Text(
+                text = stringResource(R.string.chats_new),
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.padding(start = 14.dp),
+            )
         }
         state.notice?.let {
             Text(
@@ -216,7 +228,7 @@ private fun ChatItem(
             modifier = Modifier.heightIn(min = 52.dp).padding(start = 16.dp),
         ) {
             Text(
-                text = chat.title.ifEmpty { stringResource(R.string.chats_untitled) },
+                text = chat.label(stringResource(R.string.chats_untitled)),
                 style = MaterialTheme.typography.bodyLarge,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -272,3 +284,7 @@ private fun StatusLabel(
         modifier = Modifier.padding(start = 8.dp),
     )
 }
+
+/** A chat is named by what was first asked; one started elsewhere has no title yet, so show its latest words. */
+private fun ChatSummary.label(fallback: String): String =
+    title.ifBlank { lastText.orEmpty().trim() }.ifBlank { fallback }
