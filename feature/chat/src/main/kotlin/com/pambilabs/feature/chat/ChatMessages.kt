@@ -63,11 +63,13 @@ internal fun ChatMessage.isVoiceEcho(): Boolean = sender == Sender.Pambi && text
 
 internal fun ChatMessage.spokenText(): String = text.removePrefix(VOICE_MARK).trim()
 
-/** True when the user has had the last word: the message is on its way or delivered and Pambi has not answered yet. */
+/**
+ * True when Pambi has been told and has not answered yet. A message still waiting to be sent (or failed) is not "being
+ * worked on", so the dots would be a lie: it shows its own "waiting" or "retry" label instead.
+ */
 internal fun List<ChatMessage>.isAwaitingReply(): Boolean {
     val last = lastOrNull() ?: return false
-    val theirs = last.sender == Sender.User || last.isVoiceEcho()
-    return theirs && last.sendState != SendState.Failed
+    return last.isVoiceEcho() || (last.sender == Sender.User && last.sendState == SendState.Sent)
 }
 
 @Composable

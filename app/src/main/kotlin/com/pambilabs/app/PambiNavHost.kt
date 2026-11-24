@@ -1,5 +1,6 @@
 package com.pambilabs.app
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.isImeVisible
@@ -84,6 +85,8 @@ fun PambiNavHost(startsOnboarded: Boolean) {
 
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
+    // Back closes the menu first; without this it left the app while the menu was open.
+    BackHandler(enabled = drawerState.isOpen) { scope.launch { drawerState.close() } }
     val openChat: (String, String?) -> Unit = { id, prompt ->
         navController.navigate(ChatDestination(id, prompt)) {
             // One chat on screen at a time, always at the bottom of the stack: the other tabs sit on top of it.

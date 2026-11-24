@@ -10,23 +10,21 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
@@ -43,6 +41,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
 private val PillShape = RoundedCornerShape(28.dp)
@@ -130,10 +129,17 @@ internal fun RecordingBar(
         label = "pulse",
     )
     Pill(modifier) {
+        // Icons, not words, so the time always has room: cancel on the left, send on the right.
+        IconButton(onClick = onCancel, modifier = Modifier.padding(start = 6.dp).size(48.dp)) {
+            Icon(
+                painter = painterResource(R.drawable.ic_close),
+                contentDescription = stringResource(R.string.chat_mic_cancel),
+            )
+        }
         Box(
             modifier =
                 Modifier
-                    .padding(start = 20.dp)
+                    .padding(start = 8.dp)
                     .size(10.dp)
                     .alpha(pulse)
                     .background(MaterialTheme.colorScheme.error, CircleShape),
@@ -141,13 +147,23 @@ internal fun RecordingBar(
         Text(
             text = stringResource(R.string.chat_voice_listening, time),
             style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.weight(1f).padding(start = 12.dp),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
         )
-        TextButton(onClick = onCancel, modifier = Modifier.heightIn(min = 48.dp)) {
-            Text(stringResource(R.string.chat_mic_cancel), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Button(onClick = onStop, modifier = Modifier.padding(end = 6.dp).heightIn(min = 44.dp)) {
-            Text(stringResource(R.string.chat_mic_stop))
+        FilledIconButton(
+            onClick = onStop,
+            colors =
+                IconButtonDefaults.filledIconButtonColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                ),
+            modifier = Modifier.padding(end = 6.dp, top = 6.dp, bottom = 6.dp).size(48.dp),
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.ic_arrow_up),
+                contentDescription = stringResource(R.string.chat_mic_stop),
+            )
         }
     }
 }

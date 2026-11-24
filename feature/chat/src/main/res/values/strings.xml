@@ -21,6 +21,10 @@
     <string name="chats_cancel">Cancel</string>
     <string name="chat_empty_title">What can I get done for you?</string>
     <string name="chat_empty_body">Tell me what you need, like a meal, a bus or a cab. I\'ll do the steps and only ask when I need you.</string>
+    <string name="chat_suggest_food">Order dinner near me</string>
+    <string name="chat_suggest_bus">Book a bus ticket</string>
+    <string name="chat_suggest_cab">Book a cab</string>
+    <string name="chat_suggest_train">Find a train</string>
     <string name="chat_input_hint">Ask Pambi to do something</string>
     <string name="chat_send">Send</string>
 

@@ -16,6 +16,8 @@ import com.pambilabs.core.database.TaskEntity
 import com.pambilabs.core.database.TaskStatusValue
 import com.pambilabs.core.database.TaskStepEntity
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
@@ -34,7 +36,7 @@ internal class OfflineFirstChatRepository(
     private val player: AudioPlayer,
     private val speakReplies: SpeakReplies,
     network: NetworkMonitor,
-    scope: CoroutineScope,
+    private val scope: CoroutineScope,
     private val clock: () -> Long,
     private val newId: () -> String,
 ) : ChatRepository {
@@ -42,6 +44,27 @@ internal class OfflineFirstChatRepository(
 
     private companion object {
         const val MAX_TITLE = 60
+        const val FIRST_RETRY_MS = 2_000L
+        const val LONGEST_RETRY_MS = 30_000L
+    }
+
+    private var retryJob: Job? = null
+    private var retryDelayMs = FIRST_RETRY_MS
+
+    /**
+     * The phone can be online while our server is not reachable (a bad moment on the road, a restart). Without this a
+     * message would wait until the network changed, and sit at "waiting" for good. Tries again with a growing pause.
+     */
+    private fun scheduleRetry() {
+        if (retryJob?.isActive == true) return
+        val pause = retryDelayMs
+        retryDelayMs = (retryDelayMs * 2).coerceAtMost(LONGEST_RETRY_MS)
+        retryJob =
+            scope.launch {
+                delay(pause)
+                retryJob = null
+                flushOutbox()
+            }
     }
 
     @Volatile
@@ -152,6 +175,7 @@ internal class OfflineFirstChatRepository(
                 when (remote.send(message.id, message.text, message.chatId)) {
                     SendResult.Delivered -> {
                         dao.setSendState(message.id, SendStateValue.SENT)
+                        retryDelayMs = FIRST_RETRY_MS
                     }
 
                     SendResult.Rejected -> {
@@ -161,6 +185,7 @@ internal class OfflineFirstChatRepository(
                     SendResult.Retryable -> {
                         // Keep order: stop here and try again on the next flush.
                         dao.setSendState(message.id, SendStateValue.PENDING)
+                        scheduleRetry()
                         return
                     }
                 }
