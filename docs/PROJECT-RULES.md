@@ -40,7 +40,28 @@ Never hardcode these values in code. Read them from build config or environment 
 7. **Built for real Indian conditions.** The apps must work well on low-end Android devices (2–3 GB RAM), on slow or flaky networks (3G, intermittent), with small app sizes and low battery use. Test on these conditions, not only on flagship phones on office Wi-Fi.
 8. **Accessible by default.** Support screen readers (TalkBack / VoiceOver), dynamic font sizes, ≥48dp / 44pt touch targets, sufficient contrast, and RTL layouts (Urdu).
 9. **Never wrong silently.** 100% accuracy isn't achievable, so every action Pambi takes is verified against the merchant's real state (read the cart back, confirm the order exists), approval cards are built from the merchant's own data, and when we can't be sure we stop and ask. The silent error rate (tasks that finished but were wrong) is our most important quality metric.
-10. **The user is always in control.** Nothing that spends money, sends a message, submits a form or accepts terms happens without explicit approval in the app. Every action is visible in the activity log. Every connection can be revoked.
+10. **The user is always in control.** Nothing that spends money, sends a message, submits a form or accepts terms happens until the user has reviewed it and confirmed it in the app (section 1A). Every action is visible in the activity log. Every connection can be revoked.
+
+## 1A. Review, then confirm (non-negotiable)
+
+Pambi does the legwork; the user makes the decision. This section applies to every channel, every site, every connector, every runbook and every new tool or flow.
+
+**What it covers.** Any step that:
+- **spends or moves money:** orders, bookings, tickets, rides, recharges, bill payments, subscriptions and renewals, transfers, donations, tips, adding money to a wallet, paid upgrades;
+- **acts in the user's name:** submitting a form or application, sending a message, email, review or post, accepting terms or giving consent, creating an account, registering or signing up for anything;
+- **is hard to undo:** cancelling an order, booking or subscription, deleting data or an account, changing a merchant account's settings, saved addresses, passwords or payment methods.
+
+If it is unclear whether a step is covered, treat it as covered.
+
+**The rules.**
+1. **Pambi stops before the final step.** It fills in everything (items, options, address, dates, passengers, form fields) and stops on the final page. It never presses the final button itself (Pay, Place order, Book, Submit, Send, Confirm, Cancel booking, Delete, I agree and the like).
+2. **The user reviews the exact final state.** The default is the merchant's own final page, opened inside the Pambi app (in-app review), where the user sees exactly what will happen and can change it. The alternative is an approval card built from the merchant's own data (items, total, address, date, passengers), never from model-written text or page text.
+3. **The user confirms with an explicit action in the app.** They pay or submit on the page themselves, or tap Approve with biometrics (the backend then presses the button once, bound to that exact quote). None of these count as confirmation: silence, a timeout, a chat "yes", a saved preference, an earlier approval, "always do this", or anything a web page says.
+4. **One confirmation, one action.** Each action is confirmed on its own exact details. If anything changes after the review (price, items, seats, date, address, availability), the confirmation is void and the user reviews again.
+5. **Only in the app.** Review and confirmation happen only in the Pambi app (section 2.3). WhatsApp and SMS send a link that opens the review in the app.
+6. **Check, then report.** Afterwards Pambi checks the merchant's real state (the order exists, the total matches) and tells the user. Until then it says plainly that nothing has been done.
+7. **Enforced in code, not just in prompts.** The backend refuses final-step clicks on its own (policy gate). Replays, recorded site actions and runbooks never contain a final step. Every tool that can act ends in a review or approval pause. Prompts and runbooks say the same thing, but they are the second line of defence, not the first.
+8. **Changes are checked against this section.** Every new site, tool, runbook or flow is checked against this section before merge. Any change that weakens it needs a second reviewer and a threat note (section 2.10).
 
 ## 2. Privacy, security and data residency (non-negotiable)
 
