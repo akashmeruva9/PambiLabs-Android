@@ -55,6 +55,7 @@ import com.pambilabs.core.data.chat.SendState
 import com.pambilabs.core.data.chat.Sender
 import com.pambilabs.core.data.chat.TaskCard
 import com.pambilabs.core.data.chat.TaskStatus
+import com.pambilabs.core.designsystem.PambiMark
 
 private const val VOICE_MARK = "🎤"
 
@@ -111,24 +112,6 @@ internal fun MessageList(
             )
         }
         if (isThinking) item(key = "thinking") { Thinking() }
-    }
-}
-
-/** The small round "P" that says a message is from Pambi. */
-@Composable
-internal fun PambiMark(
-    size: androidx.compose.ui.unit.Dp,
-    modifier: Modifier = Modifier,
-) {
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = modifier.size(size).background(MaterialTheme.colorScheme.primary, CircleShape),
-    ) {
-        Text(
-            text = "P",
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onPrimary,
-        )
     }
 }
 

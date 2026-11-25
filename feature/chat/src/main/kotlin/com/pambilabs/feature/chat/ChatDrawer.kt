@@ -45,6 +45,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pambilabs.core.data.chat.ChatSummary
 import com.pambilabs.core.data.chat.TaskStatus
+import com.pambilabs.core.designsystem.PambiWordmark
 
 /**
  * The menu on the left, as in ChatGPT: a button for a new chat, then every past chat grouped by when it was last
@@ -111,12 +112,7 @@ internal fun ChatHistoryContent(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp).semantics { heading() },
         ) {
-            PambiMark(32.dp)
-            Text(
-                text = stringResource(R.string.chat_title),
-                style = MaterialTheme.typography.headlineSmall,
-                modifier = Modifier.padding(start = 12.dp),
-            )
+            PambiWordmark(height = 26.dp, contentDescription = stringResource(R.string.chat_title))
         }
         // Quiet, like the apps people already know: one row, not a loud button.
         Row(

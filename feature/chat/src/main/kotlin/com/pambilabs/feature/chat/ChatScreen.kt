@@ -73,6 +73,8 @@ import com.pambilabs.core.data.chat.SendState
 import com.pambilabs.core.data.chat.Sender
 import com.pambilabs.core.data.chat.TaskCard
 import com.pambilabs.core.data.chat.TaskStatus
+import com.pambilabs.core.designsystem.PambiMark
+import com.pambilabs.core.designsystem.PambiWordmark
 
 @Composable
 fun ChatRoute(
@@ -263,10 +265,7 @@ private fun Header(
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = stringResource(R.string.chat_title),
-                style = MaterialTheme.typography.headlineSmall,
-            )
+            PambiWordmark(height = 22.dp, contentDescription = stringResource(R.string.chat_title))
         }
         IconButton(onClick = onNewChat, modifier = Modifier.heightIn(min = 48.dp)) {
             Icon(

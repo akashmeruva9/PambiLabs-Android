@@ -42,9 +42,21 @@ Both themes follow the system light and dark setting. **Dynamic colour (Android 
 
 12dp for inputs and tiles, 16dp for cards, 24dp and 28dp for large surfaces and sheets, pills for chips and buttons, and 18dp chat bubbles with a 6dp corner on the sender's side.
 
+## Logo
+
+The logo (chosen 26 Nov 2026, same as pambilabs.com): a heavy, round, lowercase **pambi** drawn in single strokes, with
+an orange dot on the i. Its symbol is the "p" plus the dot.
+
+- `PambiWordmark(height)` and `PambiMark(size)` in `core/designsystem/PambiLogo.kt` draw it on a Canvas from the
+  website's SVG geometry, so it is sharp at every size. The wordmark takes the theme's text colour; the mark is an ink
+  circle on the light theme and a bone one on the dark theme. The dot is always `Signal`.
+- The launcher and splash icon is `app/src/main/res/drawable/ic_launcher_foreground.xml`, the same "p" and dot on ink
+  (`ic_launcher_background`), sized into the adaptive icon's 66dp safe circle.
+- Source files: PambiLabs-Web `public/brand/`. Don't redraw or recolour it.
+
 ## Splash and window
 
-The launcher and splash background is obsidian with a bone "P". The window background is set per day and night (`pambi_window_background`) so there is no white flash before the first frame.
+The launcher and splash background is ink with the "p" and orange dot. The window background is set per day and night (`pambi_window_background`) so there is no white flash before the first frame.
 
 ## Keeping it in step with the website
 

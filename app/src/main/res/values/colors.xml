@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Brand colours from the website: obsidian #050505, bone #ECEAE4. -->
-    <color name="ic_launcher_background">#050505</color>
+    <!-- Brand colours from the website. The app icon and splash sit on ink, as on pambilabs.com/brand. -->
+    <color name="ic_launcher_background">#0B0B0C</color>
     <!-- What the window shows before the first frame is drawn; matches the theme's background. -->
     <color name="pambi_window_background">#ECEAE4</color>
 </resources>
