@@ -45,7 +45,8 @@ internal class OkHttpPambiApi(
     private val json: Json,
     private val onSignedOut: suspend () -> Unit,
 ) : PambiApi,
-    ConnectionsApi {
+    ConnectionsApi,
+    RoutinesApi {
     private val refreshLock = Mutex()
 
     override suspend fun requestOtp(phoneE164: String): ApiResult<Unit> =
@@ -317,6 +318,48 @@ internal class OkHttpPambiApi(
 
     override suspend fun deleteFile(id: String): ApiResult<Unit> =
         signedIn { token -> authorized(urlOf("v1", "me", "files", id), token).delete().build() }.discard()
+
+    // --- routines (docs/app-api.md, "Routines: repeated tasks, on a schedule or with one tap") ---
+
+    override suspend fun routines(): ApiResult<List<RoutineDto>> =
+        signedIn { token -> get("v1/me/routines", token) }.parse(RoutinesDto.serializer()).map { it.routines }
+
+    override suspend fun createRoutine(
+        idempotencyKey: String,
+        body: NewRoutineBody,
+    ): ApiResult<RoutineDto> =
+        signedIn { token ->
+            post("v1/me/routines", json.encode(NewRoutineBody.serializer(), body), token, idempotencyKey)
+        }.parse(RoutineDto.serializer())
+
+    override suspend fun updateRoutine(
+        id: String,
+        body: RoutineChangesBody,
+    ): ApiResult<RoutineDto> =
+        signedIn { token ->
+            authorized(urlOf("v1", "me", "routines", id), token)
+                .put(json.encode(RoutineChangesBody.serializer(), body))
+                .build()
+        }.parse(RoutineDto.serializer())
+
+    override suspend fun deleteRoutine(id: String): ApiResult<Unit> =
+        signedIn { token -> authorized(urlOf("v1", "me", "routines", id), token).delete().build() }.discard()
+
+    override suspend fun runRoutine(
+        idempotencyKey: String,
+        id: String,
+    ): ApiResult<RoutineRunDto> =
+        signedIn { token ->
+            authorized(urlOf("v1", "me", "routines", id, "run"), token)
+                .header("Idempotency-Key", idempotencyKey)
+                .post(EMPTY_BODY)
+                .build()
+        }.parse(RoutineRunDto.serializer())
+
+    override suspend fun routineSuggestions(): ApiResult<List<RoutineSuggestionDto>> =
+        signedIn { token -> get("v1/me/routines/suggestions", token) }
+            .parse(RoutineSuggestionsDto.serializer())
+            .map { it.suggestions }
 
     override fun stream(lastEventId: String?): Flow<SseEvent> =
         flow {

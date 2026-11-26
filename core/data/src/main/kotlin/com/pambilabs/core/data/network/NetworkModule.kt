@@ -103,6 +103,9 @@ internal abstract class NetworkModule {
         @Provides
         fun provideConnectionsApi(api: OkHttpPambiApi): ConnectionsApi = api
 
+        @Provides
+        fun provideRoutinesApi(api: OkHttpPambiApi): RoutinesApi = api
+
         private const val CONNECT_SECONDS = 15L
         private const val READ_SECONDS = 30L
     }
