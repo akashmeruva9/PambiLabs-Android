@@ -1,28 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="vault_title">Connections</string>
-    <string name="vault_locked_body">The apps and sites Pambi works with, the logins it keeps, your saved details and your files are here. Unlock with your fingerprint, face or screen lock to open them.</string>
-    <string name="vault_unlock">Unlock</string>
-    <string name="vault_prompt_title">Open Connections</string>
-    <string name="vault_prompt_subtitle">Confirm it\'s you to see what Pambi can use.</string>
 
     <string name="vault_problem_unavailable">Set up a screen lock or fingerprint in your phone\'s settings first. Connections stays closed until your phone is protected.</string>
     <string name="vault_problem_locked_out">Too many attempts. Wait a moment, or use your phone\'s PIN or pattern.</string>
     <string name="vault_problem_error">We couldn\'t confirm it\'s you. Please try again.</string>
 
-    <string name="vault_unlocked_body">Everything Pambi can use for you. What you save is kept encrypted. Pambi can use it, but nobody can read a saved password back, not even you.</string>
-
     <!-- Section: apps and sites -->
-    <string name="connections_apps_title">Apps and sites</string>
-    <string name="connections_apps_intro">Turn off any you don\'t want Pambi to use.</string>
     <string name="connections_apps_empty">No apps or sites yet.</string>
     <string name="connections_status_session_until">Session saved · until %1$s</string>
     <string name="connections_status_session">Session saved</string>
     <string name="connections_status_password">Password saved</string>
-    <string name="connections_status_none">Not connected</string>
-    <string name="connections_status_app_only">App only, not yet supported</string>
     <string name="connections_status_unknown">Pambi can\'t use this yet</string>
-    <string name="connections_official_soon">Official connection coming soon</string>
     <string name="connections_disabled">Pambi won\'t use this</string>
     <string name="connections_add_password">Add password</string>
     <string name="connections_change_password">Change password</string>
@@ -50,7 +39,6 @@
     <string name="connections_login_password">Password</string>
 
     <!-- Section: saved passwords and details -->
-    <string name="connections_secrets_title">Saved passwords and details</string>
     <string name="connections_secrets_intro">For forms, like a frequent-flyer number or a PAN. Pambi only sees the name you give it, and types the value in for you.</string>
     <string name="connections_secrets_empty">Nothing saved yet.</string>
     <string name="connections_secrets_add">Add a password or detail</string>
@@ -64,10 +52,8 @@
     <string name="connections_secret_remove_body">Pambi won\'t be able to use it any more. You can save it again later.</string>
 
     <!-- Section: files -->
-    <string name="connections_files_title">Files</string>
     <string name="connections_files_intro">Documents Pambi can attach to a form for you, like a resume or a photo. Pambi can attach them, never read them.</string>
     <string name="connections_files_aadhaar">Only upload a masked Aadhaar (last 4 digits).</string>
-    <string name="connections_files_empty">No files yet.</string>
     <string name="connections_files_add">Add a file</string>
     <string name="connections_files_checking">Checking the file…</string>
     <string name="connections_file_details">%1$s · %2$s · %3$s</string>
@@ -126,4 +112,7 @@
     <string name="connections_secrets_empty_title">No saved passwords yet</string>
     <string name="connections_files_empty_title">No files yet</string>
     <string name="connections_remove_named">Remove %1$s</string>
+    <string name="vault_confirm_title">Confirm it\'s you</string>
+    <string name="vault_confirm_subtitle">To save this where only Pambi can use it.</string>
+    <string name="vault_problem_ok">OK</string>
 </resources>

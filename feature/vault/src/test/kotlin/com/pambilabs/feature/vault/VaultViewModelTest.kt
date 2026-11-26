@@ -21,104 +21,35 @@ class VaultViewModelTest {
     }
 
     @Test
-    fun `starts locked`() {
-        assertFalse(VaultViewModel(authenticator).uiState.value.isUnlocked)
-    }
-
-    @Test
-    fun `unlocks only after the user authenticates`() =
+    fun `a save goes ahead only after the user confirms`() =
         runTest {
             answer(BiometricResult.Success)
             val vm = VaultViewModel(authenticator)
 
-            vm.unlock(activity, "t", null)
-
-            assertTrue(vm.uiState.value.isUnlocked)
-        }
-
-    @Test
-    fun `cancelling keeps the vault locked without an error`() =
-        runTest {
-            answer(BiometricResult.Canceled)
-            val vm = VaultViewModel(authenticator)
-
-            vm.unlock(activity, "t", null)
-
-            assertFalse(vm.uiState.value.isUnlocked)
+            assertTrue(vm.confirm(activity, "t", null))
             assertNull(vm.uiState.value.problem)
         }
 
     @Test
-    fun `no screen lock keeps the vault closed and says why`() =
+    fun `cancelling stops the save without an error`() =
+        runTest {
+            answer(BiometricResult.Canceled)
+            val vm = VaultViewModel(authenticator)
+
+            assertFalse(vm.confirm(activity, "t", null))
+            assertNull(vm.uiState.value.problem)
+        }
+
+    @Test
+    fun `no screen lock stops the save and says why, once`() =
         runTest {
             answer(BiometricResult.Unavailable)
             val vm = VaultViewModel(authenticator)
 
-            vm.unlock(activity, "t", null)
-
-            assertFalse(vm.uiState.value.isUnlocked)
+            assertFalse(vm.confirm(activity, "t", null))
             assertEquals(BiometricResult.Unavailable, vm.uiState.value.problem)
+
+            vm.onProblemShown()
+            assertNull(vm.uiState.value.problem)
         }
-
-    @Test
-    fun `lock puts the vault back behind authentication`() =
-        runTest {
-            answer(BiometricResult.Success)
-            val vm = VaultViewModel(authenticator)
-            vm.unlock(activity, "t", null)
-
-            vm.lock()
-
-            assertFalse(vm.uiState.value.isUnlocked)
-        }
-
-    @Test
-    fun `leaving the app locks it`() =
-        runTest {
-            answer(BiometricResult.Success)
-            val vm = VaultViewModel(authenticator)
-            vm.unlock(activity, "t", null)
-
-            vm.onAppStopped()
-
-            assertFalse(vm.uiState.value.isUnlocked)
-        }
-
-    @Test
-    fun `opening the file picker does not lock it, and the pick may be used`() =
-        runTest {
-            answer(BiometricResult.Success)
-            val vm = VaultViewModel(authenticator)
-            vm.unlock(activity, "t", null)
-
-            vm.onPickerOpened(nowMillis = 1_000)
-            vm.onAppStopped()
-
-            assertTrue(vm.uiState.value.isUnlocked)
-            assertTrue(vm.onPickerClosed(nowMillis = 5_000))
-            vm.onAppStopped()
-            assertFalse(vm.uiState.value.isUnlocked)
-        }
-
-    @Test
-    fun `a pick after a long time away locks it and is dropped`() =
-        runTest {
-            answer(BiometricResult.Success)
-            val vm = VaultViewModel(authenticator)
-            vm.unlock(activity, "t", null)
-            vm.onPickerOpened(nowMillis = 0)
-            vm.onAppStopped()
-
-            assertFalse(vm.onPickerClosed(nowMillis = VaultViewModel.PICKER_GRACE_MILLIS + 1))
-            assertFalse(vm.uiState.value.isUnlocked)
-        }
-
-    @Test
-    fun `a picker opened while locked gives no grace`() {
-        val vm = VaultViewModel(authenticator)
-
-        vm.onPickerOpened(nowMillis = 0)
-
-        assertFalse(vm.onPickerClosed(nowMillis = 1))
-    }
 }

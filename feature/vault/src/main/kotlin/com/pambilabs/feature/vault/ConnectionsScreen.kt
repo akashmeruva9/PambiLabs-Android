@@ -101,7 +101,7 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
 /** What the screen can ask the view model to do. */
-internal class ConnectionsActions(
+internal data class ConnectionsActions(
     val onEnabledChanged: (Connection, Boolean) -> Unit,
     val onAddLogin: (Connection) -> Unit,
     val onForgetLogin: (Connection) -> Unit,

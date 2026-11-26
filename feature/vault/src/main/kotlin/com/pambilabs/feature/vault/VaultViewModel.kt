@@ -12,11 +12,15 @@ import kotlinx.coroutines.flow.update
 import javax.inject.Inject
 
 data class VaultUiState(
-    val isUnlocked: Boolean = false,
-    /** Why the last unlock attempt did not succeed. Null when it was fine or the user simply cancelled. */
+    /** Why the last confirmation did not go through. Null when it did, or the user simply cancelled. */
     val problem: BiometricResult? = null,
 )
 
+/**
+ * The Connections tab opens without a lock: nothing in it can be read back (saved values never come to
+ * the phone). Saving something new to the vault (a site password, a detail, a file) is confirmed with the
+ * phone's biometrics or screen lock first (Android rule 6: Vault writes need a BiometricPrompt).
+ */
 @HiltViewModel
 class VaultViewModel
     @Inject
@@ -26,57 +30,26 @@ class VaultViewModel
         private val _uiState = MutableStateFlow(VaultUiState())
         val uiState: StateFlow<VaultUiState> = _uiState.asStateFlow()
 
-        suspend fun unlock(
+        /** Ask the user to confirm it's them. Returns true only when they did. */
+        suspend fun confirm(
             activity: FragmentActivity,
             title: String,
             subtitle: String?,
-        ) {
+        ): Boolean {
             val result = authenticator.authenticate(activity, title, subtitle)
             _uiState.update {
-                when (result) {
-                    BiometricResult.Success -> VaultUiState(isUnlocked = true)
-                    BiometricResult.Canceled -> VaultUiState()
-                    else -> VaultUiState(problem = result)
-                }
+                VaultUiState(
+                    problem =
+                        result.takeUnless {
+                            it == BiometricResult.Success ||
+                                it == BiometricResult.Canceled
+                        },
+                )
             }
+            return result == BiometricResult.Success
         }
 
-        /** When the system file picker was opened (elapsed-realtime millis); null when it is not open. */
-        private var pickerOpenedAt: Long? = null
-
-        /** Called whenever the user leaves the tab or the app: it must ask again next time. */
-        fun lock() {
-            pickerOpenedAt = null
+        fun onProblemShown() {
             _uiState.update { VaultUiState() }
-        }
-
-        /**
-         * The app went to the background. It locks, except while the system file picker the user opened from this
-         * screen is in front: leaving for it is part of adding a file, not leaving the app.
-         */
-        fun onAppStopped() {
-            if (pickerOpenedAt == null) lock()
-        }
-
-        fun onPickerOpened(nowMillis: Long) {
-            if (_uiState.value.isUnlocked) pickerOpenedAt = nowMillis
-        }
-
-        /**
-         * The picker closed. If the user was away longer than [PICKER_GRACE_MILLIS] (they may have left the phone in
-         * the picker), it locks and the pick is dropped. Returns whether the pick may be used.
-         */
-        fun onPickerClosed(nowMillis: Long): Boolean {
-            val openedAt = pickerOpenedAt ?: return false
-            pickerOpenedAt = null
-            if (nowMillis - openedAt > PICKER_GRACE_MILLIS) {
-                lock()
-                return false
-            }
-            return _uiState.value.isUnlocked
-        }
-
-        companion object {
-            const val PICKER_GRACE_MILLIS: Long = 2 * 60 * 1000L
         }
     }
