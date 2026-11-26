@@ -26,6 +26,7 @@ import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import java.io.IOException
+import java.net.URLEncoder
 import java.util.Locale
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -43,7 +44,8 @@ internal class OkHttpPambiApi(
     private val sessions: SessionStore,
     private val json: Json,
     private val onSignedOut: suspend () -> Unit,
-) : PambiApi {
+) : PambiApi,
+    ConnectionsApi {
     private val refreshLock = Mutex()
 
     override suspend fun requestOtp(phoneE164: String): ApiResult<Unit> =
@@ -240,6 +242,82 @@ internal class OkHttpPambiApi(
             )
         }.discard()
 
+    // --- connections (docs/app-api.md, "Connections: what Pambi may use") ---
+
+    override suspend fun connections(): ApiResult<List<ConnectionDto>> =
+        signedIn { token -> get("v1/me/connections", token) }
+            .parse(ConnectionsDto.serializer())
+            .map { it.connections }
+
+    override suspend fun setConnectionEnabled(
+        site: String,
+        enabled: Boolean,
+    ): ApiResult<ConnectionDto> =
+        signedIn { token ->
+            authorized(urlOf("v1", "me", "connections", site), token)
+                .put(json.encode(EnabledBody.serializer(), EnabledBody(enabled)))
+                .build()
+        }.parse(ConnectionDto.serializer())
+
+    override suspend fun forgetLogin(site: String): ApiResult<Unit> =
+        signedIn { token ->
+            authorized(urlOf("v1", "me", "connections", site, "login"), token).delete().build()
+        }.discard()
+
+    override suspend fun saveLogin(
+        site: String,
+        username: String,
+        password: String,
+    ): ApiResult<Unit> =
+        signedIn { token ->
+            authorized(urlOf("v1", "me", "logins", site), token)
+                .put(json.encode(LoginBody.serializer(), LoginBody(username, password)))
+                .build()
+        }.discard()
+
+    override suspend fun secrets(): ApiResult<List<SavedSecretDto>> =
+        signedIn { token -> get("v1/me/secrets", token) }.parse(SecretsDto.serializer()).map { it.secrets }
+
+    override suspend fun addSecret(
+        idempotencyKey: String,
+        label: String,
+        value: String,
+        hint: String,
+    ): ApiResult<SavedSecretDto> =
+        signedIn { token ->
+            post(
+                "v1/me/secrets",
+                json.encode(NewSecretBody.serializer(), NewSecretBody(label, value, hint)),
+                token,
+                idempotencyKey,
+            )
+        }.parse(SavedSecretDto.serializer())
+
+    override suspend fun deleteSecret(id: String): ApiResult<Unit> =
+        signedIn { token -> authorized(urlOf("v1", "me", "secrets", id), token).delete().build() }.discard()
+
+    override suspend fun files(): ApiResult<List<SavedFileDto>> =
+        signedIn { token -> get("v1/me/files", token) }.parse(FilesDto.serializer()).map { it.files }
+
+    override suspend fun uploadFile(
+        idempotencyKey: String,
+        name: String,
+        label: String,
+        mimeType: String,
+        bytes: ByteArray,
+    ): ApiResult<SavedFileDto> =
+        signedIn { token ->
+            authorized(urlOf("v1", "me", "files"), token)
+                .header("Idempotency-Key", idempotencyKey)
+                .header("X-Pambi-File-Name", percentEncode(name))
+                .header("X-Pambi-File-Label", percentEncode(label))
+                .post(bytes.toRequestBody(mimeType.toMediaType()))
+                .build()
+        }.parse(SavedFileDto.serializer())
+
+    override suspend fun deleteFile(id: String): ApiResult<Unit> =
+        signedIn { token -> authorized(urlOf("v1", "me", "files", id), token).delete().build() }.discard()
+
     override fun stream(lastEventId: String?): Flow<SseEvent> =
         flow {
             val job = currentCoroutineContext().job
@@ -282,6 +360,15 @@ internal class OkHttpPambiApi(
     // --- requests ---
 
     private fun url(path: String): HttpUrl = baseUrl.newBuilder().addPathSegments(path).build()
+
+    /** Each segment is encoded on its own, so a site or id can never add a path of its own. */
+    private fun urlOf(vararg segments: String): HttpUrl =
+        baseUrl.newBuilder().apply { segments.forEach { addPathSegment(it) } }.build()
+
+    private fun authorized(
+        url: HttpUrl,
+        token: String,
+    ): Request.Builder = Request.Builder().url(url).header("Authorization", "Bearer $token")
 
     private fun get(
         path: String,
@@ -482,6 +569,9 @@ internal class OkHttpPambiApi(
         const val NOT_FOUND = 404
     }
 }
+
+/** Percent-encodes UTF-8 text for a header (RFC 3986: a space is %20, never "+"). */
+internal fun percentEncode(text: String): String = URLEncoder.encode(text, Charsets.UTF_8.name()).replace("+", "%20")
 
 private suspend fun Call.await(): Response =
     suspendCancellableCoroutine { cont ->

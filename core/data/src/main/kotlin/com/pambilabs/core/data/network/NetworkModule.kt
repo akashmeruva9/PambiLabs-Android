@@ -79,7 +79,7 @@ internal abstract class NetworkModule {
 
         @Provides
         @Singleton
-        fun providePambiApi(
+        fun provideOkHttpPambiApi(
             client: OkHttpClient,
             @Named("stream") streamClient: OkHttpClient,
             config: AppConfig,
@@ -87,7 +87,7 @@ internal abstract class NetworkModule {
             session: SessionRepository,
             json: Json,
             @ApplicationScope scope: CoroutineScope,
-        ): PambiApi =
+        ): OkHttpPambiApi =
             OkHttpPambiApi(
                 client = client,
                 streamClient = streamClient,
@@ -96,6 +96,12 @@ internal abstract class NetworkModule {
                 json = json,
                 onSignedOut = { scope.launch { session.markSignedOut() } },
             )
+
+        @Provides
+        fun providePambiApi(api: OkHttpPambiApi): PambiApi = api
+
+        @Provides
+        fun provideConnectionsApi(api: OkHttpPambiApi): ConnectionsApi = api
 
         private const val CONNECT_SECONDS = 15L
         private const val READ_SECONDS = 30L

@@ -1,0 +1,121 @@
+package com.pambilabs.core.data.network
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+/**
+ * INTERIM hand-written client for the "Connections: what Pambi may use" part of docs/app-api.md. Secret values
+ * and files are sent, never read back: the backend has no way to return them.
+ */
+internal interface ConnectionsApi {
+    suspend fun connections(): ApiResult<List<ConnectionDto>>
+
+    suspend fun setConnectionEnabled(
+        site: String,
+        enabled: Boolean,
+    ): ApiResult<ConnectionDto>
+
+    suspend fun forgetLogin(site: String): ApiResult<Unit>
+
+    suspend fun saveLogin(
+        site: String,
+        username: String,
+        password: String,
+    ): ApiResult<Unit>
+
+    suspend fun secrets(): ApiResult<List<SavedSecretDto>>
+
+    suspend fun addSecret(
+        idempotencyKey: String,
+        label: String,
+        value: String,
+        hint: String,
+    ): ApiResult<SavedSecretDto>
+
+    suspend fun deleteSecret(id: String): ApiResult<Unit>
+
+    suspend fun files(): ApiResult<List<SavedFileDto>>
+
+    /** Sends the file itself as the body. [name] and [label] go in percent-encoded headers. */
+    suspend fun uploadFile(
+        idempotencyKey: String,
+        name: String,
+        label: String,
+        mimeType: String,
+        bytes: ByteArray,
+    ): ApiResult<SavedFileDto>
+
+    suspend fun deleteFile(id: String): ApiResult<Unit>
+}
+
+// Every field but an id is optional and nullable, so a newer or partial answer never fails to parse, and enum-like
+// values ("how", "official", "kinds") stay strings: the mapping to the app's types handles unknown ones.
+
+@Serializable
+internal data class ConnectionsDto(
+    val connections: List<ConnectionDto> = emptyList(),
+)
+
+@Serializable
+internal data class ConnectionDto(
+    val site: String? = null,
+    val name: String? = null,
+    val kinds: List<String>? = null,
+    val how: String? = null,
+    val official: String? = null,
+    val enabled: Boolean? = null,
+    val login: ConnectionLoginDto? = null,
+)
+
+@Serializable
+internal data class ConnectionLoginDto(
+    val session: Boolean? = null,
+    @SerialName("expires_at") val expiresAt: String? = null,
+    val password: Boolean? = null,
+)
+
+@Serializable
+internal data class EnabledBody(
+    val enabled: Boolean,
+)
+
+@Serializable
+internal data class LoginBody(
+    val username: String,
+    val password: String,
+)
+
+@Serializable
+internal data class SecretsDto(
+    val secrets: List<SavedSecretDto> = emptyList(),
+)
+
+@Serializable
+internal data class SavedSecretDto(
+    val id: String,
+    val label: String? = null,
+    val hint: String? = null,
+    @SerialName("created_at") val createdAt: String? = null,
+)
+
+@Serializable
+internal data class NewSecretBody(
+    val label: String,
+    val value: String,
+    val hint: String,
+)
+
+@Serializable
+internal data class FilesDto(
+    val files: List<SavedFileDto> = emptyList(),
+)
+
+@Serializable
+internal data class SavedFileDto(
+    val id: String,
+    val label: String? = null,
+    val name: String? = null,
+    val type: String? = null,
+    val size: Long? = null,
+    @SerialName("created_at") val createdAt: String? = null,
+)
