@@ -98,4 +98,32 @@
     <string name="connections_error_empty_file">This file is empty. Choose another file.</string>
     <string name="connections_error_unreadable">Pambi couldn\'t open this file. Choose it again, or pick another.</string>
     <string name="connections_error_unknown">That didn\'t work. Please try again in a moment.</string>
+
+    <!-- Connections tab, redesigned layout -->
+    <string name="connections_header_sub">What Pambi can use for you · encrypted, only for you</string>
+    <string name="connections_tab_apps">Apps</string>
+    <string name="connections_tab_passwords">Passwords</string>
+    <string name="connections_tab_files">Files</string>
+    <string name="connections_search">Search apps and sites</string>
+    <string name="connections_filter_all">All</string>
+    <string name="connections_no_match">Nothing matches that</string>
+    <string name="connections_group_connected">Connected</string>
+    <string name="connections_group_available">Available</string>
+    <string name="connections_group_later">App only · not yet supported</string>
+    <string name="connections_group_saved">Saved</string>
+    <string name="connections_group_files">Your files</string>
+    <string name="connections_tag_app_only">App only</string>
+    <string name="connections_tag_off">Off</string>
+    <string name="connections_detail_session">Session</string>
+    <string name="connections_detail_password">Password</string>
+    <string name="connections_detail_saved">Saved</string>
+    <string name="connections_detail_saved_until">Saved · until %1$s</string>
+    <string name="connections_detail_none">Not saved</string>
+    <string name="connections_detail_use">Let Pambi use %1$s</string>
+    <string name="connections_detail_use_on">Pambi can open it, compare it and log in for you</string>
+    <string name="connections_detail_official">%1$s has an official connection for assistants. Pambi will switch to it once access is granted: faster, and nothing to log in to.</string>
+    <string name="connections_detail_app_only">%1$s only has a phone app, which Pambi can\'t use yet. It is listed so you know it wasn\'t checked when Pambi compares prices.</string>
+    <string name="connections_secrets_empty_title">No saved passwords yet</string>
+    <string name="connections_files_empty_title">No files yet</string>
+    <string name="connections_remove_named">Remove %1$s</string>
 </resources>
