@@ -10,6 +10,12 @@ interface ChatRepository {
     /** One chat's conversation, oldest first. The local database is the source of truth, so this works offline. */
     fun messages(chatId: String): Flow<List<ChatMessage>>
 
+    /** Every step of every task in a chat, ordered by task and then by position. Works offline. */
+    fun activity(chatId: String): Flow<List<TaskStep>>
+
+    /** Fetches a task's steps again, for one whose activity was missed (the app was closed while it ran). */
+    suspend fun refreshActivity(taskId: String)
+
     /** Saves the message to the outbox immediately and sends it as soon as there is a connection. */
     suspend fun send(
         chatId: String,

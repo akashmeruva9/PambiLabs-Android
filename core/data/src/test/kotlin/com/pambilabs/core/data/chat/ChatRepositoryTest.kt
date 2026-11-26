@@ -4,6 +4,8 @@ import com.pambilabs.core.data.FakePlayer
 import com.pambilabs.core.data.FakeSpeakReplies
 import com.pambilabs.core.data.network.NetworkMonitor
 import com.pambilabs.core.data.voice.Recording
+import com.pambilabs.core.database.ActivityStepDao
+import com.pambilabs.core.database.ActivityStepEntity
 import com.pambilabs.core.database.ChatEntity
 import com.pambilabs.core.database.ChatMessageDao
 import com.pambilabs.core.database.ChatMessageEntity
@@ -226,12 +228,34 @@ private class ScriptedRemote : ChatRemote {
     ) = SendResult.Delivered
 
     override suspend fun cancelTask(taskId: String) = SendResult.Delivered
+
+    var steps: List<TaskStep>? = null
+
+    override suspend fun steps(taskId: String) = steps
+}
+
+/** Keyed by (task, seq) like the real table, so a step sent again replaces the earlier one. */
+private class InMemoryActivityDao : ActivityStepDao {
+    val rows = MutableStateFlow<List<ActivityStepEntity>>(emptyList())
+
+    override fun observe(chatId: String): Flow<List<ActivityStepEntity>> =
+        rows.map { all -> all.filter { it.chatId == chatId }.sortedWith(compareBy({ it.taskId }, { it.seq })) }
+
+    override suspend fun upsert(steps: List<ActivityStepEntity>) {
+        val replaced = steps.map { it.taskId to it.seq }.toSet()
+        rows.value = rows.value.filterNot { (it.taskId to it.seq) in replaced } + steps
+    }
+
+    override suspend fun deleteChat(chatId: String) {
+        rows.value = rows.value.filterNot { it.chatId == chatId }
+    }
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ChatRepositoryTest {
     private val dao = InMemoryDao()
     private val taskDao = InMemoryTaskDao()
+    private val activityDao = InMemoryActivityDao()
     private val remote = ScriptedRemote()
     private var ids = 0
     private var now = 0L
@@ -242,6 +266,7 @@ class ChatRepositoryTest {
         OfflineFirstChatRepository(
             dao = dao,
             taskDao = taskDao,
+            activityDao = activityDao,
             remote = remote,
             player = player,
             speakReplies = speakReplies,
@@ -611,5 +636,70 @@ class ChatRepositoryTest {
             assertEquals("default", chat.id)
             assertEquals("order my usual biryani", chat.title)
             assertEquals("Done!", chat.lastText)
+        }
+
+    private fun step(
+        seq: Int,
+        kind: StepKind,
+        status: StepStatus = StepStatus.Done,
+        chat: String = "chat-a",
+        task: String = "task-1",
+    ) = TaskStep(task, chat, seq, kind, status, atMillis = seq * 1_000L, site = "blinkit.com")
+
+    @Test
+    fun `steps are kept per chat, and a step sent again replaces the earlier one`() =
+        runTest {
+            val repo = repository(FakeNetwork(initial = true))
+            runCurrent()
+
+            remote.incoming.emit(RemoteEvent.Step(step(1, StepKind.Open, StepStatus.Running)))
+            remote.incoming.emit(RemoteEvent.Step(step(2, StepKind.Option)))
+            remote.incoming.emit(RemoteEvent.Step(step(1, StepKind.Open, StepStatus.Done)))
+            remote.incoming.emit(RemoteEvent.Step(step(1, StepKind.Plan, chat = "chat-b", task = "task-2")))
+            runCurrent()
+
+            val steps = repo.activity("chat-a").first()
+            assertEquals(listOf(1 to StepStatus.Done, 2 to StepStatus.Done), steps.map { it.seq to it.status })
+            assertEquals(listOf("task-2"), repo.activity("chat-b").first().map { it.taskId })
+        }
+
+    @Test
+    fun `a task's steps are rebuilt from the backend, and nothing is lost when they cannot be fetched`() =
+        runTest {
+            val repo = repository(FakeNetwork(initial = true))
+            runCurrent()
+            remote.incoming.emit(RemoteEvent.Step(step(1, StepKind.Plan)))
+            runCurrent()
+
+            remote.steps = null
+            repo.refreshActivity("task-1")
+            assertEquals(1, repo.activity("chat-a").first().size)
+
+            remote.steps = listOf(step(1, StepKind.Plan), step(2, StepKind.Search), step(3, StepKind.Done))
+            repo.refreshActivity("task-1")
+            assertEquals(listOf(1, 2, 3), repo.activity("chat-a").first().map { it.seq })
+        }
+
+    @Test
+    fun `a reply remembers its task, and deleting the chat removes its steps`() =
+        runTest {
+            val repo = repository(FakeNetwork(initial = true))
+            runCurrent()
+            remote.incoming.emit(RemoteEvent.Step(step(1, StepKind.Plan)))
+            remote.incoming.emit(
+                RemoteEvent.NewMessage("srv-1", "Found it", null, 5, chatId = "chat-a", taskRef = "task-1"),
+            )
+            runCurrent()
+            assertEquals(
+                "task-1",
+                repo
+                    .messages("chat-a")
+                    .first()
+                    .single()
+                    .taskRef,
+            )
+
+            assertEquals(DeleteResult.Deleted, repo.deleteChat("chat-a"))
+            assertEquals(emptyList<TaskStep>(), repo.activity("chat-a").first())
         }
 }

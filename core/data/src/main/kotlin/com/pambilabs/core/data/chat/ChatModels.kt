@@ -36,6 +36,8 @@ data class ChatMessage(
     val createdAtMillis: Long,
     val task: TaskCard? = null,
     val link: MessageLink? = null,
+    /** The backend's id of the task this message is part of; null for one outside a task, or from an old backend. */
+    val taskRef: String? = null,
 )
 
 /** What a link under one of Pambi's messages opens. */

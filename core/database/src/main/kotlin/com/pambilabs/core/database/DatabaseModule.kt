@@ -23,4 +23,7 @@ internal object DatabaseModule {
 
     @Provides
     fun provideTaskDao(db: PambiDatabase): TaskDao = db.taskDao()
+
+    @Provides
+    fun provideActivityStepDao(db: PambiDatabase): ActivityStepDao = db.activityStepDao()
 }

@@ -72,4 +72,6 @@ data class ChatMessageEntity(
     val linkKind: String? = null,
     /** The merchant's Android app the link opens in, e.g. com.grofers.customerapp; null for none. */
     val linkPackage: String? = null,
+    /** The backend's id of the task this message is part of, so its activity can be shown with it. */
+    val taskRef: String? = null,
 )

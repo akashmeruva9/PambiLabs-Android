@@ -217,6 +217,11 @@ internal class OkHttpPambiApi(
     override suspend fun cancelTask(taskId: String): ApiResult<Unit> =
         signedIn { token -> post("v1/tasks/$taskId/cancel", EMPTY_BODY, token) }.discard()
 
+    override suspend fun taskSteps(taskId: String): ApiResult<List<StepDto>> =
+        signedIn { token -> authorized(urlOf("v1", "tasks", taskId, "steps"), token).get().build() }
+            .parse(StepsDto.serializer())
+            .map { it.steps }
+
     override suspend fun reviewSession(taskId: String): ApiResult<ReviewSessionDto> =
         signedIn { token -> post("v1/tasks/$taskId/review-session", EMPTY_BODY, token) }
             .parse(ReviewSessionDto.serializer())

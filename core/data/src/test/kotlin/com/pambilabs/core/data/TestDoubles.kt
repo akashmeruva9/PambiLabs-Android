@@ -10,6 +10,7 @@ import com.pambilabs.core.data.network.PlaceDto
 import com.pambilabs.core.data.network.ReviewSessionDto
 import com.pambilabs.core.data.network.SpokenAudio
 import com.pambilabs.core.data.network.SseEvent
+import com.pambilabs.core.data.network.StepDto
 import com.pambilabs.core.data.network.TaskDto
 import com.pambilabs.core.data.network.TokensDto
 import com.pambilabs.core.data.session.SessionStore
@@ -208,6 +209,13 @@ internal class FakeApi : PambiApi {
     override suspend fun cancelTask(taskId: String): ApiResult<Unit> {
         calls += "cancel:$taskId"
         return cancel
+    }
+
+    var steps: ApiResult<List<StepDto>> = ApiResult.Ok(emptyList())
+
+    override suspend fun taskSteps(taskId: String): ApiResult<List<StepDto>> {
+        calls += "steps:$taskId"
+        return steps
     }
 
     var secret: ApiResult<Unit> = ApiResult.Ok(Unit)

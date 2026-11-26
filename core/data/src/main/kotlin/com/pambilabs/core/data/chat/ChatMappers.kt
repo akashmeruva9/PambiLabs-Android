@@ -18,6 +18,7 @@ internal fun ChatMessageEntity.toModel() =
                 else -> SendState.Sent
             },
         createdAtMillis = createdAtMillis,
+        taskRef = taskRef,
         link =
             linkUrl?.let { url ->
                 MessageLink(

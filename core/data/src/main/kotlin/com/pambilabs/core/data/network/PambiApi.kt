@@ -104,6 +104,9 @@ internal interface PambiApi {
 
     suspend fun cancelTask(taskId: String): ApiResult<Unit>
 
+    /** Every step of a task so far, to rebuild its activity after a restart. Oldest first. */
+    suspend fun taskSteps(taskId: String): ApiResult<List<StepDto>>
+
     /** The final page and its site session, while the task waits for the user to review it in the app. */
     suspend fun reviewSession(taskId: String): ApiResult<ReviewSessionDto>
 

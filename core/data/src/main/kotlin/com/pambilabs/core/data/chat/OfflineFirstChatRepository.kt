@@ -5,6 +5,7 @@ import com.pambilabs.core.data.task.encode
 import com.pambilabs.core.data.voice.AudioPlayer
 import com.pambilabs.core.data.voice.Recording
 import com.pambilabs.core.data.voice.SpeakReplies
+import com.pambilabs.core.database.ActivityStepDao
 import com.pambilabs.core.database.ChatEntity
 import com.pambilabs.core.database.ChatMessageDao
 import com.pambilabs.core.database.ChatMessageEntity
@@ -32,6 +33,7 @@ import kotlinx.coroutines.sync.withLock
 internal class OfflineFirstChatRepository(
     private val dao: ChatMessageDao,
     private val taskDao: TaskDao,
+    private val activityDao: ActivityStepDao,
     private val remote: ChatRemote,
     private val player: AudioPlayer,
     private val speakReplies: SpeakReplies,
@@ -104,6 +106,14 @@ internal class OfflineFirstChatRepository(
     override fun messages(chatId: String): Flow<List<ChatMessage>> =
         dao.observe(chatId).map { rows -> rows.map { it.toModel() } }
 
+    override fun activity(chatId: String): Flow<List<TaskStep>> =
+        activityDao.observe(chatId).map { rows -> rows.map { it.toModel() } }
+
+    override suspend fun refreshActivity(taskId: String) {
+        val steps = remote.steps(taskId) ?: return
+        if (steps.isNotEmpty()) activityDao.upsert(steps.map { it.toEntity() })
+    }
+
     override fun setActiveChat(chatId: String?) {
         activeChat = chatId
     }
@@ -139,6 +149,7 @@ internal class OfflineFirstChatRepository(
             SendResult.Retryable -> return DeleteResult.Offline
         }
         dao.deleteTasksOf(chatId)
+        activityDao.deleteChat(chatId)
         dao.deleteMessages(chatId)
         dao.deleteChat(chatId)
         return DeleteResult.Deleted
@@ -221,6 +232,7 @@ internal class OfflineFirstChatRepository(
                         linkLabel = event.linkLabel,
                         linkKind = event.linkKind,
                         linkPackage = event.linkPackage,
+                        taskRef = event.taskRef,
                     ),
                 )
                 event.task?.let { task ->
@@ -233,6 +245,10 @@ internal class OfflineFirstChatRepository(
                         )
                     }
                 }
+            }
+
+            is RemoteEvent.Step -> {
+                activityDao.upsert(listOf(event.step.toEntity()))
             }
 
             is RemoteEvent.Spoken -> {

@@ -5,6 +5,7 @@ import com.pambilabs.core.data.network.ApiResult
 import com.pambilabs.core.data.network.PambiApi
 import com.pambilabs.core.data.network.SpokenDto
 import com.pambilabs.core.data.network.SseEvent
+import com.pambilabs.core.data.network.StepDto
 import com.pambilabs.core.data.network.StreamException
 import com.pambilabs.core.data.network.StreamLinkDto
 import com.pambilabs.core.data.network.StreamMessageDto
@@ -64,6 +65,7 @@ internal class BackendChatRemote(
                         SseEvent.OPEN -> attempt = 0
                         "message" -> handleMessage(event, emit)
                         "audio" -> handleAudio(event, emit)
+                        "step" -> handleStep(event, emit)
                     }
                 }
             } catch (e: CancellationException) {
@@ -88,6 +90,19 @@ internal class BackendChatRemote(
             if (task.id == ref.taskId) emit(progress(ref.ownerId, task))
         }
     }
+
+    /** A step of a task. One that cannot be read or placed is skipped: the rest of the stream still matters. */
+    private suspend fun handleStep(
+        event: SseEvent,
+        emit: suspend (RemoteEvent) -> Unit,
+    ) {
+        val dto = runCatching { json.decodeFromString(StepDto.serializer(), event.data) }.getOrNull()
+        dto?.toStep(clock)?.let { emit(RemoteEvent.Step(it)) }
+        event.id?.let { state.write(state.read().copy(lastEventId = it)) }
+    }
+
+    override suspend fun steps(taskId: String): List<TaskStep>? =
+        (api.taskSteps(taskId) as? ApiResult.Ok)?.value?.mapNotNull { it.toStep(clock) }
 
     /** The backend has a spoken version of the last reply ready: fetch it. A reply that cannot be fetched is skipped. */
     private suspend fun handleAudio(
@@ -142,6 +157,7 @@ internal class BackendChatRemote(
                         link?.label,
                         link?.kind,
                         appPackage,
+                        taskRef = message.taskId ?: task.id,
                     ),
                 )
                 emit(progress(ref.ownerId, task))
@@ -149,7 +165,20 @@ internal class BackendChatRemote(
 
             task != null && !task.isEnded() -> {
                 val card = TaskCard(task.goal, task.status(), currentStep = null)
-                emit(RemoteEvent.NewMessage(id, text, card, at, chatId, link?.url, link?.label, link?.kind, appPackage))
+                emit(
+                    RemoteEvent.NewMessage(
+                        id,
+                        text,
+                        card,
+                        at,
+                        chatId,
+                        link?.url,
+                        link?.label,
+                        link?.kind,
+                        appPackage,
+                        taskRef = message.taskId ?: task.id,
+                    ),
+                )
                 state.write(snapshot.with(chatId, ChatTaskRef(task.id, ownerId = id)))
                 emit(progress(id, task))
             }
@@ -166,6 +195,7 @@ internal class BackendChatRemote(
                         link?.label,
                         link?.kind,
                         appPackage,
+                        taskRef = message.taskId,
                     ),
                 )
             }

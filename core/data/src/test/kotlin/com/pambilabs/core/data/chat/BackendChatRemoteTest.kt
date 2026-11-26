@@ -9,6 +9,7 @@ import com.pambilabs.core.data.network.ApiResult
 import com.pambilabs.core.data.network.ApprovalDto
 import com.pambilabs.core.data.network.QuoteDto
 import com.pambilabs.core.data.network.SseEvent
+import com.pambilabs.core.data.network.StepDto
 import com.pambilabs.core.data.network.StreamException
 import com.pambilabs.core.data.network.TaskDto
 import com.pambilabs.core.data.secret.SecretKind
@@ -527,5 +528,65 @@ class BackendChatRemoteTest {
                 assertEquals("srv-1900000000002", (awaitItem() as RemoteEvent.NewMessage).id)
                 cancelAndIgnoreRemainingEvents()
             }
+        }
+
+    @Test
+    fun `a step event becomes a step, and one that cannot be placed or read is skipped`() =
+        runTest {
+            api.streams +=
+                streamOf(
+                    SseEvent("1900000000001", "step", """{"task_id":"t1","seq":1,"kind":"teleport","status":"done"}"""),
+                    SseEvent("1900000000002", "step", """{"kind":"search","seq":2}"""),
+                    SseEvent("1900000000003", "step", "not json"),
+                    SseEvent(
+                        "1900000000004",
+                        "step",
+                        """{"task_id":"t1","chat_id":"chat-a","seq":3,"kind":"option","status":"done",""" +
+                            """"site":"blinkit.com","price":77,"eta_min":8.4,"at":"2026-11-18T12:00:41+00:00",""" +
+                            """"brand_new":{"x":1}}""",
+                    ),
+                )
+
+            remote().events.test {
+                val unknown = (awaitItem() as RemoteEvent.Step).step
+                assertEquals(StepKind.Unknown, unknown.kind)
+                assertEquals("default", unknown.chatId)
+                val option = (awaitItem() as RemoteEvent.Step).step
+                assertEquals("chat-a", option.chatId)
+                assertEquals("₹77", option.price)
+                assertEquals(8, option.etaMinutes)
+                assertEquals(1_795_003_241_000L, option.atMillis)
+                cancelAndIgnoreRemainingEvents()
+            }
+            assertEquals("1900000000004", state.snapshot.lastEventId)
+        }
+
+    @Test
+    fun `a reply names its task, from the backend or from the task it belongs to`() =
+        runTest {
+            api.latestTask = ApiResult.Ok(task("running"))
+            api.streams += streamOf(reply("1900000000001", "On it"))
+            remote().events.test {
+                assertEquals("task-1", (awaitItem() as RemoteEvent.NewMessage).taskRef)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `steps are fetched to rebuild a task, and a failure gives null`() =
+        runTest {
+            api.steps =
+                ApiResult.Ok(
+                    listOf(
+                        StepDto(taskId = "t1", seq = 1, kind = "plan", sites = listOf("blinkit.com", "zepto.com")),
+                        StepDto(taskId = "t1", kind = "search"),
+                    ),
+                )
+            val steps = remote().steps("t1")!!
+            assertEquals(1, steps.size)
+            assertEquals(listOf("blinkit.com", "zepto.com"), steps.single().sites)
+
+            api.steps = ApiResult.Offline
+            assertEquals(null, remote().steps("t1"))
         }
 }

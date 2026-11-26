@@ -2,6 +2,7 @@ package com.pambilabs.core.data.network
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
 
 // INTERIM. Hand-written to match docs/app-api.md in PambiLabs-Backend until the OpenAPI spec exists and the
 // client is generated from it (CLAUDE.md rule 3). Delete this file and PambiApi when that lands.
@@ -129,6 +130,39 @@ internal data class StreamMessageDto(
     val secret: StreamSecretDto? = null,
     /** The final page is ready for the user to review in the app; absent on most. */
     val review: StreamReviewDto? = null,
+    /** The task the reply is part of; absent from older backends and on replies outside a task. */
+    @SerialName("task_id") val taskId: String? = null,
+)
+
+/**
+ * One step of a task, from the stream's `step` event or `GET /v1/tasks/{id}/steps`. Every field is optional and
+ * nullable and enum-like values stay strings: a step that cannot be placed (no task or seq) is dropped, and a kind
+ * the app does not know is shown generically. `price` and `eta_min` are taken as any JSON value, since a number
+ * where a string was expected must not lose the whole step.
+ */
+@Serializable
+internal data class StepDto(
+    @SerialName("task_id") val taskId: String? = null,
+    @SerialName("chat_id") val chatId: String? = null,
+    val seq: Long? = null,
+    val kind: String? = null,
+    val status: String? = null,
+    val site: String? = null,
+    val sites: List<String>? = null,
+    val query: String? = null,
+    val text: String? = null,
+    val price: JsonElement? = null,
+    @SerialName("eta_min") val etaMinutes: JsonElement? = null,
+    val action: String? = null,
+    val reason: String? = null,
+    val rule: String? = null,
+    val waiting: String? = null,
+    val at: String? = null,
+)
+
+@Serializable
+internal data class StepsDto(
+    val steps: List<StepDto> = emptyList(),
 )
 
 @Serializable

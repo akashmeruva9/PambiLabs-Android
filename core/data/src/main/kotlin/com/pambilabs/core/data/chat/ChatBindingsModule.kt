@@ -10,6 +10,7 @@ import com.pambilabs.core.data.task.OfflineFirstTaskRepository
 import com.pambilabs.core.data.task.TaskRepository
 import com.pambilabs.core.data.voice.AudioPlayer
 import com.pambilabs.core.data.voice.SpeakReplies
+import com.pambilabs.core.database.ActivityStepDao
 import com.pambilabs.core.database.ChatMessageDao
 import com.pambilabs.core.database.TaskDao
 import dagger.Binds
@@ -57,6 +58,7 @@ internal abstract class ChatBindingsModule {
         fun provideChatRepository(
             dao: ChatMessageDao,
             taskDao: TaskDao,
+            activityDao: ActivityStepDao,
             remote: ChatRemote,
             player: AudioPlayer,
             speakReplies: SpeakReplies,
@@ -66,6 +68,7 @@ internal abstract class ChatBindingsModule {
             OfflineFirstChatRepository(
                 dao = dao,
                 taskDao = taskDao,
+                activityDao = activityDao,
                 remote = remote,
                 player = player,
                 speakReplies = speakReplies,

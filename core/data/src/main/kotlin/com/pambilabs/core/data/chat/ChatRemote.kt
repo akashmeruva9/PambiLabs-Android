@@ -27,6 +27,13 @@ sealed interface RemoteEvent {
         val linkLabel: String? = null,
         val linkKind: String? = null,
         val linkPackage: String? = null,
+        /** The backend's id of the task this reply is part of, if any. */
+        val taskRef: String? = null,
+    ) : RemoteEvent
+
+    /** A step of a task. The same (task, seq) arriving again replaces the earlier one. */
+    data class Step(
+        val step: TaskStep,
     ) : RemoteEvent
 
     /** A reply to say out loud. The text of the same reply has already arrived as a [NewMessage]. */
@@ -79,4 +86,7 @@ interface ChatRemote {
     ): SendResult
 
     suspend fun cancelTask(taskId: String): SendResult
+
+    /** Every step of a backend task so far, oldest first; null when they could not be fetched. */
+    suspend fun steps(taskId: String): List<TaskStep>?
 }
