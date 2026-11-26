@@ -71,4 +71,54 @@ class VaultViewModelTest {
 
             assertFalse(vm.uiState.value.isUnlocked)
         }
+
+    @Test
+    fun `leaving the app locks it`() =
+        runTest {
+            answer(BiometricResult.Success)
+            val vm = VaultViewModel(authenticator)
+            vm.unlock(activity, "t", null)
+
+            vm.onAppStopped()
+
+            assertFalse(vm.uiState.value.isUnlocked)
+        }
+
+    @Test
+    fun `opening the file picker does not lock it, and the pick may be used`() =
+        runTest {
+            answer(BiometricResult.Success)
+            val vm = VaultViewModel(authenticator)
+            vm.unlock(activity, "t", null)
+
+            vm.onPickerOpened(nowMillis = 1_000)
+            vm.onAppStopped()
+
+            assertTrue(vm.uiState.value.isUnlocked)
+            assertTrue(vm.onPickerClosed(nowMillis = 5_000))
+            vm.onAppStopped()
+            assertFalse(vm.uiState.value.isUnlocked)
+        }
+
+    @Test
+    fun `a pick after a long time away locks it and is dropped`() =
+        runTest {
+            answer(BiometricResult.Success)
+            val vm = VaultViewModel(authenticator)
+            vm.unlock(activity, "t", null)
+            vm.onPickerOpened(nowMillis = 0)
+            vm.onAppStopped()
+
+            assertFalse(vm.onPickerClosed(nowMillis = VaultViewModel.PICKER_GRACE_MILLIS + 1))
+            assertFalse(vm.uiState.value.isUnlocked)
+        }
+
+    @Test
+    fun `a picker opened while locked gives no grace`() {
+        val vm = VaultViewModel(authenticator)
+
+        vm.onPickerOpened(nowMillis = 0)
+
+        assertFalse(vm.onPickerClosed(nowMillis = 1))
+    }
 }

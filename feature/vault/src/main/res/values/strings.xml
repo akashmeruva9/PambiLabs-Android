@@ -1,23 +1,101 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="vault_title">Vault</string>
-    <string name="vault_locked_body">Your connections, saved logins and documents are kept here. Unlock with your fingerprint, face or screen lock to open it.</string>
-    <string name="vault_unlock">Unlock Vault</string>
-    <string name="vault_prompt_title">Unlock your Vault</string>
-    <string name="vault_prompt_subtitle">Confirm it\'s you to see your saved items.</string>
+    <string name="vault_title">Connections</string>
+    <string name="vault_locked_body">The apps and sites Pambi works with, the logins it keeps, your saved details and your files are here. Unlock with your fingerprint, face or screen lock to open them.</string>
+    <string name="vault_unlock">Unlock</string>
+    <string name="vault_prompt_title">Open Connections</string>
+    <string name="vault_prompt_subtitle">Confirm it\'s you to see what Pambi can use.</string>
 
-    <string name="vault_problem_unavailable">Set up a screen lock or fingerprint in your phone\'s settings first. The Vault stays closed until your phone is protected.</string>
+    <string name="vault_problem_unavailable">Set up a screen lock or fingerprint in your phone\'s settings first. Connections stays closed until your phone is protected.</string>
     <string name="vault_problem_locked_out">Too many attempts. Wait a moment, or use your phone\'s PIN or pattern.</string>
     <string name="vault_problem_error">We couldn\'t confirm it\'s you. Please try again.</string>
 
-    <string name="vault_unlocked_body">Anything you save here is stored encrypted. Pambi can use it for you but you can never read passwords back.</string>
-    <string name="vault_coming_soon">Coming soon</string>
-    <string name="vault_section_connections">Connected apps</string>
-    <string name="vault_section_connections_body">Link Swiggy, Zomato and Zepto with one tap so Pambi can order for you.</string>
-    <string name="vault_section_logins">Saved logins</string>
-    <string name="vault_section_logins_body">Store a site login securely. After saving, only a masked hint is shown.</string>
-    <string name="vault_section_upi">UPI IDs</string>
-    <string name="vault_section_upi_body">Save your UPI IDs so you never type them twice.</string>
-    <string name="vault_section_documents">Documents</string>
-    <string name="vault_section_documents_body">Keep IDs and travel documents ready for bookings.</string>
+    <string name="vault_unlocked_body">Everything Pambi can use for you. What you save is kept encrypted. Pambi can use it, but nobody can read a saved password back, not even you.</string>
+
+    <!-- Section: apps and sites -->
+    <string name="connections_apps_title">Apps and sites</string>
+    <string name="connections_apps_intro">Turn off any you don\'t want Pambi to use.</string>
+    <string name="connections_apps_empty">No apps or sites yet.</string>
+    <string name="connections_status_session_until">Session saved · until %1$s</string>
+    <string name="connections_status_session">Session saved</string>
+    <string name="connections_status_password">Password saved</string>
+    <string name="connections_status_none">Not connected</string>
+    <string name="connections_status_app_only">App only, not yet supported</string>
+    <string name="connections_status_unknown">Pambi can\'t use this yet</string>
+    <string name="connections_official_soon">Official connection coming soon</string>
+    <string name="connections_disabled">Pambi won\'t use this</string>
+    <string name="connections_add_password">Add password</string>
+    <string name="connections_change_password">Change password</string>
+    <string name="connections_forget_login">Forget login</string>
+
+    <string name="connections_kind_groceries">Groceries</string>
+    <string name="connections_kind_restaurant_food">Food delivery</string>
+    <string name="connections_kind_medicines">Medicines</string>
+    <string name="connections_kind_shopping">Shopping</string>
+    <string name="connections_kind_bus">Bus tickets</string>
+    <string name="connections_kind_flight">Flights</string>
+    <string name="connections_kind_train">Trains</string>
+    <string name="connections_kind_stay">Hotels and stays</string>
+    <string name="connections_kind_ride">Rides</string>
+    <string name="connections_kind_tickets">Movie and event tickets</string>
+    <string name="connections_kind_other">Other</string>
+
+    <string name="connections_forget_title">Forget your %1$s login?</string>
+    <string name="connections_forget_body">Pambi will clear the saved session and saved password for %1$s. You\'ll be asked to log in again next time.</string>
+    <string name="connections_forget_confirm">Forget</string>
+
+    <string name="connections_login_title">Log in to %1$s</string>
+    <string name="connections_login_body">Pambi types these in for you when %1$s asks you to log in. Nobody can read the password back, not even you.</string>
+    <string name="connections_login_username">Username, email or phone</string>
+    <string name="connections_login_password">Password</string>
+
+    <!-- Section: saved passwords and details -->
+    <string name="connections_secrets_title">Saved passwords and details</string>
+    <string name="connections_secrets_intro">For forms, like a frequent-flyer number or a PAN. Pambi only sees the name you give it, and types the value in for you.</string>
+    <string name="connections_secrets_empty">Nothing saved yet.</string>
+    <string name="connections_secrets_add">Add a password or detail</string>
+    <string name="connections_secret_added">Added %1$s</string>
+    <string name="connections_secret_form_title">Save a password or detail</string>
+    <string name="connections_secret_label">Name, like \"IRCTC password\"</string>
+    <string name="connections_secret_value">Password or detail</string>
+    <string name="connections_secret_hint">Where it\'s used (optional)</string>
+    <string name="connections_secret_never">Pambi never stores card numbers, CVVs, UPI PINs, ATM PINs or Aadhaar numbers.</string>
+    <string name="connections_secret_remove_title">Remove %1$s?</string>
+    <string name="connections_secret_remove_body">Pambi won\'t be able to use it any more. You can save it again later.</string>
+
+    <!-- Section: files -->
+    <string name="connections_files_title">Files</string>
+    <string name="connections_files_intro">Documents Pambi can attach to a form for you, like a resume or a photo. Pambi can attach them, never read them.</string>
+    <string name="connections_files_aadhaar">Only upload a masked Aadhaar (last 4 digits).</string>
+    <string name="connections_files_empty">No files yet.</string>
+    <string name="connections_files_add">Add a file</string>
+    <string name="connections_files_checking">Checking the file…</string>
+    <string name="connections_file_details">%1$s · %2$s · %3$s</string>
+    <string name="connections_file_name_size">%1$s · %2$s</string>
+    <string name="connections_file_form_title">Name this file</string>
+    <string name="connections_file_label">Name, like \"Resume\"</string>
+    <string name="connections_file_upload">Upload</string>
+    <string name="connections_file_remove_title">Remove %1$s?</string>
+    <string name="connections_file_remove_body">The file is deleted from Pambi. The original on your phone stays.</string>
+
+    <!-- Shared -->
+    <string name="connections_save">Save</string>
+    <string name="connections_cancel">Cancel</string>
+    <string name="connections_remove">Remove</string>
+    <string name="connections_retry">Try again</string>
+    <string name="connections_loading">Loading…</string>
+
+    <!-- Errors: what happened and what to do next -->
+    <string name="connections_error_network">No connection. Check your internet and try again.</string>
+    <string name="connections_error_signed_out">You\'ve been signed out. Sign in again to continue.</string>
+    <string name="connections_error_not_found">That\'s no longer there. The list has been updated.</string>
+    <string name="connections_error_invalid">Pambi couldn\'t save that. Check what you typed and try again.</string>
+    <string name="connections_error_never_stored">This looks like a card number, CVV, UPI PIN, ATM PIN or Aadhaar number. Pambi never stores these, to keep your money safe. Save something else instead.</string>
+    <string name="connections_error_too_large">This file is bigger than 10 MB. Choose a smaller file, or a smaller photo or PDF of it.</string>
+    <string name="connections_error_type">Pambi can keep PDF, JPEG, PNG or WebP files. Choose one of those.</string>
+    <string name="connections_error_secrets_full">You\'ve saved 50 items, the most there can be. Remove one to add another.</string>
+    <string name="connections_error_files_full">You\'ve saved 30 files, the most there can be. Remove one to add another.</string>
+    <string name="connections_error_empty_file">This file is empty. Choose another file.</string>
+    <string name="connections_error_unreadable">Pambi couldn\'t open this file. Choose it again, or pick another.</string>
+    <string name="connections_error_unknown">That didn\'t work. Please try again in a moment.</string>
 </resources>
