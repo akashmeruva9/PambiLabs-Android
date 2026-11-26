@@ -1,27 +1,238 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="explore_title">What Pambi can do</string>
-    <string name="explore_subtitle">Tap anything to try it in the chat. You approve before anything is paid or booked.</string>
-    <string name="explore_try_prompt">Try: “%1$s”</string>
-    <string name="explore_coming_soon">Coming soon</string>
+    <string name="explore_title">Explore</string>
+    <string name="explore_subtitle">Run the things you do again and again with one tap, and see everything Pambi can do.</string>
 
-    <string name="explore_group_food">Food and groceries</string>
-    <string name="explore_group_travel">Travel</string>
+    <!-- Your routines -->
+    <string name="explore_routines_title">Your routines</string>
+    <string name="explore_new_routine">New routine</string>
+    <string name="explore_run">Run</string>
+    <string name="explore_run_a11y">Run %1$s now</string>
+    <string name="explore_review">Review</string>
+    <string name="explore_review_a11y">Review %1$s in its chat</string>
+    <string name="explore_open">Open</string>
+    <string name="explore_open_a11y">Open the chat for %1$s</string>
+    <string name="explore_starting">Starting</string>
+    <string name="explore_status_running">Running</string>
+    <string name="explore_status_needs_you">Needs you</string>
+    <string name="explore_status_done">Done</string>
+    <string name="explore_status_failed">Failed</string>
+    <string name="explore_status_skipped">Skipped</string>
+    <string name="explore_routines_empty_title">Do it once, repeat it forever</string>
+    <string name="explore_routines_empty_body">Save something you ask for often as a routine. Pambi runs it on your schedule, or when you tap Run, and always stops for you to review before paying.</string>
+    <string name="explore_routines_empty_try">Start with one of these</string>
+    <string name="explore_loading">Loading your routines</string>
+    <string name="explore_retry">Try again</string>
+    <string name="explore_offline">You\'re offline. Your routines will update when you\'re back online.</string>
 
-    <string name="explore_food_title">Order food</string>
-    <string name="explore_food_description">Find a dish, compare options and order from your connected apps.</string>
-    <string name="explore_food_prompt">Order food</string>
-    <string name="explore_groceries_title">Groceries</string>
-    <string name="explore_groceries_description">Fill your cart from your usual list and check out.</string>
-    <string name="explore_groceries_prompt">Order groceries</string>
+    <!-- Schedules in words -->
+    <string name="explore_schedule_manual">Tap to run</string>
+    <string name="explore_schedule_daily">Daily · %1$s</string>
+    <string name="explore_schedule_weekdays">Weekdays · %1$s</string>
+    <string name="explore_schedule_weekly">Every %1$s · %2$s</string>
+    <string name="explore_schedule_monthly">Monthly on day %1$d · %2$s</string>
+    <string name="explore_schedule_once">Once · %1$s, %2$s</string>
+    <string name="explore_schedule_custom">Custom schedule</string>
+    <string name="explore_list_pair">%1$s &amp; %2$s</string>
+    <string name="explore_list_separator">, </string>
+    <string name="explore_next">Next: %1$s</string>
+    <string name="explore_next_today">Next: today, %1$s</string>
+    <string name="explore_next_tomorrow">Next: tomorrow, %1$s</string>
+    <string name="explore_paused">Paused</string>
 
-    <string name="explore_bus_title">Book a bus</string>
-    <string name="explore_bus_description">Search routes, compare fares and pick your seat.</string>
-    <string name="explore_bus_prompt">Book a bus</string>
-    <string name="explore_cab_title">Book a cab</string>
-    <string name="explore_cab_description">Find a ride and compare prices.</string>
-    <string name="explore_cab_prompt">Book a cab</string>
-    <string name="explore_train_title">Book a train</string>
-    <string name="explore_train_description">Search trains and book with your saved traveller details.</string>
-    <string name="explore_train_prompt">Book a train</string>
+    <!-- Suggestions -->
+    <string name="explore_suggested_title">Suggested for you</string>
+    <plurals name="explore_suggestion_times">
+        <item quantity="one">You\'ve asked for this once</item>
+        <item quantity="other">You\'ve asked for this %1$d times</item>
+    </plurals>
+    <string name="explore_make_routine">Make it a routine</string>
+    <string name="explore_dismiss_suggestion">Hide this suggestion</string>
+
+    <!-- What Pambi can do -->
+    <string name="explore_catalogue_title">What Pambi can do</string>
+    <string name="explore_badge_new">New</string>
+    <string name="explore_badge_not_yet">Not yet</string>
+    <string name="explore_filter_all">All</string>
+    <string name="explore_try_now">Try now</string>
+    <string name="explore_example_label">Try saying</string>
+    <string name="explore_workflow_review_note">Pambi does the legwork and stops before paying or submitting. You review the final page and confirm it yourself.</string>
+    <string name="explore_close">Close</string>
+
+    <!-- The routine sheet -->
+    <string name="explore_sheet_new_title">New routine</string>
+    <string name="explore_sheet_edit_title">Edit routine</string>
+    <string name="explore_field_title">Name</string>
+    <string name="explore_field_title_hint">Weekly milk</string>
+    <string name="explore_field_prompt">What should Pambi do?</string>
+    <string name="explore_field_prompt_hint">Order 2 litres of Amul Taaza toned milk</string>
+    <string name="explore_field_prompt_short">Say a little more, at least 3 characters.</string>
+    <string name="explore_sheet_when">When</string>
+    <string name="explore_kind_manual">Tap to run</string>
+    <string name="explore_kind_once">Once</string>
+    <string name="explore_kind_daily">Daily</string>
+    <string name="explore_kind_weekdays">Weekdays</string>
+    <string name="explore_kind_weekly">Weekly</string>
+    <string name="explore_kind_monthly">Monthly</string>
+    <string name="explore_kind_manual_note">It runs only when you tap Run.</string>
+    <string name="explore_pick_days">On these days</string>
+    <string name="explore_pick_days_none">Pick at least one day.</string>
+    <string name="explore_pick_day_of_month">Day of the month</string>
+    <string name="explore_pick_day_of_month_note">Days 1 to 28, so it runs every month.</string>
+    <string name="explore_pick_time">Time</string>
+    <string name="explore_pick_date">Date</string>
+    <string name="explore_custom_schedule_note">This routine has a schedule this version of the app can\'t change. Its name, request and pause still can be.</string>
+    <string name="explore_enabled">Active</string>
+    <string name="explore_enabled_on">Runs on its schedule</string>
+    <string name="explore_enabled_off">Paused. It won\'t run until you turn it back on.</string>
+    <string name="explore_sheet_review_note">Pambi stops before paying or submitting anything and asks you to review it.</string>
+    <string name="explore_save">Save routine</string>
+    <string name="explore_save_changes">Save changes</string>
+    <string name="explore_open_chat">Open chat</string>
+    <string name="explore_delete">Delete routine</string>
+    <string name="explore_delete_title">Delete “%1$s”?</string>
+    <string name="explore_delete_body">It won\'t run again. Its chat and history stay in your chats.</string>
+    <string name="explore_delete_confirm">Delete</string>
+    <string name="explore_cancel">Cancel</string>
+    <string name="explore_ok">OK</string>
+    <string name="explore_pick_time_title">Pick a time</string>
+    <string name="explore_day_of_month_value">Day %1$d</string>
+
+    <!-- Snackbar messages -->
+    <string name="explore_msg_started">Pambi is on “%1$s”. It will ask you before paying.</string>
+    <string name="explore_msg_busy">“%1$s” is still running or waiting for you. Open its chat to see where it is.</string>
+    <string name="explore_msg_limit">You\'ve reached today\'s limit of new requests, so \u201c%1$s\u201d didn\'t start now. It will run next time.</string>
+    <string name="explore_msg_saved">Saved “%1$s”.</string>
+    <string name="explore_msg_deleted">Deleted “%1$s”.</string>
+
+    <!-- Errors -->
+    <string name="explore_error_network">No connection. Check your internet and try again.</string>
+    <string name="explore_error_signed_out">You\'ve been signed out. Sign in again to continue.</string>
+    <string name="explore_error_not_found">That routine is no longer there. The list has been updated.</string>
+    <string name="explore_error_invalid">Pambi couldn\'t save that. Check the name, the request and the schedule, then try again.</string>
+    <string name="explore_error_busy">The last run is still going or waiting for you. Open its chat first.</string>
+    <string name="explore_error_full">You have 30 routines, the most there can be. Delete one to add another.</string>
+    <string name="explore_error_unknown">Pambi couldn\'t do that just now. Try again in a moment.</string>
+
+    <!-- Example routines on the empty state -->
+    <string name="explore_example_milk_title">Weekly milk &amp; eggs</string>
+    <string name="explore_example_milk_prompt">Order 2 litres of Amul Taaza toned milk and a dozen eggs from the cheapest app</string>
+    <string name="explore_example_recharge_title">Monthly mobile recharge</string>
+    <string name="explore_example_recharge_prompt">Recharge my mobile number with my usual plan</string>
+    <string name="explore_example_train_title">Daily train availability check</string>
+    <string name="explore_example_train_prompt">Check 3AC availability on trains from Bengaluru to Visakhapatnam on the 20th</string>
+
+    <!-- Catalogue categories -->
+    <string name="explore_cat_food">Food</string>
+    <string name="explore_cat_groceries">Groceries</string>
+    <string name="explore_cat_travel">Travel</string>
+    <string name="explore_cat_shopping">Shopping</string>
+    <string name="explore_cat_medicines">Medicines</string>
+    <string name="explore_cat_bills">Bills &amp; recharges</string>
+    <string name="explore_cat_government">Government forms</string>
+    <string name="explore_cat_tickets">Tickets</string>
+    <string name="explore_cat_everyday">Everyday help</string>
+
+    <!-- Catalogue workflows -->
+    <string name="wf_order_food_title">Order food</string>
+    <string name="wf_order_food_summary">Swiggy, Zomato and magicpin, compared.</string>
+    <string name="wf_order_food_details">Name a dish or a restaurant. Pambi checks the menu price, fees and delivery time on each app, fills the cart on the best one and stops for you to review and pay.</string>
+    <string name="wf_order_food_example">Order a chicken biryani from Meghana Foods for dinner</string>
+
+    <string name="wf_restaurant_site_title">Order from the restaurant\'s own site</string>
+    <string name="wf_restaurant_site_summary">Skip platform fees where you can.</string>
+    <string name="wf_restaurant_site_details">Many restaurants take orders on their own website, often for less. Pambi looks for it, compares it with the delivery apps and fills the order for you to review.</string>
+    <string name="wf_restaurant_site_example">Does Truffles have its own ordering site? Compare it with Swiggy.</string>
+
+    <string name="wf_compare_title">Compare prices across apps</string>
+    <string name="wf_compare_summary">Best total and fastest delivery, side by side.</string>
+    <string name="wf_compare_details">Pambi puts the same item in the cart on Blinkit, Zepto, Instamart and BigBasket, reads each bill with every fee and the delivery time, and shows you the cheapest total and the fastest.</string>
+    <string name="wf_compare_example">Where is 1 litre of Amul Taaza cheapest right now, with delivery?</string>
+
+    <string name="wf_groceries_title">Order groceries</string>
+    <string name="wf_groceries_summary">Blinkit, Zepto, Instamart or BigBasket.</string>
+    <string name="wf_groceries_details">Tell Pambi your list. It finds each item in the same brand and size, fills the cart on the app with the best total and stops for you to review and pay.</string>
+    <string name="wf_groceries_example">Order 2 litres of Amul Taaza milk and a dozen eggs</string>
+
+    <string name="wf_bus_title">Book a bus</string>
+    <string name="wf_bus_summary">redBus, AbhiBus and ixigo, compared.</string>
+    <string name="wf_bus_details">Pambi searches the route, compares fares and timings, picks seats with your saved traveller details and stops for you to review and pay.</string>
+    <string name="wf_bus_example">Sleeper bus from Bengaluru to Hyderabad on Friday night</string>
+
+    <string name="wf_train_check_title">Check train availability</string>
+    <string name="wf_train_check_summary">Seats and waitlist, checked for you.</string>
+    <string name="wf_train_check_details">Pambi checks seat availability and waitlist numbers for the trains and class you want, and tells you what it found. Make it a routine to check every day.</string>
+    <string name="wf_train_check_example">Check 3AC availability on trains from Bengaluru to Visakhapatnam on the 20th</string>
+
+    <string name="wf_flight_title">Find a flight</string>
+    <string name="wf_flight_summary">ixigo, MakeMyTrip and Cleartrip, all fees in.</string>
+    <string name="wf_flight_details">Pambi compares the same flights across booking sites and the airline\'s own site, with taxes and convenience fees, and fills the booking for you to review and pay.</string>
+    <string name="wf_flight_example">Cheapest morning flight from Bengaluru to Delhi on the 10th</string>
+
+    <string name="wf_cab_title">Book a cab</string>
+    <string name="wf_cab_summary">Uber and Ola, compared.</string>
+    <string name="wf_cab_details">Pambi checks the fare and pickup time on Uber and Ola for your trip and gets the better ride ready for you to confirm.</string>
+    <string name="wf_cab_example">Cab from home to the airport at 6 am tomorrow</string>
+
+    <string name="wf_stay_title">Find a hotel</string>
+    <string name="wf_stay_summary">MakeMyTrip, Booking.com and Agoda.</string>
+    <string name="wf_stay_details">Pambi compares rooms and the full price with taxes across booking sites, and fills the booking for you to review and pay.</string>
+    <string name="wf_stay_example">Hotel near Baga beach in Goa for 2 nights from the 20th</string>
+
+    <string name="wf_shopping_title">Find the best price</string>
+    <string name="wf_shopping_summary">Amazon, Flipkart and the brand\'s own store.</string>
+    <string name="wf_shopping_details">Pambi finds the same model on each store, compares the price with delivery and the delivery date for your PIN code, and fills the cart on the best one for you to review.</string>
+    <string name="wf_shopping_example">Best price for a Philips hair dryer, delivered by Saturday</string>
+
+    <string name="wf_medicines_title">Order medicines</string>
+    <string name="wf_medicines_summary">Tata 1mg, PharmEasy, Apollo and Netmeds.</string>
+    <string name="wf_medicines_details">Pambi finds the exact medicine, strength and pack, compares the total and delivery time, and fills the cart for you to review. It never swaps a medicine without asking.</string>
+    <string name="wf_medicines_example">Order 2 strips of Dolo 650</string>
+
+    <string name="wf_recharge_title">Mobile recharge</string>
+    <string name="wf_recharge_summary">Finds your plan; you pay.</string>
+    <string name="wf_recharge_details">Pambi opens your operator\'s site, finds the plan you want for your number and stops on the payment page for you to pay.</string>
+    <string name="wf_recharge_example">Recharge my Jio number with the 299 plan</string>
+
+    <string name="wf_bill_title">Pay a bill</string>
+    <string name="wf_bill_summary">Electricity, water, gas or broadband.</string>
+    <string name="wf_bill_details">Pambi fetches the bill from the provider\'s site with your saved consumer number, tells you the amount and due date, and gets it ready for you to pay.</string>
+    <string name="wf_bill_example">Fetch my BESCOM electricity bill and get it ready to pay</string>
+
+    <string name="wf_forms_title">Fill forms with your saved details</string>
+    <string name="wf_forms_summary">Uses the details and files you saved.</string>
+    <string name="wf_forms_details">Pambi fills online forms with the details and documents you saved in Connections, and stops before Submit so you can check every field yourself.</string>
+    <string name="wf_forms_example">Fill the passport renewal form with my saved details</string>
+
+    <string name="wf_status_title">Check an application\'s status</string>
+    <string name="wf_status_summary">Passport, PAN and other applications.</string>
+    <string name="wf_status_details">Pambi looks up the status on the official site and tells you where it stands. Make it a routine to hear when it changes.</string>
+    <string name="wf_status_example">Check the status of my PAN card application</string>
+
+    <string name="wf_movies_title">Book movie tickets</string>
+    <string name="wf_movies_summary">BookMyShow and District.</string>
+    <string name="wf_movies_details">Pambi finds the show near you, picks seats together and stops for you to review and pay.</string>
+    <string name="wf_movies_example">Two tickets for a Saturday evening show near me</string>
+
+    <string name="wf_routines_title">Routines</string>
+    <string name="wf_routines_summary">Repeat any request on a schedule, or with one tap.</string>
+    <string name="wf_routines_details">Save anything you ask for often. Pambi runs it on your schedule, or when you tap Run, does the legwork and stops before paying, so all that\'s left is to review and confirm.</string>
+    <string name="wf_routines_example">Every Monday at 8 am, order 2 litres of milk</string>
+
+    <string name="wf_look_up_title">Look something up</string>
+    <string name="wf_look_up_summary">Opening hours, prices, availability.</string>
+    <string name="wf_look_up_details">Pambi checks the web for you and answers in plain words, with where it found it.</string>
+    <string name="wf_look_up_example">Is the Apollo Pharmacy in Indiranagar open now?</string>
+
+    <string name="wf_app_only_food_title">Ownly and Toing</string>
+    <string name="wf_app_only_food_summary">Only in their own apps.</string>
+    <string name="wf_app_only_food_details">These services take orders only inside their apps, so Pambi can\'t use them yet. It compares Swiggy, Zomato and magicpin instead.</string>
+
+    <string name="wf_train_book_title">Book train tickets</string>
+    <string name="wf_train_book_summary">Not yet: Pambi can check availability.</string>
+    <string name="wf_train_book_details">Booking on IRCTC isn\'t open to Pambi yet. It can check seats and waitlist for you, so you can book in the IRCTC app.</string>
+
+    <string name="wf_bike_taxi_title">Bike taxis and autos</string>
+    <string name="wf_bike_taxi_summary">Rapido and Namma Yatri: app only.</string>
+    <string name="wf_bike_taxi_details">Rapido and Namma Yatri book only inside their apps, so Pambi can\'t use them yet. It can compare cabs on Uber and Ola.</string>
 </resources>

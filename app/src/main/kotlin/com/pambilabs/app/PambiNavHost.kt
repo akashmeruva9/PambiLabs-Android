@@ -186,6 +186,8 @@ fun PambiNavHost(
                     ExploreRoute(
                         // Open a new chat with the prompt typed in; the user decides whether to send it.
                         onTry = { prompt -> openChat(newChatId(), prompt) },
+                        // A routine's runs and replies live in its own chat.
+                        onOpenChat = { chatId -> openChat(chatId, null) },
                     )
                 }
                 composable<VaultDestination> { VaultRoute() }
