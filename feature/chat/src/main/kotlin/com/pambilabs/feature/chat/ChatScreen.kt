@@ -5,76 +5,81 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.pambilabs.core.data.chat.ChatMessage
 import com.pambilabs.core.data.chat.LinkKind
 import com.pambilabs.core.data.chat.MessageLink
 import com.pambilabs.core.data.chat.REVIEW_SCHEME
-import com.pambilabs.core.data.chat.SendState
-import com.pambilabs.core.data.chat.Sender
-import com.pambilabs.core.data.chat.TaskCard
-import com.pambilabs.core.data.chat.TaskStatus
 import com.pambilabs.core.designsystem.PambiMark
 import com.pambilabs.core.designsystem.PambiWordmark
+import com.pambilabs.feature.chat.activity.ActivityPhase
+import com.pambilabs.feature.chat.activity.TaskActivity
+import com.pambilabs.feature.chat.activity.stepText
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @Composable
 fun ChatRoute(
@@ -196,6 +201,7 @@ fun ChatRoute(
             }
         },
         onQuickReply = { text -> withLocation { viewModel.onQuickReply(text) } },
+        onToggleActivity = viewModel::onToggleActivity,
         onMenu = onMenu,
         onNewChat = onNewChat,
         modifier = modifier,
@@ -218,20 +224,22 @@ internal fun ChatScreen(
     onOpenLink: (MessageLink) -> Unit = {},
     onQuickReply: (String) -> Unit = {},
     onSuggestion: (String) -> Unit = {},
+    onToggleActivity: (taskId: String, phase: ActivityPhase, expanded: Boolean) -> Unit = { _, _, _ -> },
+    clock: () -> Long = System::currentTimeMillis,
 ) {
     Column(modifier = modifier.fillMaxSize()) {
         Header(onMenu = onMenu, onNewChat = onNewChat)
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-            if (state.messages.isEmpty()) {
+            if (state.items.isEmpty()) {
                 EmptyState(onSuggestion = onSuggestion, modifier = Modifier.fillMaxSize())
             } else {
-                MessageList(
-                    state.messages,
-                    state.isThinking,
-                    onRetry,
-                    onOpenTask,
-                    onOpenLink = onOpenLink,
-                    onQuickReply = onQuickReply,
+                Conversation(
+                    state = state,
+                    clock = clock,
+                    actions =
+                        remember(onRetry, onOpenTask, onOpenLink, onQuickReply, onToggleActivity) {
+                            MessageActions(onRetry, onOpenTask, onOpenLink, onQuickReply, onToggleActivity)
+                        },
                 )
             }
         }
@@ -243,6 +251,126 @@ internal fun ChatScreen(
         }
     }
 }
+
+/**
+ * The list, kept at the newest message while the user is there; scrolled up, a button brings them back. While Pambi
+ * works on a task whose activity is out of view, a pill at the top says what it is doing, and a tap shows it.
+ * One clock ticks once a second, only while a task is running, and only the activity's timer reads it.
+ */
+@Composable
+private fun Conversation(
+    state: ChatUiState,
+    clock: () -> Long,
+    actions: MessageActions,
+) {
+    val items = state.items
+    val listState = rememberLazyListState(initialFirstVisibleItemIndex = (items.size - 1).coerceAtLeast(0))
+    val scope = rememberCoroutineScope()
+    val working = state.working
+    val ticking = working?.phase == ActivityPhase.Working
+    val now by produceState(clock(), ticking) {
+        value = clock()
+        while (ticking) {
+            delay(TICK_MS)
+            value = clock()
+        }
+    }
+    val nowProvider = remember { { now } }
+    // Follow the newest row unless the user has scrolled up to read.
+    var follow by remember { mutableStateOf(true) }
+    LaunchedEffect(listState) {
+        snapshotFlow { listState.isScrollInProgress }
+            .collect { scrolling -> if (!scrolling) follow = !listState.canScrollForward }
+    }
+    LaunchedEffect(items) {
+        if (follow && items.isNotEmpty()) listState.scrollToItem(items.lastIndex, Int.MAX_VALUE)
+    }
+    val showJump by remember { derivedStateOf { listState.canScrollForward && !follow } }
+    val workingKey = working?.let { "activity-${it.taskId}" }
+    val workingOffScreen by remember(workingKey) {
+        derivedStateOf {
+            workingKey != null && listState.layoutInfo.visibleItemsInfo.none { it.key == workingKey }
+        }
+    }
+    Box(modifier = Modifier.fillMaxSize()) {
+        MessageList(items = items, listState = listState, now = nowProvider, actions = actions)
+        AnimatedVisibility(
+            visible = workingOffScreen && working != null,
+            enter = fadeIn() + slideInVertically(),
+            exit = fadeOut() + slideOutVertically(),
+            modifier = Modifier.align(Alignment.TopCenter).padding(top = 8.dp),
+        ) {
+            if (working != null) {
+                WorkingPill(working) {
+                    val index = items.indexOfFirst { it.key == workingKey }
+                    if (index >= 0) scope.launch { listState.animateScrollToItem(index) }
+                }
+            }
+        }
+        AnimatedVisibility(
+            visible = showJump,
+            enter = fadeIn() + scaleIn(),
+            exit = fadeOut() + scaleOut(),
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp),
+        ) {
+            SmallFloatingActionButton(
+                onClick = {
+                    follow = true
+                    scope.launch { listState.animateScrollToItem(items.lastIndex, Int.MAX_VALUE) }
+                },
+                shape = CircleShape,
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.size(48.dp),
+            ) {
+                Icon(
+                    painterResource(R.drawable.ic_arrow_down),
+                    contentDescription = stringResource(R.string.chat_scroll_to_bottom),
+                )
+            }
+        }
+    }
+}
+
+/** "● Checking prices on Zepto": what Pambi is doing, while its activity is scrolled out of view. */
+@Composable
+private fun WorkingPill(
+    activity: TaskActivity,
+    onClick: () -> Unit,
+) {
+    val label = stringResource(R.string.activity_jump)
+    Surface(
+        onClick = onClick,
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.inverseSurface,
+        contentColor = MaterialTheme.colorScheme.inverseOnSurface,
+        shadowElevation = 4.dp,
+        modifier =
+            Modifier
+                .padding(horizontal = 24.dp)
+                .heightIn(min = 48.dp)
+                .semantics { contentDescription = label },
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 16.dp)) {
+            if (activity.phase == ActivityPhase.Working) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(14.dp),
+                    strokeWidth = 2.dp,
+                    color = MaterialTheme.colorScheme.inverseOnSurface,
+                )
+            }
+            Text(
+                text = activity.current?.let { stepText(it) } ?: stringResource(R.string.activity_working),
+                style = MaterialTheme.typography.labelLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(start = 10.dp),
+            )
+        }
+    }
+}
+
+private const val TICK_MS = 1_000L
 
 /** The menu on the left, the name in the middle, and a new chat on the right, as in the apps people already know. */
 @Composable
@@ -276,58 +404,98 @@ private fun Header(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+private class Suggestion(
+    val text: Int,
+    val hint: Int,
+    val icon: Int,
+)
+
+private val Suggestions =
+    listOf(
+        Suggestion(R.string.chat_suggest_food, R.string.chat_suggest_food_hint, R.drawable.ic_food),
+        Suggestion(R.string.chat_suggest_bus, R.string.chat_suggest_bus_hint, R.drawable.ic_bus),
+        Suggestion(R.string.chat_suggest_cab, R.string.chat_suggest_cab_hint, R.drawable.ic_cab),
+        Suggestion(R.string.chat_suggest_train, R.string.chat_suggest_train_hint, R.drawable.ic_train),
+    )
+
 @Composable
 private fun EmptyState(
     onSuggestion: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     // Scrolls, so nothing is cut off at a large font size or with the keyboard open.
+    val twoColumns = LocalDensity.current.fontScale < LARGE_FONT
     Column(
-        modifier = modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 16.dp),
+        modifier = modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+        verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
     ) {
-        PambiMark(48.dp)
+        PambiMark(52.dp)
         Text(
             text = stringResource(R.string.chat_empty_title),
-            style = MaterialTheme.typography.headlineMedium,
+            style = MaterialTheme.typography.headlineSmall,
             textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 4.dp),
         )
         Text(
             text = stringResource(R.string.chat_empty_body),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
+            modifier = Modifier.widthIn(max = 360.dp),
+        )
+        Text(
+            text = stringResource(R.string.chat_suggest_title),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.fillMaxWidth().padding(top = 16.dp, start = 4.dp),
         )
         // Ideas to start from. Tapping one fills the message box; the user decides whether to send it.
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.padding(top = 8.dp),
-        ) {
-            listOf(
-                R.string.chat_suggest_food,
-                R.string.chat_suggest_bus,
-                R.string.chat_suggest_cab,
-                R.string.chat_suggest_train,
-            ).forEach { res ->
-                val text = stringResource(res)
-                Surface(
-                    onClick = { onSuggestion(text) },
-                    shape = CircleShape,
-                    color = Color.Transparent,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    modifier = Modifier.heightIn(min = 48.dp),
-                ) {
-                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 18.dp)) {
-                        Text(text = text, style = MaterialTheme.typography.bodyMedium)
-                    }
+        Suggestions.chunked(if (twoColumns) 2 else 1).forEach { row ->
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+            ) {
+                row.forEach { suggestion ->
+                    SuggestionCard(suggestion, onSuggestion, Modifier.weight(1f).fillMaxHeight())
                 }
             }
         }
     }
 }
+
+@Composable
+private fun SuggestionCard(
+    suggestion: Suggestion,
+    onSuggestion: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val text = stringResource(suggestion.text)
+    Surface(
+        onClick = { onSuggestion(text) },
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = modifier.heightIn(min = 48.dp),
+    ) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Icon(
+                painterResource(suggestion.icon),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp).padding(bottom = 2.dp),
+            )
+            Text(text = text, style = MaterialTheme.typography.titleSmall)
+            Text(
+                text = stringResource(suggestion.hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+private const val LARGE_FONT = 1.5f
 
 @Composable
 private fun VoiceNoticeText(notice: VoiceNotice?) {

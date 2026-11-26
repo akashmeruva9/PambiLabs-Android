@@ -16,7 +16,8 @@ enum class StepStatus { Running, Done, Failed }
 
 enum class StepAction { SearchSite, AddToCart, Fill, Select, Login, Read, Other }
 
-enum class SkipReason { Unavailable, Blocked, LoginNeeded, Other }
+/** Why a place was skipped, or ([Cancelled]) that a `failed` task was stopped by the user. */
+enum class SkipReason { Unavailable, Blocked, LoginNeeded, Cancelled, Other }
 
 /** Why Pambi picked one place over the others. */
 enum class PickRule { Cheapest, Fastest, Balanced, Other }
@@ -125,6 +126,7 @@ private fun skipReason(value: String): SkipReason =
         "unavailable" -> SkipReason.Unavailable
         "blocked" -> SkipReason.Blocked
         "login_needed" -> SkipReason.LoginNeeded
+        "cancelled" -> SkipReason.Cancelled
         else -> SkipReason.Other
     }
 

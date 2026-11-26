@@ -5,6 +5,8 @@ plugins {
 
 android {
     namespace = "com.pambilabs.feature.chat"
+    // Screenshot tests render the screens on the JVM with the app's real resources.
+    testOptions.unitTests.isIncludeAndroidResources = true
 }
 
 dependencies {
@@ -12,4 +14,18 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.webkit)
+
+    // Screenshot tests (Roborazzi): `./gradlew :feature:chat:testDebugUnitTest -Proborazzi.record=true`
+    // writes the images to feature/chat/screenshots.
+    testImplementation(platform(libs.compose.bom))
+    testImplementation(libs.compose.ui.test.junit4)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.roborazzi)
+    testImplementation(libs.roborazzi.compose)
+    testImplementation(libs.roborazzi.junit.rule)
+    testRuntimeOnly(libs.junit.vintage.engine)
+}
+
+tasks.withType<Test>().configureEach {
+    systemProperty("roborazzi.test.record", providers.gradleProperty("roborazzi.record").getOrElse("false"))
 }

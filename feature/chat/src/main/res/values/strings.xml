@@ -119,4 +119,111 @@
     <string name="browser_downloading">Downloading %1$s</string>
     <string name="browser_download_failed">This file can\'t be downloaded here.</string>
     <string name="browser_popup_close">Close window</string>
+    <!-- Task activity: every step line is written here from the step\'s structured fields. -->
+    <string name="activity_working">Pambi is working</string>
+    <string name="activity_working_time">Pambi is working · %1$s</string>
+    <string name="activity_needs_you">Pambi needs you</string>
+    <string name="activity_done">Done</string>
+    <string name="activity_done_time">Done in %1$s</string>
+    <string name="activity_failed">Couldn\'t finish</string>
+    <string name="activity_stopped">Stopped</string>
+    <string name="activity_starting">Getting started</string>
+    <plurals name="activity_compared">
+        <item quantity="one">Looked at %1$d place</item>
+        <item quantity="other">Compared %1$d places</item>
+    </plurals>
+    <plurals name="activity_steps">
+        <item quantity="one">%1$d step</item>
+        <item quantity="other">%1$d steps</item>
+    </plurals>
+    <string name="activity_summary_sep">%1$s · %2$s</string>
+    <string name="activity_show_steps">Show steps</string>
+    <string name="activity_hide_steps">Hide steps</string>
+    <string name="activity_expanded">Steps shown</string>
+    <string name="activity_collapsed">Steps hidden</string>
+    <string name="activity_open_task">Task details</string>
+    <string name="activity_clock">%1$d:%2$02d</string>
+    <string name="activity_duration_seconds">%1$ds</string>
+    <string name="activity_duration_minutes">%1$dm %2$ds</string>
+    <string name="activity_duration_minutes_only">%1$dm</string>
+    <string name="activity_duration_hours">%1$dh %2$dm</string>
+    <string name="activity_jump">Pambi is working. Show progress</string>
+    <string name="activity_thinking_label">Pambi\'s note</string>
+
+    <plurals name="step_plan">
+        <item quantity="one">Planned: checking %1$d place</item>
+        <item quantity="other">Planned: checking %1$d places</item>
+    </plurals>
+    <string name="step_plan_plain">Making a plan</string>
+    <string name="step_search">Searched the web for “%1$s”</string>
+    <string name="step_search_plain">Searching the web</string>
+    <string name="step_open">Opening %1$s</string>
+    <string name="step_action_search_site">Searching on %1$s</string>
+    <string name="step_action_add_to_cart">Adding to the cart on %1$s</string>
+    <string name="step_action_fill">Filling in your details on %1$s</string>
+    <string name="step_action_select">Choosing options on %1$s</string>
+    <string name="step_action_login">Signing in to %1$s</string>
+    <string name="step_action_read">Reading %1$s</string>
+    <string name="step_action_other">Working on %1$s</string>
+    <string name="step_working_plain">Working on it</string>
+    <string name="step_option_price_eta">Found %1$s · %2$s on %3$s</string>
+    <string name="step_option_price">Found %1$s on %2$s</string>
+    <string name="step_option_plain">Found an option on %1$s</string>
+    <plurals name="step_minutes">
+        <item quantity="one">%1$d min</item>
+        <item quantity="other">%1$d min</item>
+    </plurals>
+    <string name="step_skip_unavailable">Skipped %1$s: not available</string>
+    <string name="step_skip_blocked">Skipped %1$s: the site didn\'t let Pambi in</string>
+    <string name="step_skip_login">Skipped %1$s: you\'re not signed in there</string>
+    <string name="step_skip_other">Skipped %1$s</string>
+    <string name="step_decision_cheapest">Picked %1$s: cheapest</string>
+    <string name="step_decision_fastest">Picked %1$s: fastest</string>
+    <string name="step_decision_balanced">Picked %1$s: best price for the time</string>
+    <string name="step_decision_plain">Picked %1$s</string>
+    <string name="step_check">Checking the result on %1$s</string>
+    <string name="step_check_plain">Double-checking the result</string>
+    <string name="step_wait_question">Waiting for your answer</string>
+    <string name="step_wait_otp">Waiting for the code</string>
+    <string name="step_wait_approval">Waiting for your approval</string>
+    <string name="step_wait_takeover">Waiting for you to take over</string>
+    <string name="step_wait_other">Waiting for you</string>
+    <string name="step_failed">Stopped here</string>
+
+    <string name="compare_title">Compared side by side</string>
+    <string name="rule_cheapest">Cheapest</string>
+    <string name="rule_fastest">Fastest</string>
+    <string name="rule_balanced">Best value</string>
+    <string name="rule_picked">Picked</string>
+    <string name="compare_skip_unavailable">Not available</string>
+    <string name="compare_skip_blocked">Couldn\'t open</string>
+    <string name="compare_skip_login">Sign-in needed</string>
+    <string name="compare_skip_other">Skipped</string>
+    <string name="compare_row_picked">%1$s, picked</string>
+
+    <string name="outcome_done">Done</string>
+    <string name="outcome_needs_you">Needs you</string>
+    <string name="outcome_failed">Couldn\'t finish</string>
+    <string name="outcome_stopped">Stopped</string>
+    <string name="outcome_try_again">Try again</string>
+    <string name="approval_card_title">Pambi needs your OK</string>
+    <string name="approval_card_body">Check the order and approve it with your fingerprint. Nothing is paid until you do.</string>
+    <string name="approval_card_button">Review and approve</string>
+    <string name="link_card_app_title">Ready in the merchant\'s app</string>
+    <string name="link_card_app_body">Your cart is filled. Check it and pay there yourself.</string>
+    <string name="link_card_secure_title">Take over on a secure page</string>
+    <string name="link_card_secure_body">You control the browser. Pambi waits until you\'re done.</string>
+    <string name="link_card_review_title">Ready for your review</string>
+    <string name="link_card_review_body">See the final page exactly as it is. You press the last button yourself.</string>
+    <string name="link_card_other_title">A link from Pambi</string>
+
+    <string name="chat_scroll_to_bottom">Jump to the latest message</string>
+    <string name="chat_sent_at">Sent %1$s</string>
+    <string name="chat_show_time">Show the time</string>
+    <string name="chat_typing">Pambi is thinking</string>
+    <string name="chat_suggest_food_hint">Compares nearby places</string>
+    <string name="chat_suggest_bus_hint">Finds seats and fares</string>
+    <string name="chat_suggest_cab_hint">Checks every app\'s price</string>
+    <string name="chat_suggest_train_hint">Shows times and seats</string>
+    <string name="chat_suggest_title">Try asking</string>
 </resources>

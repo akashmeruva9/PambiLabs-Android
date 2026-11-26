@@ -7,9 +7,15 @@ import com.pambilabs.core.data.chat.ChatRepository
 import com.pambilabs.core.data.chat.SendResult
 import com.pambilabs.core.data.chat.SendState
 import com.pambilabs.core.data.chat.Sender
+import com.pambilabs.core.data.chat.StepKind
+import com.pambilabs.core.data.chat.StepStatus
+import com.pambilabs.core.data.chat.TaskStep
 import com.pambilabs.core.data.location.LocationExplained
 import com.pambilabs.core.data.voice.Recording
 import com.pambilabs.core.data.voice.VoiceRecorder
+import com.pambilabs.feature.chat.activity.ActivityPhase
+import com.pambilabs.feature.chat.activity.ChatItem
+import com.pambilabs.feature.chat.activity.step
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -32,9 +38,11 @@ import org.junit.jupiter.api.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class ChatViewModelTest {
     private val messages = MutableStateFlow<List<ChatMessage>>(emptyList())
+    private val steps = MutableStateFlow<List<TaskStep>>(emptyList())
     private val chat =
         mockk<ChatRepository>(relaxed = true) {
             every { messages(any()) } returns messages
+            every { activity(any()) } returns steps
         }
 
     private val recorder = mockk<VoiceRecorder>(relaxed = true)
@@ -301,5 +309,39 @@ class ChatViewModelTest {
             }
 
             verify { chat.messages("default") }
+        }
+
+    @Test
+    fun `steps become an activity under the request, which the user can shut, and which shuts itself when done`() =
+        runTest {
+            val vm = ChatViewModel(SavedStateHandle(mapOf("chatId" to "chat-a")), chat, recorder, location)
+            vm.uiState.test {
+                awaitItem()
+                messages.value = listOf(ChatMessage("u1", Sender.User, "order atta", SendState.Sent, 1))
+                steps.value = listOf(step(1, StepKind.Open, StepStatus.Running, at = 10))
+                var activity = expectMostRecentItem().items.last() as ChatItem.Activity
+                assertTrue(activity.expanded)
+
+                vm.onToggleActivity("t1", ActivityPhase.Working, expanded = true)
+                activity = awaitItem().items.last() as ChatItem.Activity
+                assertFalse(activity.expanded)
+
+                vm.onToggleActivity("t1", ActivityPhase.Working, expanded = false)
+                assertTrue((awaitItem().items.last() as ChatItem.Activity).expanded)
+
+                steps.value = steps.value + step(2, StepKind.Done, at = 20)
+                activity = awaitItem().items.filterIsInstance<ChatItem.Activity>().single()
+                assertEquals(ActivityPhase.Done, activity.activity.phase)
+                assertFalse(activity.expanded)
+            }
+        }
+
+    @Test
+    fun `a task in the chat with no steps on the phone is rebuilt from the backend`() =
+        runTest {
+            messages.value =
+                listOf(ChatMessage("p1", Sender.Pambi, "Done", SendState.Sent, 1, taskRef = "task-9"))
+            ChatViewModel(SavedStateHandle(mapOf("chatId" to "chat-a")), chat, recorder, location)
+            coVerify { chat.refreshActivity("task-9") }
         }
 }

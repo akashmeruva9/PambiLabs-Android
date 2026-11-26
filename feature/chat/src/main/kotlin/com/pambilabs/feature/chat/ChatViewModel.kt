@@ -1,5 +1,6 @@
 package com.pambilabs.feature.chat
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -9,13 +10,24 @@ import com.pambilabs.core.data.chat.DEFAULT_CHAT
 import com.pambilabs.core.data.chat.SendResult
 import com.pambilabs.core.data.location.LocationExplained
 import com.pambilabs.core.data.voice.VoiceRecorder
+import com.pambilabs.feature.chat.activity.ActivityPhase
+import com.pambilabs.feature.chat.activity.ChatItem
+import com.pambilabs.feature.chat.activity.TaskActivity
+import com.pambilabs.feature.chat.activity.Toggle
+import com.pambilabs.feature.chat.activity.buildChatItems
+import com.pambilabs.feature.chat.activity.isAwaitingReply
+import com.pambilabs.feature.chat.activity.tasksToRefresh
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -36,9 +48,12 @@ sealed interface VoiceState {
 /** Why a spoken message did not go, so the screen can say so in the user's language. */
 enum class VoiceNotice { TooShort, NoConnection, Failed, MicUnavailable, PermissionDenied }
 
+@Immutable
 data class ChatUiState(
     /** Oldest first. */
     val messages: List<ChatMessage> = emptyList(),
+    /** The conversation as the list shows it: messages, each task's activity, times and the typing row. */
+    val items: List<ChatItem> = emptyList(),
     val input: String = "",
     val voice: VoiceState = VoiceState.Idle,
     val notice: VoiceNotice? = null,
@@ -47,6 +62,10 @@ data class ChatUiState(
 ) {
     /** The user has had the last word and Pambi has not answered yet: show that it is working on it. */
     val isThinking: Boolean get() = messages.isAwaitingReply()
+
+    /** A task Pambi is working on right now, if any: the screen keeps its clock and its pill going. */
+    val working: TaskActivity? get() =
+        items.firstNotNullOfOrNull { (it as? ChatItem.Activity)?.activity?.takeIf { a -> !a.phase.isOver } }
 
     val canSend: Boolean get() = input.isNotBlank()
 }
@@ -67,29 +86,72 @@ class ChatViewModel
         private val notice = MutableStateFlow<VoiceNotice?>(null)
         private var timer: Job? = null
         private val explained = MutableStateFlow(true)
+        private val toggles = MutableStateFlow<Map<String, Toggle>>(emptyMap())
 
         init {
             viewModelScope.launch { explained.value = location.isExplained() }
             // Only this chat's replies are spoken while it is on screen.
             chat.setActiveChat(chatId)
+            viewModelScope.launch {
+                // Again whenever a new task appears in the chat.
+                chat
+                    .messages(chatId)
+                    .map { messages -> messages.mapNotNull { it.taskRef }.distinct() }
+                    .distinctUntilChanged()
+                    .collectLatest { catchUp() }
+            }
         }
+
+        private val conversation =
+            combine(chat.messages(chatId), chat.activity(chatId), toggles) { messages, steps, open ->
+                messages to buildChatItems(messages, steps, open)
+            }
 
         val uiState: StateFlow<ChatUiState> =
             combine(
-                chat.messages(chatId),
+                conversation,
                 input,
                 voice,
                 notice,
                 explained,
-            ) { messages, text, voiceState, voiceNotice, known ->
+            ) { (messages, items), text, voiceState, voiceNotice, known ->
                 ChatUiState(
                     messages = messages,
+                    items = items,
                     input = text,
                     voice = voiceState,
                     notice = voiceNotice,
                     locationExplained = known,
                 )
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), ChatUiState())
+
+        /**
+         * Brings the activity of the chat's recent tasks up to date: steps missed while the app was closed, and,
+         * while a task is still going, its new steps every few seconds (a backend that runs tasks in another
+         * process sends no steps on the stream, only on request). Stops once nothing is going.
+         */
+        private suspend fun catchUp() {
+            val asked = mutableSetOf<String>()
+            while (true) {
+                val messages = chat.messages(chatId).first()
+                val steps = chat.activity(chatId).first()
+                val due = tasksToRefresh(messages, steps)
+                // A task with no steps at all is asked about once: an old backend has none to give.
+                val fetch = due.filter { task -> steps.any { it.taskId == task } || asked.add(task) }
+                if (fetch.isEmpty()) return
+                fetch.forEach { chat.refreshActivity(it) }
+                delay(POLL_MS)
+            }
+        }
+
+        /** The user opened or shut a task's steps. Holds until the task moves on (it shuts itself when done). */
+        fun onToggleActivity(
+            taskId: String,
+            phase: ActivityPhase,
+            expanded: Boolean,
+        ) {
+            toggles.update { it + (taskId to Toggle(phase, !expanded)) }
+        }
 
         fun onInputChanged(text: String) {
             notice.value = null
@@ -191,5 +253,6 @@ class ChatViewModel
         private companion object {
             const val STOP_TIMEOUT_MS = 5_000L
             const val TICK_MS = 1_000L
+            const val POLL_MS = 4_000L
         }
     }
