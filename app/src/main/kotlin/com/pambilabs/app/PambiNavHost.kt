@@ -7,13 +7,9 @@ import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material3.DrawerValue
-import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -23,8 +19,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavHostController
@@ -33,6 +30,8 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import com.pambilabs.core.designsystem.PambiNavItem
+import com.pambilabs.core.designsystem.PambiNavigationBar
 import com.pambilabs.feature.approval.ApprovalDestination
 import com.pambilabs.feature.approval.ApprovalRoute
 import com.pambilabs.feature.chat.ChatDestination
@@ -65,8 +64,12 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun PambiNavHost(startsOnboarded: Boolean) {
+fun PambiNavHost(
+    startsOnboarded: Boolean,
+    navBarViewModel: NavBarViewModel = hiltViewModel(),
+) {
     val navController = rememberNavController()
+    val navBar by navBarViewModel.state.collectAsStateWithLifecycle()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
     val isOnTopLevel =
@@ -119,23 +122,34 @@ fun PambiNavHost(startsOnboarded: Boolean) {
             contentWindowInsets = WindowInsets.safeDrawing,
             bottomBar = {
                 if (showBottomBar) {
-                    NavigationBar {
-                        TopLevelDestination.entries.forEach { tab ->
-                            val selected = currentDestination?.hierarchy?.any { it.hasRoute(tab.routeClass) } == true
-                            NavigationBarItem(
-                                selected = selected,
-                                onClick = {
-                                    if (tab == TopLevelDestination.Chat) {
-                                        openChat(lastChatId, null)
-                                    } else {
-                                        navController.navigateToTab(tab)
-                                    }
-                                },
-                                icon = { Icon(painterResource(tab.icon), contentDescription = null) },
-                                label = { Text(stringResource(tab.label)) },
-                            )
-                        }
-                    }
+                    val tabs = TopLevelDestination.entries
+                    val needsYou = stringResource(R.string.nav_needs_you)
+                    PambiNavigationBar(
+                        items =
+                            tabs.map { tab ->
+                                PambiNavItem(
+                                    label = stringResource(tab.label),
+                                    icon = tab.icon,
+                                    selectedIcon = tab.selectedIcon,
+                                    needsYou =
+                                        needsYou.takeIf {
+                                            tab == TopLevelDestination.Chat && navBar.chatNeedsYou
+                                        },
+                                )
+                            },
+                        selectedIndex =
+                            tabs.indexOfFirst { tab ->
+                                currentDestination?.hierarchy?.any { it.hasRoute(tab.routeClass) } == true
+                            },
+                        onSelect = { index ->
+                            val tab = tabs[index]
+                            if (tab == TopLevelDestination.Chat) {
+                                openChat(lastChatId, null)
+                            } else {
+                                navController.navigateToTab(tab)
+                            }
+                        },
+                    )
                 }
             },
         ) { innerPadding ->

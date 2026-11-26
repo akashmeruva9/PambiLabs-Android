@@ -5,4 +5,6 @@
     <string name="nav_explore">Explore</string>
     <string name="nav_vault">Connections</string>
     <string name="nav_settings">Settings</string>
+    <!-- Read out by TalkBack after the Chat tab's name when a task is waiting for the user. -->
+    <string name="nav_needs_you">a task needs you</string>
 </resources>

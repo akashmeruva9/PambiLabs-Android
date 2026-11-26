@@ -42,6 +42,14 @@ Both themes follow the system light and dark setting. **Dynamic colour (Android 
 
 12dp for inputs and tiles, 16dp for cards, 24dp and 28dp for large surfaces and sheets, pills for chips and buttons, and 18dp chat bubbles with a 6dp corner on the sender's side.
 
+## Bottom bar
+
+`PambiNavigationBar` in `core/designsystem`: flat on the canvas colour with a hairline on top, 64dp plus the
+gesture-bar inset. Each tab has an outline icon and a filled one on the same silhouette (`ic_nav_*` and
+`ic_nav_*_filled`, 24dp, 1.75dp round strokes); the selected tab gets the filled icon, a heavier label and a short
+ink line that slides to it. Orange appears only as the "needs you" dot on Chat. Labels scale up to 1.5x and then
+shrink to fit. Screenshots: `core/designsystem/screenshots/navbar_*.png`.
+
 ## Logo
 
 The logo (chosen 26 Nov 2026, same as pambilabs.com): a heavy, round, lowercase **pambi** drawn in single strokes, with
