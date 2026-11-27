@@ -8,6 +8,9 @@ import androidx.room.PrimaryKey
 object SenderValue {
     const val USER = "user"
     const val PAMBI = "pambi"
+
+    /** A family helper's reply to a help request: shown as their words, never given to the model. */
+    const val HELPER = "helper"
 }
 
 object SendStateValue {
@@ -74,4 +77,6 @@ data class ChatMessageEntity(
     val linkPackage: String? = null,
     /** The backend's id of the task this message is part of, so its activity can be shown with it. */
     val taskRef: String? = null,
+    /** Who wrote it, for a [SenderValue.HELPER] message: the helper's name ("From Riya"). Null otherwise. */
+    val senderName: String? = null,
 )

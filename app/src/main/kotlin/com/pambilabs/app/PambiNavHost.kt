@@ -35,6 +35,8 @@ import com.pambilabs.core.designsystem.PambiNavigationBar
 import com.pambilabs.core.emergency.EmergencyHost
 import com.pambilabs.feature.approval.ApprovalDestination
 import com.pambilabs.feature.approval.ApprovalRoute
+import com.pambilabs.feature.approval.SimpleApprovalDestination
+import com.pambilabs.feature.approval.SimpleApprovalRoute
 import com.pambilabs.feature.bubble.settings.BubbleSettingsDestination
 import com.pambilabs.feature.bubble.settings.BubbleSettingsRoute
 import com.pambilabs.feature.chat.ChatDestination
@@ -45,6 +47,24 @@ import com.pambilabs.feature.chat.ReviewRoute
 import com.pambilabs.feature.chat.SecretBoxHost
 import com.pambilabs.feature.explore.ExploreDestination
 import com.pambilabs.feature.explore.ExploreRoute
+import com.pambilabs.feature.family.AddParentDestination
+import com.pambilabs.feature.family.FamilyDestination
+import com.pambilabs.feature.family.HelpTaskDestination
+import com.pambilabs.feature.family.LinkSetupDestination
+import com.pambilabs.feature.family.ParentDetailDestination
+import com.pambilabs.feature.family.SimpleHomeDestination
+import com.pambilabs.feature.family.SuggestionDestination
+import com.pambilabs.feature.family.WhoHelpsMeDestination
+import com.pambilabs.feature.family.helper.AddParentRoute
+import com.pambilabs.feature.family.helper.FamilyHubActions
+import com.pambilabs.feature.family.helper.FamilyHubRoute
+import com.pambilabs.feature.family.helper.HelpTaskRoute
+import com.pambilabs.feature.family.helper.ParentDetailRoute
+import com.pambilabs.feature.family.link.LinkSetupRoute
+import com.pambilabs.feature.family.owner.SuggestionRoute
+import com.pambilabs.feature.family.owner.WhoHelpsMeRoute
+import com.pambilabs.feature.family.simple.SimpleHomeActions
+import com.pambilabs.feature.family.simple.SimpleHomeRoute
 import com.pambilabs.feature.health.HealthDestination
 import com.pambilabs.feature.health.HealthEntry
 import com.pambilabs.feature.health.HealthHomeRoute
@@ -84,6 +104,8 @@ fun PambiNavHost(
     onLinkHandled: () -> Unit = {},
     requestedChatId: String? = null,
     onChatOpened: () -> Unit = {},
+    startsSimple: Boolean = false,
+    simpleMode: Boolean = false,
     navBarViewModel: NavBarViewModel = hiltViewModel(),
     shareViewModel: ShareViewModel = hiltViewModel(),
 ) {
@@ -96,7 +118,8 @@ fun PambiNavHost(
             currentDestination?.hierarchy?.any { it.hasRoute(tab.routeClass) } == true
         }
     // Bottom bar only in the main app, and out of the way while the keyboard is open (the chat needs the room).
-    val showBottomBar = isOnTopLevel && !WindowInsets.isImeVisible
+    // Simple mode has no tabs: one home screen, with plain Back buttons everywhere else.
+    val showBottomBar = isOnTopLevel && !WindowInsets.isImeVisible && !simpleMode
 
     // Opening the app starts a fresh chat, as ChatGPT does; nothing is saved until the first message is sent.
     val firstChatId = rememberSaveable { newChatId() }
@@ -156,7 +179,7 @@ fun PambiNavHost(
     ModalNavigationDrawer(
         drawerState = drawerState,
         // The menu belongs to the main app; it is not reachable while signing up.
-        gesturesEnabled = isOnTopLevel,
+        gesturesEnabled = isOnTopLevel && !simpleMode,
         drawerContent = {
             ModalDrawerSheet {
                 ChatHistoryDrawer(
@@ -214,7 +237,12 @@ fun PambiNavHost(
         ) { innerPadding ->
             NavHost(
                 navController = navController,
-                startDestination = if (startsOnboarded) ChatDestination(firstChatId) else LanguageDestination,
+                startDestination =
+                    when {
+                        !startsOnboarded -> LanguageDestination
+                        startsSimple -> SimpleHomeDestination
+                        else -> ChatDestination(firstChatId)
+                    },
                 modifier = Modifier.padding(innerPadding),
             ) {
                 onboardingGraph(navController)
@@ -269,10 +297,19 @@ fun PambiNavHost(
                     SettingsRoute(
                         onOpenAddresses = { navController.navigate(SavedAddressesDestination) },
                         onOpenBubble = { navController.navigate(BubbleSettingsDestination) },
+                        onOpenFamily = { navController.navigate(FamilyDestination) },
+                        onBack = if (simpleMode) ({ navController.popBackStack() }) else null,
                     )
                 }
                 composable<BubbleSettingsDestination> {
                     BubbleSettingsRoute(onBack = { navController.popBackStack() })
+                }
+                familyGraph(navController, openChat = { navController.navigate(ChatDestination(it)) })
+                composable<SimpleApprovalDestination> {
+                    SimpleApprovalRoute(
+                        onApproved = { navController.popBackStack() },
+                        onBack = { navController.popBackStack() },
+                    )
                 }
                 composable<SavedAddressesDestination> {
                     SavedAddressesRoute(onBack = { navController.popBackStack() })
@@ -285,6 +322,74 @@ fun PambiNavHost(
     ShareStatus(share, onCancel = shareViewModel::onCancel, onErrorShown = shareViewModel::onErrorShown)
     // The emergency card shows over everything, raised on the phone (typed words, the Health page) or by a reply.
     EmergencyHost()
+
+    // Simple mode switched on or off in Settings: move to that home, with nothing behind it.
+    var shownSimple by rememberSaveable { mutableStateOf(simpleMode) }
+    val onboarding = currentDestination?.let { d -> ONBOARDING.any { d.hasRoute(it) } } ?: !startsOnboarded
+    LaunchedEffect(simpleMode) {
+        if (simpleMode == shownSimple) return@LaunchedEffect
+        shownSimple = simpleMode
+        if (onboarding) return@LaunchedEffect
+        val home: Any = if (simpleMode) SimpleHomeDestination else ChatDestination(newChatId())
+        navController.navigate(home) { popUpTo(navController.graph.id) { inclusive = true } }
+    }
+}
+
+/** Family mode: the simple home and the screens both sides of a family link use. */
+private fun androidx.navigation.NavGraphBuilder.familyGraph(
+    navController: NavHostController,
+    openChat: (String) -> Unit,
+) {
+    val back: () -> Unit = { navController.popBackStack() }
+    composable<SimpleHomeDestination> {
+        SimpleHomeRoute(
+            actions =
+                SimpleHomeActions(
+                    onOpenApproval = { navController.navigate(SimpleApprovalDestination(it)) },
+                    onOpenChat = openChat,
+                    onOpenSettings = { navController.navigate(SettingsDestination) },
+                    onOpenWhoHelpsMe = { navController.navigate(WhoHelpsMeDestination) },
+                    onAddHelper = { navController.navigate(LinkSetupDestination()) },
+                    onOpenSuggestions = { navController.navigate(SuggestionDestination) },
+                ),
+        )
+    }
+    composable<FamilyDestination> {
+        FamilyHubRoute(
+            actions =
+                FamilyHubActions(
+                    onOpenParent = { navController.navigate(ParentDetailDestination(it)) },
+                    onAddParent = { navController.navigate(AddParentDestination) },
+                    onOpenWhoHelpsMe = { navController.navigate(WhoHelpsMeDestination) },
+                    onLinkHelper = { navController.navigate(LinkSetupDestination()) },
+                    onBack = back,
+                ),
+        )
+    }
+    composable<AddParentDestination> {
+        AddParentRoute(
+            onDone = back,
+            onOpenParent = { id ->
+                navController.navigate(
+                    ParentDetailDestination(id),
+                ) { popUpTo<AddParentDestination> { inclusive = true } }
+            },
+            onBack = back,
+        )
+    }
+    composable<ParentDetailDestination> {
+        ParentDetailRoute(
+            onOpenTask = { linkId, taskId -> navController.navigate(HelpTaskDestination(linkId, taskId)) },
+            onLeft = back,
+            onBack = back,
+        )
+    }
+    composable<HelpTaskDestination> { HelpTaskRoute(onBack = back) }
+    composable<LinkSetupDestination> { LinkSetupRoute(onFinished = back, onBack = back) }
+    composable<WhoHelpsMeDestination> {
+        WhoHelpsMeRoute(onAddHelper = { navController.navigate(LinkSetupDestination()) }, onBack = back)
+    }
+    composable<SuggestionDestination> { SuggestionRoute(onOpenChat = openChat, onBack = back) }
 }
 
 /** The sign-up screens: links and shares wait until the user is past them. */

@@ -28,4 +28,25 @@
     <string name="approval_problem_locked_out">Too many attempts. Wait a moment, then try again.</string>
     <string name="approval_problem_key_renewed">Your fingerprint settings changed, so Pambi renewed this phone\'s security key. Tap Approve to continue.</string>
     <string name="approval_problem_identity">We couldn\'t confirm it\'s you. Nothing was approved. Please try again.</string>
+
+    <!-- Simple mode: the big approval screen -->
+    <string name="simple_approval_title">Check and pay</string>
+    <string name="simple_approval_back">Back</string>
+    <string name="simple_approval_pay">Pay %1$s</string>
+    <string name="simple_approval_pay_hint">Press the green button, then touch the fingerprint sensor or use your screen lock.</string>
+    <string name="simple_approval_dont_pay">Don\'t pay</string>
+    <string name="simple_approval_ask">Ask %1$s</string>
+    <string name="simple_approval_ask_family">Ask family</string>
+    <string name="simple_approval_read_again">Read it again</string>
+    <string name="simple_approval_speak_item">%1$s for %2$s on %3$s.</string>
+    <string name="simple_approval_speak">%1$s to pay on %2$s.</string>
+    <string name="simple_approval_speak_details">%1$s.</string>
+    <string name="simple_approval_speak_how">To pay, press the green button and touch the fingerprint sensor. Nothing is paid until you do.</string>
+    <string name="simple_approval_asked_one">I\'ve asked %1$s. Nothing is paid until you press Pay.</string>
+    <plurals name="simple_approval_asked">
+        <item quantity="one">I\'ve asked %d person in your family. Nothing is paid until you press Pay.</item>
+        <item quantity="other">I\'ve asked %d people in your family. Nothing is paid until you press Pay.</item>
+    </plurals>
+    <string name="simple_approval_no_helpers">No one in your family can get requests yet. Add a family helper in Settings.</string>
+    <string name="simple_approval_failed">That didn\'t work. Nothing was paid. Please try again.</string>
 </resources>

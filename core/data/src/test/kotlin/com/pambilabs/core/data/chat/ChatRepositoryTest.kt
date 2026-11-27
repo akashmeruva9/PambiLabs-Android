@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
@@ -172,6 +173,10 @@ private class InMemoryTaskDao : TaskDao {
     override suspend fun insertStep(step: TaskStepEntity) {
         steps.value = steps.value + step
     }
+
+    override fun observeWaiting() = flowOf(emptyList<com.pambilabs.core.database.WaitingTaskRow>())
+
+    override suspend fun taskRef(id: String): String? = null
 }
 
 private class FakeNetwork(

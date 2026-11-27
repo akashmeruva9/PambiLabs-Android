@@ -54,11 +54,15 @@ class BackendChatRemoteTest {
             secrets = secrets,
             emergencies = emergencies,
             healthEvents = healthEvents,
+            family = family,
             waitBeforeRetry = { retries += it },
         )
 
     private val emergencies = EmergencyAlerts()
     private val healthEvents = HealthEvents()
+    private val family =
+        com.pambilabs.core.data.family
+            .FamilyEvents()
 
     private val secrets = SecretRequests()
 
@@ -131,6 +135,49 @@ class BackendChatRemoteTest {
                 cancelAndIgnoreRemainingEvents()
             }
             assertEquals(listOf("1900000000001"), api.streamStarts, "resumes after the last event it saw")
+        }
+
+    @Test
+    fun `a helper's reply is their words with their name, never a task reply or a secret box`() =
+        runTest {
+            api.latestTask = ApiResult.Ok(task("running"))
+            api.streams +=
+                streamOf(
+                    SseEvent(
+                        "1900000000003",
+                        "message",
+                        """{"text":"Yes Papa, pay it","from":{"kind":"helper","link_id":"fam-1","name":"Riya"},""" +
+                            """"help_id":"fhp-1","secret":{"task_id":"task-1","kind":"otp"},"link":{"url":"https://x.example"}}""",
+                    ),
+                    SseEvent("1900000000004", "message", """{"text":"Who?","from":{"kind":"stranger"}}"""),
+                )
+
+            remote().events.test {
+                val reply = awaitItem() as RemoteEvent.HelperReply
+                assertEquals("Yes Papa, pay it", reply.text)
+                assertEquals("Riya", reply.name)
+                assertEquals("default", reply.chatId)
+                cancelAndIgnoreRemainingEvents()
+            }
+            assertNull(secrets.request.value, "a helper can never open the secure box")
+            assertTrue(api.latestTaskAsked.isEmpty(), "a helper's words are never tied to a task")
+            assertEquals("1900000000004", state.snapshot.lastEventId)
+        }
+
+    @Test
+    fun `a family event tells the family screens to refresh`() =
+        runTest {
+            api.streams +=
+                streamOf(SseEvent("1900000000005", "family", """{"kind":"alert","link_id":"fam-1","id":"fal-1"}"""))
+            family.changes.test {
+                remote().events.test { cancelAndIgnoreRemainingEvents() }
+                assertEquals(
+                    com.pambilabs.core.data.family
+                        .FamilyEvent("alert", "fam-1", "fal-1"),
+                    awaitItem(),
+                )
+                cancelAndIgnoreRemainingEvents()
+            }
         }
 
     @Test

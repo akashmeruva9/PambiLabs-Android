@@ -7,14 +7,18 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.core.net.toUri
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.pambilabs.core.data.connections.ConnectionLinks
+import com.pambilabs.core.data.family.UiMode
 import com.pambilabs.core.data.screen.AppIntents
 import com.pambilabs.core.designsystem.PambiTheme
 import com.pambilabs.feature.bubble.BubbleController
@@ -58,16 +62,32 @@ class MainActivity : AppCompatActivity() {
         lifecycleScope.launch { bubble.resumeIfEnabled() }
         setContent {
             PambiTheme {
-                Surface {
-                    val start by viewModel.start.collectAsStateWithLifecycle()
-                    if (start != StartState.Loading) {
-                        PambiNavHost(
-                            startsOnboarded = start == StartState.Home,
-                            link = link,
-                            onLinkHandled = { link = null },
-                            requestedChatId = chatToOpen,
-                            onChatOpened = { chatToOpen = null },
+                val prefs by viewModel.prefs.collectAsStateWithLifecycle()
+                val density = LocalDensity.current
+                // Simple mode's text size multiplies the phone's own font size, up to 200% in all.
+                val scale =
+                    if (prefs.mode == UiMode.Simple) {
+                        (density.fontScale * prefs.textScale).coerceIn(
+                            density.fontScale,
+                            MAX_FONT_SCALE.coerceAtLeast(density.fontScale),
                         )
+                    } else {
+                        density.fontScale
+                    }
+                CompositionLocalProvider(LocalDensity provides Density(density.density, scale)) {
+                    Surface {
+                        val start by viewModel.start.collectAsStateWithLifecycle()
+                        if (start != StartState.Loading) {
+                            PambiNavHost(
+                                startsOnboarded = start != StartState.Onboarding,
+                                startsSimple = start == StartState.SimpleHome,
+                                simpleMode = prefs.mode == UiMode.Simple,
+                                link = link,
+                                onLinkHandled = { link = null },
+                                requestedChatId = chatToOpen,
+                                onChatOpened = { chatToOpen = null },
+                            )
+                        }
                     }
                 }
             }
@@ -87,5 +107,9 @@ class MainActivity : AppCompatActivity() {
         val received = AppLink.from(intent, webHost) ?: return
         if (received is AppLink.Connections) received.result?.let(connectionLinks::post)
         link = received
+    }
+
+    private companion object {
+        const val MAX_FONT_SCALE = 2f
     }
 }

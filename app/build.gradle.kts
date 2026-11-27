@@ -75,6 +75,7 @@ dependencies {
     implementation(project(":feature:bubble"))
     implementation(project(":feature:health"))
     implementation(project(":core:emergency"))
+    implementation(project(":feature:family"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)

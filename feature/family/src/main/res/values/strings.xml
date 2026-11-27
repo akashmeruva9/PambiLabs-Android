@@ -1,0 +1,457 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Shared -->
+    <string name="family_title">Family</string>
+    <string name="family_back">Back</string>
+    <string name="family_cancel">Cancel</string>
+    <string name="family_save">Save</string>
+    <string name="family_done">Done</string>
+    <string name="family_ok">OK</string>
+    <string name="family_loading">Getting the latest…</string>
+    <string name="family_someone">Your family member</string>
+    <string name="family_parent">Your parent</string>
+    <string name="family_elderline_number" translatable="false">14567</string>
+    <string name="family_cyber_number" translatable="false">1930</string>
+    <string name="family_elderline">Elderline, help for older people: %1$s</string>
+    <string name="family_cyber_helpline">Cyber fraud helpline: %1$s</string>
+    <string name="family_helplines_title">Free helplines</string>
+    <string name="family_helplines_body">If anyone, even family, pressures you about money or this app, you can call for free advice.</string>
+
+    <!-- Errors: what happened and what to do next -->
+    <string name="family_error_network">No connection. Check your internet and try again.</string>
+    <string name="family_error_signed_out">You\'ve been signed out. Sign in again to continue.</string>
+    <string name="family_error_not_found">This isn\'t available any more. Go back and look again.</string>
+    <string name="family_error_only_owner">Only the person who shares can change this.</string>
+    <string name="family_error_only_helper">Only the helper can change this.</string>
+    <string name="family_error_bad_signature">Your phone couldn\'t confirm it was you. Nothing changed. Please try again.</string>
+    <string name="family_error_invalid_invite">That code didn\'t work. It may be old or already used. Ask for a new one and try again.</string>
+    <string name="family_error_too_many_attempts">Too many wrong codes. For your safety, wait an hour before trying again.</string>
+    <string name="family_error_self">That is your own code. Scan the code on your family member\'s phone.</string>
+    <string name="family_error_already_linked">You are already linked with this person.</string>
+    <string name="family_error_too_many_links">You already have 5 family links. Remove one to add another.</string>
+    <string name="family_error_too_many_invites">You have too many open codes. Wait 15 minutes and try again.</string>
+    <string name="family_error_no_helpers">No one in your family can get requests yet. Add a family helper first.</string>
+    <string name="family_error_not_allowed_for_suggestions">Pambi can\'t suggest sending money to a person. Suggest a bill, recharge, order or booking instead.</string>
+    <string name="family_error_too_many_pending">There are already 10 suggestions waiting. Wait for an answer first.</string>
+    <string name="family_error_wrong_state">This has already changed. Go back and look again.</string>
+    <string name="family_error_too_early">It\'s too early to confirm. Pambi will remind you when it\'s time.</string>
+    <string name="family_error_asked_recently">You asked for this in the last 7 days. Please wait before asking again.</string>
+    <string name="family_error_already_on">This is already shared with you.</string>
+    <string name="family_error_speech_off">Voice replies aren\'t working right now. Type your reply instead.</string>
+    <string name="family_error_invalid">Something here isn\'t right. Check it and try again.</string>
+    <string name="family_error_unknown">That didn\'t work. Please try again in a moment.</string>
+    <plurals name="family_error_too_many_attempts_minutes">
+        <item quantity="one">Too many wrong codes. For your safety, try again in %d minute.</item>
+        <item quantity="other">Too many wrong codes. For your safety, try again in %d minutes.</item>
+    </plurals>
+
+    <!-- Signing (biometrics and the device key) -->
+    <string name="family_sign_no_screen_lock">Set a screen lock or fingerprint on this phone first, then try again.</string>
+    <string name="family_sign_locked_out">Too many tries. Unlock your phone with your PIN, then try again.</string>
+    <string name="family_sign_key_renewed">Your fingerprints changed, so your phone made a new key. Please tap again.</string>
+    <string name="family_sign_failed">Your phone couldn\'t confirm it was you. Nothing changed. Please try again.</string>
+
+    <!-- Scopes, as the owner reads them -->
+    <string name="family_scope_digest">%1$s gets a short daily summary: what kind of jobs and how they went. Never your messages or passwords.</string>
+    <string name="family_scope_alerts_scam">%1$s is told when Pambi spots a likely scam for you. Never who called or what they said.</string>
+    <string name="family_scope_alerts_task_failed">%1$s is told when a job fails or waits 2 hours for you.</string>
+    <string name="family_scope_alerts_help">%1$s gets your requests for help, can answer, and can see the one job you ask about.</string>
+    <string name="family_scope_suggest">%1$s can suggest jobs for Pambi. You say yes or no to each one.</string>
+    <string name="family_scope_task_details">%1$s can see each job\'s details: what you asked, the website and the total.</string>
+    <string name="family_scope_inactivity">%1$s is told on days you don\'t use Pambi.</string>
+    <string name="family_scope_share_addresses">%1$s can use your saved addresses to order for you.</string>
+    <string name="family_scope_sos">%1$s is told when you press Help.</string>
+
+    <!-- Scopes, as the helper reads them -->
+    <string name="family_share_digest">A daily summary of %1$s\'s jobs</string>
+    <string name="family_share_alerts_scam">Scam alerts for %1$s</string>
+    <string name="family_share_alerts_task_failed">Alerts when a job of %1$s\'s fails or waits</string>
+    <string name="family_share_alerts_help">%1$s\'s requests for help</string>
+    <string name="family_share_suggest">You can suggest jobs to %1$s</string>
+    <string name="family_share_task_details">Details of %1$s\'s jobs</string>
+    <string name="family_share_inactivity">Days %1$s doesn\'t use Pambi</string>
+    <string name="family_share_sos">When %1$s presses Help</string>
+
+    <string name="family_sees_digest">sees your daily summary</string>
+    <string name="family_sees_alerts">gets your alerts</string>
+    <string name="family_sees_sos_only">is told if you press Help</string>
+
+    <!-- Task categories and states -->
+    <string name="family_category_bill">A bill payment</string>
+    <string name="family_category_recharge">A phone recharge</string>
+    <string name="family_category_groceries">A grocery order</string>
+    <string name="family_category_pharmacy">A medicine order</string>
+    <string name="family_category_restaurant_food">A food order</string>
+    <string name="family_category_shopping">A shopping order</string>
+    <string name="family_category_travel">A travel booking</string>
+    <string name="family_category_tickets">A ticket booking</string>
+    <string name="family_category_appointment">An appointment</string>
+    <string name="family_category_other">A job</string>
+    <string name="family_task_done">Done</string>
+    <string name="family_task_failed">Didn\'t go through</string>
+    <string name="family_task_cancelled">Stopped</string>
+    <string name="family_task_running">Pambi is working on it</string>
+    <string name="family_task_unknown">Status not known yet</string>
+    <string name="family_task_waiting_approval">Waiting for %1$s to check and pay</string>
+    <string name="family_task_waiting_approval_since">Waiting for %1$s to check and pay since %2$s</string>
+    <string name="family_task_waiting_user">Waiting for %1$s to answer</string>
+    <string name="family_task_waiting_user_since">Waiting for %1$s to answer since %2$s</string>
+    <string name="family_tag_routine">Routine</string>
+    <string name="family_tag_suggested_by_you">You suggested</string>
+
+    <!-- Digest -->
+    <plurals name="family_scam_calls">
+        <item quantity="one">Pambi flagged %d likely scam call</item>
+        <item quantity="other">Pambi flagged %d likely scam calls</item>
+    </plurals>
+    <plurals name="family_scam_sms">
+        <item quantity="one">Pambi flagged %d likely scam message</item>
+        <item quantity="other">Pambi flagged %d likely scam messages</item>
+    </plurals>
+    <plurals name="family_scam_links">
+        <item quantity="one">Pambi flagged %d likely scam link</item>
+        <item quantity="other">Pambi flagged %d likely scam links</item>
+    </plurals>
+    <plurals name="family_scam_payment_requests">
+        <item quantity="one">Pambi flagged %d likely scam payment request</item>
+        <item quantity="other">Pambi flagged %d likely scam payment requests</item>
+    </plurals>
+    <plurals name="family_scam_other">
+        <item quantity="one">Pambi flagged %d likely scam</item>
+        <item quantity="other">Pambi flagged %d likely scams</item>
+    </plurals>
+    <string name="family_scam_detail">Pambi warned %1$s about it.</string>
+    <plurals name="family_digest_help">
+        <item quantity="one">%1$s asked for help once</item>
+        <item quantity="other">%1$s asked for help %2$d times</item>
+    </plurals>
+    <plurals name="family_digest_help_unanswered">
+        <item quantity="one">%d not answered yet</item>
+        <item quantity="other">%d not answered yet</item>
+    </plurals>
+    <string name="family_digest_help_all_answered">All answered</string>
+    <string name="family_digest_inactive">%1$s didn\'t use Pambi today</string>
+
+    <string name="family_scam_type_call">call</string>
+    <string name="family_scam_type_sms">message</string>
+    <string name="family_scam_type_link">link</string>
+    <string name="family_scam_type_payment_request">payment request</string>
+    <string name="family_scam_type_other">scam</string>
+
+    <!-- Alerts -->
+    <string name="family_alert_scam">Pambi spotted a likely scam %1$s for %2$s</string>
+    <string name="family_alert_task_failed">%2$s for %1$s didn\'t go through</string>
+    <string name="family_alert_stuck_approval">%2$s has waited 2 hours for %1$s to check it</string>
+    <string name="family_alert_help">%1$s asked for your help</string>
+    <string name="family_alert_sos">%1$s pressed Help. Call them now.</string>
+    <string name="family_alert_new_helper_pending">Someone else is linking to %1$s with a code. If you don\'t know about it, call them.</string>
+    <string name="family_alert_unknown">Something changed for %1$s</string>
+
+    <!-- Link state chips (helper) -->
+    <string name="family_chip_active">Active</string>
+    <string name="family_chip_pending">Waiting for %1$s to say yes</string>
+    <string name="family_chip_cooling">Waiting for %1$s to confirm</string>
+    <plurals name="family_chip_cooling_days">
+        <item quantity="one">Waiting for %1$s to confirm (%2$d day left)</item>
+        <item quantity="other">Waiting for %1$s to confirm (%2$d days left)</item>
+    </plurals>
+    <string name="family_chip_ended">No longer linked</string>
+
+    <!-- Access log (owner) -->
+    <string name="family_access_digest">Looked at your daily summary</string>
+    <string name="family_access_task_details">Looked at your job details</string>
+    <string name="family_access_help_task">Looked at the job you asked about</string>
+    <string name="family_access_suggested">Suggested a job</string>
+    <string name="family_access_unknown">Looked at your family page</string>
+
+    <!-- Family hub (Settings > Family) -->
+    <string name="family_intro">Help a parent with Pambi, or let someone in your family help you. Each person decides what they share.</string>
+    <string name="family_parents_header">Parents you help</string>
+    <string name="family_parents_empty">Add a parent to see their daily summary, get alerts and answer their questions.</string>
+    <string name="family_add_parent">Add a parent</string>
+    <string name="family_helpers_header">Your family helpers</string>
+    <string name="family_helpers_none">No one yet</string>
+    <string name="family_link_helper">Link a family helper to me</string>
+    <string name="family_never_pay_note">A family helper can never pay, approve or see your messages, passwords or files. Only you can approve your payments.</string>
+    <plurals name="family_new_alerts">
+        <item quantity="one">%d new alert</item>
+        <item quantity="other">%d new alerts</item>
+    </plurals>
+    <string name="family_new_alerts_dot">New alerts</string>
+
+    <!-- Add a parent (helper) -->
+    <string name="add_parent_title">Add a parent</string>
+    <string name="add_parent_terms_title">Before you start</string>
+    <string name="add_parent_terms_see">You will see only what your parent chooses to share, like a short daily summary and alerts.</string>
+    <string name="add_parent_terms_suggest">You can suggest jobs. Your parent says yes or no to each one.</string>
+    <string name="add_parent_terms_never">You can never pay, approve, or see their messages, passwords or files. They always check every payment themselves.</string>
+    <string name="add_parent_terms_remove">They can stop sharing at any time, without telling you.</string>
+    <string name="add_parent_terms_log">Your parent can see what you looked at.</string>
+    <string name="add_parent_agree">I agree. Show the code</string>
+    <string name="add_parent_show">Show this to your parent. Pambi will ask them to say yes.</string>
+    <string name="add_parent_qr_description">QR code for your parent to scan with Pambi. The code is %1$s.</string>
+    <string name="add_parent_rotates">The picture changes every 2 minutes, for safety.</string>
+    <string name="add_parent_code_label">Or they can type this code</string>
+    <string name="add_parent_far_away">Far away? Send them this code in a message. Their Pambi will ask them to hang up any call before typing it, so it can\'t be used by scammers.</string>
+    <string name="add_parent_waiting">Waiting for your parent to scan…</string>
+    <string name="add_parent_linked_pending">%1$s scanned your code. Pambi is asking them to say yes.</string>
+    <string name="add_parent_linked_active">%1$s said yes. You can help now.</string>
+    <string name="add_parent_linked_cooling">%1$s said yes. For safety, Pambi waits 3 days and asks them again before you can see anything.</string>
+    <string name="add_parent_never_pay">You can never pay or approve for %1$s. They check every payment themselves.</string>
+    <string name="add_parent_open">Open %1$s</string>
+
+    <!-- Parent detail (helper) -->
+    <string name="parent_today_header">Today</string>
+    <string name="parent_digest_not_shared">%1$s doesn\'t share a daily summary with you.</string>
+    <string name="parent_digest_empty">Nothing from %1$s yet today.</string>
+    <string name="parent_goal_quoted">“%1$s”</string>
+    <string name="parent_alerts_header">Alerts</string>
+    <string name="parent_alert_new">New</string>
+    <string name="parent_help_header">Requests for help</string>
+    <string name="parent_help_asked">%1$s asked for your help</string>
+    <string name="parent_help_asked_words">%1$s asked: “%2$s”</string>
+    <string name="parent_help_see_task">See what %1$s is looking at</string>
+    <string name="parent_help_you_said">You: “%1$s”</string>
+    <string name="parent_help_other_said">%1$s: “%2$s”</string>
+    <string name="parent_reply_hint">Reply to %1$s</string>
+    <string name="parent_reply_record">Record a spoken reply</string>
+    <string name="parent_reply_stop_recording">Stop and send</string>
+    <string name="parent_recording">Recording… %1$d s. Tap stop to send.</string>
+    <string name="parent_reply_send">Send reply</string>
+    <string name="parent_reply_sending">Sending…</string>
+    <string name="parent_reply_note">Pambi shows and reads your reply to %1$s. Only they can approve a payment.</string>
+    <string name="parent_reply_sent">Sent. Pambi will read it to %1$s.</string>
+    <string name="parent_voice_sent_words">Sent to %1$s: “%2$s”</string>
+    <string name="parent_too_short">That was too short. Hold on a moment longer and speak.</string>
+    <string name="parent_mic_unavailable">The microphone is busy. Close other apps using it and try again.</string>
+    <string name="parent_mic_denied">To record a reply, allow the microphone in your phone\'s settings. You can type instead.</string>
+    <string name="parent_suggest_header">Suggestions</string>
+    <string name="parent_suggest_button">Suggest a job</string>
+    <string name="parent_suggest_sent">Sent. Pambi will read it to %1$s and ask them to say yes.</string>
+    <string name="parent_routines_header">Routines you suggested</string>
+    <string name="parent_routine_on">On</string>
+    <string name="parent_routine_paused">Paused</string>
+    <string name="parent_shares_header">What %1$s shares with you</string>
+    <string name="parent_shares_owner_decides">%1$s decides this and can change it any time.</string>
+    <string name="parent_ask_for">Ask to see %1$s</string>
+    <string name="parent_ask_task_details">job details</string>
+    <string name="parent_ask_inactivity">days without Pambi</string>
+    <string name="parent_ask_digest">a daily summary</string>
+    <string name="parent_ask_suggest">permission to suggest jobs</string>
+    <string name="parent_asked_label">Asked. Waiting for an answer</string>
+    <string name="parent_asked_more">Asked. %1$s will decide.</string>
+    <string name="parent_settings_header">Settings</string>
+    <string name="parent_label_row">What you call them: %1$s</string>
+    <string name="parent_label_title">What do you call them?</string>
+    <string name="parent_label_hint">For example Papa, Amma or Nani</string>
+    <string name="parent_digest_time_row">Daily summary at %1$s</string>
+    <string name="parent_digest_time_row_default">Daily summary time</string>
+    <string name="parent_digest_time_title">When should the daily summary come?</string>
+    <string name="parent_leave">Stop helping</string>
+    <string name="parent_leave_title">Stop helping %1$s?</string>
+    <string name="parent_leave_body">You will stop seeing anything about %1$s. Routines they accepted stay theirs.</string>
+    <string name="parent_leave_yes">Stop helping</string>
+    <string name="parent_not_active_waiting">You will see %1$s\'s summary once they say yes.</string>
+    <string name="parent_not_active_ended">You are no longer linked with %1$s.</string>
+
+    <string name="proposal_pending">Waiting for an answer</string>
+    <string name="proposal_accepted">Said yes</string>
+    <string name="proposal_declined">Said no</string>
+    <string name="proposal_expired">No answer in 7 days</string>
+    <string name="proposal_withdrawn">You took it back</string>
+    <string name="proposal_unknown">Sent</string>
+    <string name="proposal_withdraw">Take back</string>
+
+    <!-- Suggest a job (helper) -->
+    <string name="suggest_sheet_title">Suggest a job for %1$s</string>
+    <string name="suggest_sheet_name">Short name</string>
+    <string name="suggest_sheet_name_hint">For example: Jio recharge</string>
+    <string name="suggest_sheet_what">What should Pambi do?</string>
+    <string name="suggest_sheet_how_often">How often?</string>
+    <string name="suggest_kind_once">Just once</string>
+    <string name="suggest_kind_daily">Every day</string>
+    <string name="suggest_kind_weekly">Every week</string>
+    <string name="suggest_kind_monthly">Every month</string>
+    <string name="suggest_day_of_month">Day %1$d</string>
+    <string name="suggest_day_earlier">Earlier day</string>
+    <string name="suggest_day_later">Later day</string>
+    <string name="suggest_minus" translatable="false">−</string>
+    <string name="suggest_plus" translatable="false">+</string>
+    <string name="suggest_count">%1$d/%2$d</string>
+    <string name="suggest_time">At %1$s</string>
+    <string name="suggest_preview">%1$s will be asked to say yes. Pambi will still ask them to check every payment.</string>
+    <string name="suggest_send">Send to %1$s</string>
+    <string name="suggest_sending">Sending…</string>
+
+    <string name="schedule_manual">When they tap Run</string>
+    <string name="schedule_once">Once, on %1$s at %2$s</string>
+    <string name="schedule_daily">Every day at %1$s</string>
+    <string name="schedule_weekdays">Monday to Friday at %1$s</string>
+    <string name="schedule_weekly">Every %1$s at %2$s</string>
+    <string name="schedule_monthly">On day %1$d of every month at %2$s</string>
+    <string name="schedule_custom">On a custom schedule</string>
+
+    <!-- Help task (helper) -->
+    <string name="help_task_title">What %1$s is looking at</string>
+    <string name="help_task_only_parent">Only %1$s can approve this. Help with words: reply to their request.</string>
+    <string name="help_task_site">Website</string>
+    <string name="help_task_seller">Seller</string>
+    <string name="help_task_total">Total</string>
+    <string name="help_task_details">Details</string>
+    <string name="help_task_payment">Payment</string>
+    <string name="help_task_cancellation">Cancellation</string>
+    <string name="help_task_reply_hint">Go back to reply to %1$s. Pambi will read your reply to them.</string>
+
+    <!-- Simple home (owner) -->
+    <string name="simple_greeting">Namaste</string>
+    <string name="simple_greeting_name">Namaste, %1$s</string>
+    <string name="simple_greeting_ask">What shall we do?</string>
+    <string name="simple_settings">Settings</string>
+    <string name="simple_mic_speak">Speak</string>
+    <string name="simple_mic_listening">Listening… tap to stop</string>
+    <string name="simple_mic_sending">Sending…</string>
+    <string name="simple_mic_speaking">Pambi is speaking</string>
+    <string name="simple_mic_tap_to_stop">Tap the button again when you finish</string>
+    <string name="simple_mic_state_idle">Ready. Tap to speak</string>
+    <string name="simple_mic_state_listening">Listening</string>
+    <string name="simple_mic_state_sending">Sending</string>
+    <string name="simple_mic_state_speaking">Pambi is speaking</string>
+    <string name="simple_pambi_said">Pambi said</string>
+    <string name="simple_from_helper">From %1$s</string>
+    <string name="simple_from_family">From your family</string>
+    <string name="simple_repeat">Repeat</string>
+    <string name="simple_ok">OK</string>
+    <string name="simple_tile_needs_you">Needs you</string>
+    <string name="simple_needs_you_none">Needs you. Nothing is waiting for you.</string>
+    <plurals name="simple_needs_you_count">
+        <item quantity="one">%d thing needs you</item>
+        <item quantity="other">%d things need you</item>
+    </plurals>
+    <string name="simple_tile_call">Call family</string>
+    <string name="simple_tile_call_name">Call %1$s</string>
+    <string name="simple_tile_call_pick">Call family. Choose who to call first.</string>
+    <string name="simple_tile_ask_family">Ask family</string>
+    <string name="simple_tile_help">Help</string>
+    <string name="simple_tile_help_description">Help. Emergency: tell your family and call them.</string>
+    <string name="simple_asked_one">I\'ve asked %1$s. Their answer will come here.</string>
+    <plurals name="simple_asked_many">
+        <item quantity="one">I\'ve asked %d person in your family. Their answer will come here.</item>
+        <item quantity="other">I\'ve asked %d people in your family. Their answers will come here.</item>
+    </plurals>
+    <plurals name="simple_sos_sent">
+        <item quantity="one">Your family has been told (%d person).</item>
+        <item quantity="other">Your family has been told (%d people).</item>
+    </plurals>
+    <string name="simple_too_short">I didn\'t hear anything. Tap Speak and talk a little longer.</string>
+    <string name="simple_mic_unavailable">The microphone is busy. Close other apps using it and try again.</string>
+    <string name="simple_mic_denied">To talk to Pambi, allow the microphone in your phone\'s settings.</string>
+    <string name="simple_no_connection">No internet. Check your connection and speak again.</string>
+    <string name="simple_voice_failed">I couldn\'t hear that clearly. Please speak again.</string>
+    <string name="simple_undo_title">%1$s became your family helper today.</string>
+    <string name="simple_undo_keep">Keep</string>
+    <string name="simple_undo_remove">Remove %1$s</string>
+    <string name="simple_confirm_due">%1$s asked to be your family helper. Do you want this?</string>
+    <string name="simple_open_who_helps">Check now</string>
+    <plurals name="simple_suggestions">
+        <item quantity="one">Your family suggested %d job</item>
+        <item quantity="other">Your family suggested %d jobs</item>
+    </plurals>
+    <string name="simple_suggestions_open">Hear it</string>
+    <string name="simple_family_line_one">%1$s helps you · %2$s</string>
+    <plurals name="simple_family_line_more">
+        <item quantity="one">%1$s and %2$d more help you</item>
+        <item quantity="other">%1$s and %2$d more help you</item>
+    </plurals>
+    <string name="simple_family_line_none">Add a family helper</string>
+    <string name="simple_sos_title">Are you okay?</string>
+    <string name="simple_sos_body">Pambi will tell your family and open the phone to call %1$s.</string>
+    <string name="simple_sos_body_no_contact">Pambi will tell your family. Choose who to call too.</string>
+    <string name="simple_sos_yes_call">Yes, call %1$s</string>
+    <string name="simple_sos_yes">Tell my family</string>
+    <string name="simple_sos_pick">Choose who to call</string>
+    <string name="simple_sos_no">No, go back</string>
+
+    <!-- Link setup (owner) -->
+    <string name="link_scan_title">Add a family helper</string>
+    <string name="link_scan_body">Point your camera at the code on your family member\'s phone.</string>
+    <string name="link_scan_not_family">That is not a Pambi family code. Nothing was sent. Point at the code in their Pambi app.</string>
+    <string name="link_camera_why">Pambi needs the camera to read the code on your family member\'s phone. Nothing is recorded or saved.</string>
+    <string name="link_camera_refused">The camera is off for Pambi. You can type the 8-digit code instead.</string>
+    <string name="link_camera_allow">Allow the camera</string>
+    <string name="link_use_code">Type the 8-digit code instead</string>
+    <string name="link_use_camera">Scan the code instead</string>
+    <string name="link_code_title">Type the code</string>
+    <string name="link_code_warning">Only enter a code from your own son, daughter or relative. Pambi, police, banks and courier companies will never ask you to do this on a phone call.</string>
+    <string name="link_on_call_question">Are you on a call right now?</string>
+    <string name="link_on_call_yes">Yes, I\'m on a call</string>
+    <string name="link_on_call_no">No</string>
+    <string name="link_on_call">Your phone is on a call. Please hang up first. If someone on the phone asked you to do this, it may be a scam.</string>
+    <string name="link_call_ended">I have hung up</string>
+    <string name="link_code_body">Type the 8-digit code from your family member\'s Pambi app.</string>
+    <string name="link_code_label">8-digit code</string>
+    <string name="link_code_submit">Check the code</string>
+    <string name="link_checking">Checking…</string>
+    <string name="link_consent_title">%1$s wants to help you</string>
+    <string name="link_who">%1$s wants to be your family helper.</string>
+    <string name="link_who_phone">%1$s, phone ending %2$s, wants to be your family helper.</string>
+    <string name="link_who_phone_since">%1$s, phone ending %2$s, using Pambi since %3$s, wants to be your family helper.</string>
+    <string name="link_read_again">Read it again</string>
+    <string name="link_consent_what">What %1$s will see and do. You choose:</string>
+    <string name="link_scope_always">Always on while you are linked</string>
+    <string name="link_scope_not_yet">Not available yet</string>
+    <string name="link_promise_never_pay">%1$s can never pay with your money or approve anything for you.</string>
+    <string name="link_promise_stop">You can stop this any time, and %1$s won\'t be told.</string>
+    <string name="link_code_cooling_note">For your safety, %1$s will see nothing for 3 days. Then Pambi will ask you once more.</string>
+    <string name="link_accept">Yes, let %1$s help me</string>
+    <string name="link_accept_hint">Your phone will ask for your fingerprint or screen lock to make sure it\'s you.</string>
+    <string name="link_decline">No, I don\'t know %1$s</string>
+    <string name="link_signing">Confirming it\'s you…</string>
+    <string name="link_sign_title">Confirm it\'s you</string>
+    <string name="link_sign_subtitle">To add a family helper</string>
+    <string name="link_done_title">All set</string>
+    <string name="link_done_active">%1$s is now your family helper. You can remove them any time from Who helps me.</string>
+    <string name="link_done_cooling">Thank you. In 3 days Pambi will ask you once more. Until then %1$s sees nothing.</string>
+
+    <!-- Who helps me (owner) -->
+    <string name="who_title">Who helps me</string>
+    <string name="who_none">No one helps you yet.</string>
+    <string name="who_add">Add a family helper</string>
+    <string name="who_stop_any_time">You can stop sharing with anyone at any time. They won\'t be told unless you choose to tell them.</string>
+    <string name="who_phone_ending">Phone ending %1$s</string>
+    <string name="who_active">Helps you</string>
+    <string name="who_since">Helps you since %1$s</string>
+    <string name="who_pending">Not linked yet</string>
+    <string name="who_cooling">Waiting. Pambi will ask you about %1$s again soon.</string>
+    <string name="who_cooling_until">Waiting. Pambi will ask you about %1$s again on %2$s.</string>
+    <string name="who_confirm_due">%1$s asked to be your family helper. Do you still want this?</string>
+    <string name="who_confirm">Yes, let %1$s help me</string>
+    <string name="who_decline">No, remove %1$s</string>
+    <string name="who_reconsent">It\'s been 3 months. Do you still want %1$s to help you?</string>
+    <string name="who_reconsent_keep">Yes, keep helping</string>
+    <string name="who_reconsent_stop">Stop sharing with %1$s</string>
+    <string name="who_request">%1$s is asking for more. If you allow it: %2$s</string>
+    <string name="who_request_allow">Allow</string>
+    <string name="who_request_ignore">Ignore</string>
+    <string name="who_sees">What %1$s sees</string>
+    <string name="who_widen_note">Turning something on asks for your fingerprint. Turning it off is instant.</string>
+    <string name="who_looked_title">What %1$s looked at</string>
+    <string name="who_looked_none">Nothing yet.</string>
+    <string name="who_remove">Remove %1$s</string>
+    <string name="who_remove_title">Remove %1$s?</string>
+    <string name="who_remove_body">%1$s will stop seeing anything. Pambi won\'t tell them.</string>
+    <string name="who_remove_tell">Tell %1$s that I removed them</string>
+    <string name="who_remove_yes">Remove %1$s</string>
+    <string name="who_sign_title">Confirm it\'s you</string>
+    <string name="who_sign_subtitle">To share more with your family helper</string>
+
+    <!-- Suggestion (owner) -->
+    <string name="suggest_title">A suggestion from family</string>
+    <string name="suggest_from">From %1$s</string>
+    <string name="suggest_says">%1$s suggests: %2$s.</string>
+    <string name="suggest_promise">Pambi will ask you before paying, every time.</string>
+    <string name="suggest_yes">Yes</string>
+    <string name="suggest_no">No</string>
+    <string name="suggest_yes_done">Done. Pambi will ask you before paying, every time.</string>
+    <string name="suggest_no_done">Okay. Pambi won\'t do it.</string>
+    <string name="suggest_none">No suggestions waiting.</string>
+</resources>

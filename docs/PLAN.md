@@ -77,6 +77,7 @@ PambiLabs-Android/
 │   ├── activity/                 # audit log
 │   ├── settings/                 # language, notifications, privacy (export/delete), linked channels
 │   ├── scam/                     # Scam Shield: share-sheet "Is this a scam?", verdict card read aloud
+│   ├── family/                   # family mode: simple home, link setup (QR/code + consent), who helps me, helper side
 │   └── help/
 └── benchmark/                    # macrobenchmarks, baseline profile generator
 ```
@@ -115,6 +116,10 @@ Feature modules never depend on each other. They communicate through navigation 
 9. **Activity log.** Everything the agent did, filterable, with receipts.
 10. **Settings.** Language, notifications, linked channels (connect WhatsApp), data export, delete account, and a sign-out-all-devices option.
 11. **Scam Shield ("Is this a scam?").** Entry points: the Android share sheet (`ScamShareActivity`, `ACTION_SEND` with `text/plain` or `image/*`, checked at once) and a "Stay safe" row at the top of Explore > Discover. A described call goes through the chat, by voice. The screen calls `POST /v1/scam/check` (backend `docs/app-api.md`, `docs/scam.md`) and shows a full-screen verdict card: colour plus icon plus words (never a green "safe"), the scam type, reasons, the spoken summary (played once when spoken replies are on, with a Listen again button), and the actions from the server's fixed list: call 1930 opens the dialler with `ACTION_DIAL` (the user presses call), Sanchar Saathi (Chakshu) and cybercrime.gov.in open in the browser, and "How to block this number" is an in-app guide. The app re-checks every number and link against the same list. `FLAG_SECURE` is on (the content may show an OTP). No SMS, call log, notification-listener or media permissions: Pambi sees only what the user shares; a picked or shared screenshot is downscaled to 1,600 px and re-encoded (no EXIF) before it is sent, and nothing is stored.
+12. **Family mode** (built 27 Nov 2026; backend `docs/family.md`). An older person (owner) links with people they trust (helpers).
+    - **Simple mode** (Settings → Simple mode, saved on the account): a home with one big microphone, Repeat, and four tiles (Needs you, Call, Ask family, Help/SOS), with a permanent "Riya helps you" line. Text size up to 200%.
+    - **Owner:** scan the helper's QR in the app (CameraX + ZXing core, nothing leaves the phone to decode) or type the 8-digit code after a scam warning and an in-call check; a spoken consent screen with a switch per scope; accept with biometrics and the device signature. "Who helps me" lists helpers, what each sees (widening is signed), what they looked at, and Remove (quiet by default). Suggestions from family are read aloud with Yes / No. The big approval screen reads the card aloud; Pay is biometric plus signature, "Don't pay" stops the task, "Ask Riya" sends a help request. Voice never pays.
+    - **Helper** (Settings → Family): a card per parent with a state chip and an unseen-alerts dot, Add a parent (rotating QR and code), and the parent's page (today's digest worded on the phone, alerts, help requests with text or voice replies, suggest a job, routines they suggested, what is shared and "Ask for more", digest time, Stop helping). A help task is a read-only card: only the parent can approve.
 
 ## 5. Security
 

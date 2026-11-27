@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="chat_title" translatable="false">Pambi</string>
+    <string name="chat_from_helper">From %1$s</string>
+    <string name="chat_from_family">From your family</string>
     <string name="chat_thinking">Pambi is working on it</string>
     <string name="chat_menu">Chat history</string>
 

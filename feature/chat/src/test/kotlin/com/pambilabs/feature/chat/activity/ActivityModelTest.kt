@@ -48,6 +48,21 @@ internal fun step(
 
 class ActivityModelTest {
     @Test
+    fun `a helper's reply is its own labelled item and does not answer the user's request`() {
+        val messages =
+            listOf(
+                ChatMessage("u1", Sender.User, "Ask Riya if this is right", SendState.Sent, 1_000L),
+                ChatMessage("h1", Sender.Helper, "Yes Papa, pay it", SendState.Sent, 2_000L, senderName = "Riya"),
+            )
+        val items = buildChatItems(messages, emptyList())
+        val helper = items.filterIsInstance<ChatItem.Helper>().single()
+        assertEquals("Riya", helper.name)
+        assertEquals("Yes Papa, pay it", helper.text)
+        assertTrue(items.none { it is ChatItem.Pambi }, "never shown as Pambi's words")
+        assertTrue(messages.isAwaitingReply(), "Pambi still owes the user an answer")
+    }
+
+    @Test
     fun `a step sent again replaces the earlier one, by seq`() {
         val steps =
             listOf(

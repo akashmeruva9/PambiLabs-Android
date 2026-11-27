@@ -134,6 +134,9 @@ internal data class StreamMessageDto(
     @SerialName("task_id") val taskId: String? = null,
     /** The server saw an emergency in the user's message; the app shows its own card. Absent on most. */
     val emergency: StreamEmergencyDto? = null,
+    /** Set when the words are not Pambi's: a family helper's reply to a help request. */
+    val from: MessageFromDto? = null,
+    @SerialName("help_id") val helpId: String? = null,
 )
 
 /**

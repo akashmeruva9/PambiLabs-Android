@@ -118,6 +118,9 @@ internal abstract class NetworkModule {
         @Provides
         fun provideHealthApi(api: OkHttpPambiApi): HealthApi = api
 
+        @Provides
+        fun provideFamilyApi(api: OkHttpPambiApi): FamilyApi = api
+
         private const val CONNECT_SECONDS = 15L
         private const val READ_SECONDS = 30L
     }

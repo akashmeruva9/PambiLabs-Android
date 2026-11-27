@@ -3,7 +3,8 @@ package com.pambilabs.core.data.chat
 /** The conversation from before there were several: it is still listed, and the backend has no id for it. */
 const val DEFAULT_CHAT: String = com.pambilabs.core.database.DEFAULT_CHAT_ID
 
-enum class Sender { User, Pambi }
+/** [Helper] is a family helper's reply to the user's request for help: their words, shown as data. */
+enum class Sender { User, Pambi, Helper }
 
 enum class SendState { Pending, Sending, Sent, Failed }
 
@@ -38,6 +39,8 @@ data class ChatMessage(
     val link: MessageLink? = null,
     /** The backend's id of the task this message is part of; null for one outside a task, or from an old backend. */
     val taskRef: String? = null,
+    /** For a [Sender.Helper] message, the helper's name ("From Riya"). */
+    val senderName: String? = null,
 )
 
 /** What a link under one of Pambi's messages opens. */

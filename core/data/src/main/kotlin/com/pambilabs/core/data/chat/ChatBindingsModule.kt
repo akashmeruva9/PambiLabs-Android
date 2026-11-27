@@ -1,6 +1,7 @@
 package com.pambilabs.core.data.chat
 
 import com.pambilabs.core.data.di.ApplicationScope
+import com.pambilabs.core.data.family.FamilyEvents
 import com.pambilabs.core.data.health.EmergencyAlerts
 import com.pambilabs.core.data.health.HealthEvents
 import com.pambilabs.core.data.location.LocationProvider
@@ -44,6 +45,7 @@ internal abstract class ChatBindingsModule {
             secrets: SecretRequests,
             emergencies: EmergencyAlerts,
             healthEvents: HealthEvents,
+            family: FamilyEvents,
         ): ChatRemote =
             BackendChatRemote(
                 api = api,
@@ -57,6 +59,7 @@ internal abstract class ChatBindingsModule {
                 secrets = secrets,
                 emergencies = emergencies,
                 healthEvents = healthEvents,
+                family = family,
             )
 
         @Provides

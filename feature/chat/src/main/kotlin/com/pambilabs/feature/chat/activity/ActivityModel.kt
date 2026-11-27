@@ -119,6 +119,17 @@ sealed interface ChatItem {
         override val key: String get() = id
     }
 
+    /** A family helper's reply to the user's request for help: their words, labelled with their name. */
+    @Immutable
+    data class Helper(
+        val id: String,
+        val name: String,
+        val text: String,
+        val atMillis: Long,
+    ) : ChatItem {
+        override val key: String get() = id
+    }
+
     @Immutable
     data class Activity(
         val activity: TaskActivity,
@@ -173,7 +184,8 @@ internal fun ChatMessage.spokenText(): String = text.removePrefix(VOICE_MARK).tr
  * worked on", so the dots would be a lie: it shows its own "waiting" or "retry" label instead.
  */
 internal fun List<ChatMessage>.isAwaitingReply(): Boolean {
-    val last = lastOrNull() ?: return false
+    // A family helper's words do not answer what the user asked Pambi.
+    val last = lastOrNull { it.sender != Sender.Helper } ?: return false
     return last.isVoiceEcho() || (last.sender == Sender.User && last.sendState == SendState.Sent)
 }
 
@@ -366,6 +378,8 @@ internal fun buildChatItems(
             open = null
             return@forEachIndexed
         }
+        // A helper's reply belongs to no task of Pambi's.
+        if (message.sender == Sender.Helper) return@forEachIndexed
         val ref = message.taskRef?.takeIf { it in byId }
         activities
             .filter { it.taskId !in placed && (it.taskId == ref || it.startedAtMillis <= message.createdAtMillis) }
@@ -418,6 +432,9 @@ private fun itemOf(
     owner: ChatMessage?,
     inTask: Boolean,
 ): ChatItem {
+    if (message.sender == Sender.Helper) {
+        return ChatItem.Helper(message.id, message.senderName.orEmpty(), message.text, message.createdAtMillis)
+    }
     if (message.sender == Sender.User || message.isVoiceEcho()) {
         val spoken = message.isVoiceEcho()
         return ChatItem.User(

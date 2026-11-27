@@ -30,4 +30,26 @@ interface TaskDao {
 
     @Insert
     suspend fun insertStep(step: TaskStepEntity)
+
+    /** Tasks waiting for the user (an answer, a review or an approval), newest first, with the chat each is in. */
+    @Query(
+        "SELECT t.id AS id, t.title AS title, t.promptJson AS promptJson, m.chatId AS chatId, m.taskRef AS taskRef, " +
+            "t.updatedAtMillis AS updatedAtMillis FROM tasks t JOIN chat_messages m ON m.id = t.id " +
+            "WHERE t.status = '${TaskStatusValue.NEEDS_YOU}' ORDER BY t.updatedAtMillis DESC",
+    )
+    fun observeWaiting(): Flow<List<WaitingTaskRow>>
+
+    /** The backend's id of the task whose card is on message [id]; null when unknown. */
+    @Query("SELECT taskRef FROM chat_messages WHERE id = :id")
+    suspend fun taskRef(id: String): String?
 }
+
+/** A task waiting for the user, as the simple home's "Needs you" tile needs it. */
+data class WaitingTaskRow(
+    val id: String,
+    val title: String,
+    val promptJson: String?,
+    val chatId: String,
+    val taskRef: String?,
+    val updatedAtMillis: Long,
+)

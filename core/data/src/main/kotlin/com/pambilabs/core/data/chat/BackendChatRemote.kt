@@ -1,10 +1,13 @@
 package com.pambilabs.core.data.chat
 
+import com.pambilabs.core.data.family.FamilyEvent
+import com.pambilabs.core.data.family.FamilyEvents
 import com.pambilabs.core.data.health.EmergencyAlerts
 import com.pambilabs.core.data.health.EmergencyReason
 import com.pambilabs.core.data.health.HealthEvents
 import com.pambilabs.core.data.location.LocationProvider
 import com.pambilabs.core.data.network.ApiResult
+import com.pambilabs.core.data.network.FamilyEventDto
 import com.pambilabs.core.data.network.PambiApi
 import com.pambilabs.core.data.network.SpokenDto
 import com.pambilabs.core.data.network.SseEvent
@@ -52,6 +55,7 @@ internal class BackendChatRemote(
     private val secrets: SecretRequests = SecretRequests(),
     private val emergencies: EmergencyAlerts = EmergencyAlerts(),
     private val healthEvents: HealthEvents = HealthEvents(),
+    private val family: FamilyEvents = FamilyEvents(),
     private val waitBeforeRetry: suspend (attempt: Int) -> Unit = { delay(backoffMillis(it)) },
 ) : ChatRemote {
     override val events: Flow<RemoteEvent> =
@@ -73,6 +77,7 @@ internal class BackendChatRemote(
                         "audio" -> handleAudio(event, emit)
                         "step" -> handleStep(event, emit)
                         "prescription" -> handlePrescription(event)
+                        "family" -> handleFamily(event)
                     }
                 }
             } catch (e: CancellationException) {
@@ -118,6 +123,13 @@ internal class BackendChatRemote(
         event.id?.let { state.write(state.read().copy(lastEventId = it)) }
     }
 
+    /** Something in family mode changed: tell the screens to fetch it. The event carries only a kind and IDs. */
+    private suspend fun handleFamily(event: SseEvent) {
+        val dto = runCatching { json.decodeFromString(FamilyEventDto.serializer(), event.data) }.getOrNull()
+        dto?.kind?.takeIf { it.isNotBlank() }?.let { family.emit(FamilyEvent(it, dto.linkId, dto.id)) }
+        event.id?.let { state.write(state.read().copy(lastEventId = it)) }
+    }
+
     override suspend fun steps(taskId: String): List<TaskStep>? =
         (api.taskSteps(taskId) as? ApiResult.Ok)?.value?.mapNotNull { it.toStep(clock) }
 
@@ -143,6 +155,10 @@ internal class BackendChatRemote(
         // still shows the medical card, since being shown it needlessly is far better than missing one.
         message.emergency?.let {
             emergencies.raise(if (it.reason == "distress") EmergencyReason.Distress else EmergencyReason.Medical)
+        }
+        if (message.from != null) {
+            handleFromSomeoneElse(event, message, chatId, emit)
+            return
         }
         // Only web links are opened: a link the backend sends is https (or http on a development build).
         val link =
@@ -225,6 +241,30 @@ internal class BackendChatRemote(
         event.id?.let { state.write(state.read().copy(lastEventId = it)) }
     }
 
+    /**
+     * Words that are not Pambi's. A family helper's reply is shown with their name and never treated as Pambi's (no
+     * task card, no link, no secret box). Any other sender this app does not know is not shown.
+     */
+    private suspend fun handleFromSomeoneElse(
+        event: SseEvent,
+        message: StreamMessageDto,
+        chatId: String,
+        emit: suspend (RemoteEvent) -> Unit,
+    ) {
+        val from = message.from
+        if (from?.kind == "helper" && message.text.isNotBlank()) {
+            val at = event.id?.toLongOrNull()?.takeIf { it >= MIN_EPOCH_MILLIS } ?: clock()
+            val name =
+                from.name
+                    ?.trim()
+                    ?.take(MAX_NAME)
+                    .orEmpty()
+            emit(RemoteEvent.HelperReply("srv-${event.id ?: clock()}", message.text, name, at, chatId))
+            family.emit(FamilyEvent("reply", from.linkId, message.helpId))
+        }
+        event.id?.let { state.write(state.read().copy(lastEventId = it)) }
+    }
+
     private fun progress(
         ownerId: String,
         task: TaskDto,
@@ -297,6 +337,7 @@ internal class BackendChatRemote(
     companion object {
         /** Event ids are milliseconds since the epoch; anything smaller is not a time. */
         private const val MIN_EPOCH_MILLIS = 1_000_000_000_000L
+        private const val MAX_NAME = 60
         private const val CONFLICT = 409
         private const val NOT_FOUND = 404
         private const val UNAUTHORIZED = 401

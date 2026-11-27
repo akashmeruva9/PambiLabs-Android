@@ -104,6 +104,10 @@ internal fun MessageList(
                     PambiMessage(item, actions)
                 }
 
+                is ChatItem.Helper -> {
+                    HelperMessage(item)
+                }
+
                 is ChatItem.Activity -> {
                     ActivityBlock(item, now, actions.onToggleActivity, actions.onOpenTask)
                 }
@@ -217,6 +221,45 @@ private fun SendStateLabel(
 
         SendState.Sending, SendState.Sent -> {
             Unit
+        }
+    }
+}
+
+/**
+ * A family helper's reply: a bubble on the start side, labelled "From Riya", so it is never mistaken for Pambi's
+ * words. It is shown as written and is never sent to the model.
+ */
+@Composable
+private fun HelperMessage(item: ChatItem.Helper) {
+    val label =
+        if (item.name.isBlank()) {
+            stringResource(R.string.chat_from_family)
+        } else {
+            stringResource(R.string.chat_from_helper, item.name)
+        }
+    Column(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .semantics(mergeDescendants = true) {},
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 4.dp, bottom = 4.dp),
+        )
+        Surface(
+            shape = RoundedCornerShape(topStart = 6.dp, topEnd = 20.dp, bottomStart = 20.dp, bottomEnd = 20.dp),
+            color = MaterialTheme.colorScheme.secondaryContainer,
+            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            modifier = Modifier.padding(end = 48.dp).widthIn(max = 320.dp),
+        ) {
+            Text(
+                text = item.text,
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 11.dp),
+            )
         }
     }
 }

@@ -29,6 +29,8 @@ spotless = "8.11.0"
 robolectric = "4.18.1"
 roborazzi = "1.79.0"
 ktlint = "1.8.0"
+camerax = "1.7.0"
+zxing = "3.5.4"
 
 [libraries]
 androidx-webkit = { module = "androidx.webkit:webkit", version.ref = "androidxWebkit" }
@@ -65,6 +67,13 @@ roborazzi = { module = "io.github.takahirom.roborazzi:roborazzi", version.ref = 
 roborazzi-compose = { module = "io.github.takahirom.roborazzi:roborazzi-compose", version.ref = "roborazzi" }
 roborazzi-junit-rule = { module = "io.github.takahirom.roborazzi:roborazzi-junit-rule", version.ref = "roborazzi" }
 junit-vintage-engine = { module = "org.junit.vintage:junit-vintage-engine", version.ref = "junit5" }
+
+# QR codes: CameraX for the in-app scanner and ZXing core to decode and draw (no ML Kit, which reports usage to Google)
+androidx-camera-core = { module = "androidx.camera:camera-core", version.ref = "camerax" }
+androidx-camera-camera2 = { module = "androidx.camera:camera-camera2", version.ref = "camerax" }
+androidx-camera-lifecycle = { module = "androidx.camera:camera-lifecycle", version.ref = "camerax" }
+androidx-camera-view = { module = "androidx.camera:camera-view", version.ref = "camerax" }
+zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }
 
 # DI
 hilt-android = { module = "com.google.dagger:hilt-android", version.ref = "hilt" }

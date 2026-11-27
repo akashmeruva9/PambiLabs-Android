@@ -10,10 +10,14 @@ internal sealed interface ApiResult<out T> {
         val value: T,
     ) : ApiResult<T>
 
-    /** The server answered with an error. [code] is its stable problem code, when it sent one. */
+    /**
+     * The server answered with an error. [code] is its stable problem code, when it sent one. [retryAfterSeconds] is
+     * the Retry-After header of a 429 or 503, when there was one.
+     */
     data class Failure(
         val status: Int,
         val code: String?,
+        val retryAfterSeconds: Long? = null,
     ) : ApiResult<Nothing>
 
     /** No answer: no network, a timeout, or a dropped connection. Safe to retry. */
