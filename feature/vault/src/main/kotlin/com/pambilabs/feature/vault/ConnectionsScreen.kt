@@ -96,6 +96,17 @@ import com.pambilabs.core.data.connections.ConnectionKind
 import com.pambilabs.core.data.connections.ConnectionsError
 import com.pambilabs.core.data.connections.SavedFile
 import com.pambilabs.core.data.connections.SavedSecret
+import com.pambilabs.core.designsystem.PambiActionRow
+import com.pambilabs.core.designsystem.PambiBrandAvatar
+import com.pambilabs.core.designsystem.PambiFilterPill
+import com.pambilabs.core.designsystem.PambiGroupedCard
+import com.pambilabs.core.designsystem.PambiInfoNote
+import com.pambilabs.core.designsystem.PambiListRow
+import com.pambilabs.core.designsystem.PambiSearchField
+import com.pambilabs.core.designsystem.PambiSectionHeader
+import com.pambilabs.core.designsystem.PambiSegmentedTabs
+import com.pambilabs.core.designsystem.PambiStatusColors
+import com.pambilabs.core.designsystem.PambiTag
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -189,15 +200,16 @@ internal fun ConnectionsScreen(
         ) {
             item(key = "header") { Header() }
             item(key = "tabs") {
-                Tabs(
-                    selected = tab,
+                PambiSegmentedTabs(
+                    labels = ConnectionsTab.entries.map { stringResource(it.labelRes()) },
+                    selected = tab.ordinal,
                     counts =
-                        mapOf(
-                            ConnectionsTab.Apps to state.connections.items.count { it.hasLogin },
-                            ConnectionsTab.Passwords to state.secrets.items.size,
-                            ConnectionsTab.Files to state.files.items.size,
+                        listOf(
+                            state.connections.items.count { it.hasLogin },
+                            state.secrets.items.size,
+                            state.files.items.size,
                         ),
-                    onSelect = { tab = it },
+                    onSelect = { tab = ConnectionsTab.entries[it] },
                 )
             }
             when (tab) {
@@ -266,69 +278,6 @@ private fun Header() {
     }
 }
 
-/** A segmented control: one pill per tab, with what it holds. */
-@Composable
-private fun Tabs(
-    selected: ConnectionsTab,
-    counts: Map<ConnectionsTab, Int>,
-    onSelect: (ConnectionsTab) -> Unit,
-) {
-    Row(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                .padding(4.dp)
-                .selectableGroup(),
-    ) {
-        ConnectionsTab.entries.forEach { t ->
-            val isSelected = t == selected
-            val label = stringResource(t.labelRes())
-            val count = counts[t] ?: 0
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier =
-                    Modifier
-                        .weight(1f)
-                        .heightIn(min = 44.dp)
-                        .clip(CircleShape)
-                        .background(if (isSelected) MaterialTheme.colorScheme.surface else Color.Transparent)
-                        .selectable(selected = isSelected, role = Role.Tab, onClick = { onSelect(t) }),
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                        color =
-                            if (isSelected) {
-                                MaterialTheme.colorScheme.onSurface
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                    )
-                    if (count > 0) {
-                        Text(
-                            text = count.toString(),
-                            style = MaterialTheme.typography.labelSmall,
-                            color =
-                                if (isSelected) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                },
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
 @StringRes
 private fun ConnectionsTab.labelRes(): Int =
     when (this) {
@@ -349,7 +298,7 @@ private fun LazyListScope.appsTab(
     onOpen: (Connection) -> Unit,
     actions: ConnectionsActions,
 ) {
-    item(key = "search") { SearchField(query, onQuery) }
+    item(key = "search") { PambiSearchField(query, onQuery, stringResource(R.string.connections_search)) }
     val kinds =
         state.connections.items
             .flatMap { it.kinds }
@@ -389,72 +338,9 @@ private fun <T> LazyListScope.group(
     row: @Composable (T, Boolean) -> Unit,
 ) {
     if (rows.isEmpty()) return
-    item(key = "$key-title") { GroupTitle(stringResource(title), rows.size) }
+    item(key = "$key-title") { PambiSectionHeader(stringResource(title), count = rows.size) }
     item(key = "$key-rows") {
-        Surface(
-            shape = RoundedCornerShape(16.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Column { rows.forEachIndexed { i, r -> row(r, i == rows.lastIndex) } }
-        }
-    }
-}
-
-@Composable
-private fun GroupTitle(
-    title: String,
-    count: Int?,
-) {
-    Text(
-        text = if (count != null) "${title.uppercase()} · $count" else title.uppercase(),
-        style = MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(start = 4.dp, top = 8.dp).semantics { heading() },
-    )
-}
-
-@Composable
-private fun SearchField(
-    query: String,
-    onQuery: (String) -> Unit,
-) {
-    val placeholder = stringResource(R.string.connections_search)
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .heightIn(min = 48.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                .padding(horizontal = 16.dp),
-    ) {
-        Icon(
-            ConnectionsIcons.Search,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(20.dp),
-        )
-        Box(modifier = Modifier.weight(1f).padding(start = 12.dp)) {
-            if (query.isEmpty()) {
-                Text(
-                    placeholder,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            BasicTextField(
-                value = query,
-                onValueChange = onQuery,
-                singleLine = true,
-                textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
-                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                modifier = Modifier.fillMaxWidth().semantics { contentDescription = placeholder },
-            )
-        }
+        PambiGroupedCard { rows.forEachIndexed { i, r -> row(r, i == rows.lastIndex) } }
     }
 }
 
@@ -468,36 +354,20 @@ private fun KindFilters(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
     ) {
-        FilterPill(stringResource(R.string.connections_filter_all), selected == null) { onSelect(null) }
-        kinds.forEach { k ->
-            FilterPill(stringResource(k.labelRes()), selected == k) { onSelect(if (selected == k) null else k) }
-        }
-    }
-}
-
-@Composable
-private fun FilterPill(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    val colors = MaterialTheme.colorScheme
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier =
-            Modifier
-                .heightIn(min = 36.dp)
-                .clip(CircleShape)
-                .background(if (selected) colors.onSurface else Color.Transparent)
-                .border(1.dp, if (selected) colors.onSurface else colors.outlineVariant, CircleShape)
-                .selectable(selected = selected, role = Role.Checkbox, onClick = onClick)
-                .padding(horizontal = 14.dp),
-    ) {
-        Text(
-            label,
-            style = MaterialTheme.typography.labelLarge,
-            color = if (selected) colors.surface else colors.onSurface,
+        PambiFilterPill(
+            stringResource(R.string.connections_filter_all),
+            selected == null,
+            onClick = { onSelect(null) },
+            touchHeight = PILL_HEIGHT,
         )
+        kinds.forEach { k ->
+            PambiFilterPill(
+                stringResource(k.labelRes()),
+                selected == k,
+                onClick = { onSelect(if (selected == k) null else k) },
+                touchHeight = PILL_HEIGHT,
+            )
+        }
     }
 }
 
@@ -510,65 +380,18 @@ private fun ConnectionRow(
 ) {
     val status = statusSummary(connection, dates)
     val usable = connection.isWebSite
-    Column {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 64.dp)
-                    .clickable(role = Role.Button, onClick = { onOpen(connection) })
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
-        ) {
-            BrandAvatar(connection.name, size = 40.dp, faded = !connection.enabled || !usable)
-            Column(modifier = Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                Text(
-                    text = connection.name,
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    color =
-                        if (connection.enabled && usable) {
-                            MaterialTheme.colorScheme.onSurface
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (status.dot != null) {
-                        Box(
-                            Modifier
-                                .padding(end = 6.dp)
-                                .size(7.dp)
-                                .clip(CircleShape)
-                                .background(status.dot),
-                        )
-                    }
-                    Text(
-                        text = status.text,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-            when {
-                !usable -> Tag(stringResource(R.string.connections_tag_app_only))
-                !connection.enabled -> Tag(stringResource(R.string.connections_tag_off))
-            }
-            Icon(
-                ConnectionsIcons.Chevron,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 4.dp).size(20.dp).mirrorInRtl(),
-            )
-        }
-        if (!last) {
-            HorizontalDivider(
-                modifier = Modifier.padding(start = 66.dp),
-                color = MaterialTheme.colorScheme.outlineVariant,
-            )
+    PambiListRow(
+        title = connection.name,
+        onClick = { onOpen(connection) },
+        leading = { PambiBrandAvatar(connection.name, size = 40.dp, faded = !connection.enabled || !usable) },
+        subtitle = status.text,
+        dot = status.dot,
+        muted = !(connection.enabled && usable),
+        last = last,
+    ) {
+        when {
+            !usable -> PambiTag(stringResource(R.string.connections_tag_app_only))
+            !connection.enabled -> PambiTag(stringResource(R.string.connections_tag_off))
         }
     }
 }
@@ -608,84 +431,10 @@ private fun statusSummary(
     return Status(text, ConnectedGreen)
 }
 
-@Composable
-private fun Tag(text: String) {
-    val color = MaterialTheme.colorScheme.onSurfaceVariant
-    Text(
-        text = text.uppercase(),
-        style = MaterialTheme.typography.labelSmall,
-        color = color,
-        maxLines = 1,
-        modifier =
-            Modifier
-                .clip(RoundedCornerShape(6.dp))
-                .border(1.dp, color.copy(alpha = 0.4f), RoundedCornerShape(6.dp))
-                .padding(horizontal = 6.dp, vertical = 2.dp),
-    )
-}
+private val ConnectedGreen = PambiStatusColors.Ok
 
-/** The first letter on the company's own colour, so the list is easy to scan. Not a logo. */
-@Composable
-private fun BrandAvatar(
-    name: String,
-    size: Dp,
-    faded: Boolean = false,
-) {
-    val color = brandColor(name)
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier =
-            Modifier
-                .size(size)
-                .alpha(if (faded) 0.45f else 1f)
-                .clip(CircleShape)
-                .background(color),
-    ) {
-        Text(
-            text = name.trim().take(1).uppercase(),
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-            color = Color.White,
-        )
-    }
-}
-
-private val ConnectedGreen = Color(0xFF2FB36B)
-
-private val BrandColors =
-    mapOf(
-        "zepto" to 0xFF5A1E96,
-        "swiggy" to 0xFFFC8019,
-        "swiggy instamart" to 0xFFFC8019,
-        "zomato" to 0xFFE23744,
-        "blinkit" to 0xFFE6A700,
-        "bigbasket" to 0xFF84C225,
-        "amazon" to 0xFF232F3E,
-        "flipkart" to 0xFF2874F0,
-        "redbus" to 0xFFD84E55,
-        "irctc" to 0xFF1E3A8A,
-        "ixigo" to 0xFFEC5B24,
-        "makemytrip" to 0xFFE7282A,
-        "uber" to 0xFF111111,
-        "ola" to 0xFF2E7D32,
-        "rapido" to 0xFFE5B800,
-        "magicpin" to 0xFFD81B60,
-        "tata 1mg" to 0xFFFF6F61,
-        "pharmeasy" to 0xFF10847E,
-        "bookmyshow" to 0xFFCC2D45,
-    )
-
-private val Fallbacks = listOf(0xFF3F5E8C, 0xFF6B4F9B, 0xFF2D7D7A, 0xFF8C5A3C, 0xFF5B6B2E, 0xFF8C3F5E)
-
-private fun brandColor(name: String): Color {
-    val known = BrandColors[name.trim().lowercase()]
-    return Color(known ?: Fallbacks[Math.floorMod(name.lowercase().hashCode(), Fallbacks.size)])
-}
-
-private fun Modifier.mirrorInRtl(): Modifier =
-    composed {
-        if (LocalLayoutDirection.current == LayoutDirection.Rtl) scale(scaleX = -1f, scaleY = 1f) else this
-    }
+/** The visual height of a filter pill; the row is kept as tall as before so the screen does not shift. */
+private val PILL_HEIGHT = 36.dp
 
 // --- the details of one app or site ---
 
@@ -700,7 +449,7 @@ private fun ConnectionDetails(
 ) {
     SecureSheet(onDismiss = onClose) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            BrandAvatar(connection.name, size = 52.dp, faded = !connection.isWebSite)
+            PambiBrandAvatar(connection.name, size = 52.dp, faded = !connection.isWebSite)
             Column(modifier = Modifier.padding(start = 14.dp)) {
                 Text(connection.name, style = MaterialTheme.typography.headlineSmall)
                 kindsText(connection.kinds)?.let {
@@ -713,7 +462,7 @@ private fun ConnectionDetails(
             }
         }
         if (!connection.isWebSite) {
-            InfoNote(
+            PambiInfoNote(
                 stringResource(
                     if (connection.how == ConnectionHow.AppOnly) {
                         R.string.connections_detail_app_only
@@ -725,7 +474,7 @@ private fun ConnectionDetails(
             )
             return@SecureSheet
         }
-        DetailCard {
+        PambiGroupedCard {
             val until = connection.sessionExpiresAt
             DetailLine(
                 stringResource(R.string.connections_detail_session),
@@ -760,7 +509,7 @@ private fun ConnectionDetails(
                 ok = connection.passwordSaved,
             )
         }
-        DetailCard {
+        PambiGroupedCard {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier =
@@ -795,10 +544,10 @@ private fun ConnectionDetails(
             }
         }
         if (connection.officialComingSoon) {
-            InfoNote(stringResource(R.string.connections_detail_official, connection.name))
+            PambiInfoNote(stringResource(R.string.connections_detail_official, connection.name))
         }
-        DetailCard {
-            ActionRow(
+        PambiGroupedCard {
+            PambiActionRow(
                 icon = ConnectionsIcons.Key,
                 label =
                     stringResource(
@@ -816,7 +565,7 @@ private fun ConnectionDetails(
             )
             if (connection.hasLogin) {
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                ActionRow(
+                PambiActionRow(
                     icon = ConnectionsIcons.Logout,
                     label = stringResource(R.string.connections_forget_login),
                     enabled = !busy,
@@ -828,18 +577,6 @@ private fun ConnectionDetails(
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun DetailCard(content: @Composable () -> Unit) {
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column { content() }
     }
 }
 
@@ -867,68 +604,6 @@ private fun DetailLine(
     }
 }
 
-@Composable
-private fun ActionRow(
-    icon: ImageVector,
-    label: String,
-    enabled: Boolean,
-    onClick: () -> Unit,
-    danger: Boolean = false,
-) {
-    val color = if (danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .heightIn(min = 56.dp)
-                .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-                .padding(horizontal = 16.dp)
-                .alpha(if (enabled) 1f else 0.5f),
-    ) {
-        Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(20.dp))
-        Text(
-            label,
-            style = MaterialTheme.typography.bodyLarge,
-            color = color,
-            modifier = Modifier.weight(1f).padding(start = 14.dp),
-        )
-        if (!danger) {
-            Icon(
-                ConnectionsIcons.Chevron,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(20.dp).mirrorInRtl(),
-            )
-        }
-    }
-}
-
-@Composable
-private fun InfoNote(
-    text: String,
-    accent: Boolean = false,
-) {
-    val tint = if (accent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-    Row(
-        verticalAlignment = Alignment.Top,
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-    ) {
-        Icon(
-            ConnectionsIcons.Info,
-            contentDescription = null,
-            tint = tint,
-            modifier = Modifier.padding(top = 1.dp).size(18.dp),
-        )
-        Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = 10.dp))
-    }
-}
-
 // --- saved passwords and details ---
 
 private fun LazyListScope.passwordsTab(
@@ -936,7 +611,7 @@ private fun LazyListScope.passwordsTab(
     actions: ConnectionsActions,
     dates: DateTimeFormatter,
 ) {
-    item(key = "secrets-note") { InfoNote(stringResource(R.string.connections_secrets_intro)) }
+    item(key = "secrets-note") { PambiInfoNote(stringResource(R.string.connections_secrets_intro)) }
     if (!sectionStatus("secrets", state.secrets, null, actions.onRetrySecrets)) return
     if (state.secrets.items.isEmpty()) {
         item(key = "secrets-empty") {
@@ -975,7 +650,7 @@ private fun LazyListScope.filesTab(
     dates: DateTimeFormatter,
     onPickFile: () -> Unit,
 ) {
-    item(key = "files-note") { InfoNote(stringResource(R.string.connections_files_aadhaar), accent = true) }
+    item(key = "files-note") { PambiInfoNote(stringResource(R.string.connections_files_aadhaar), accent = true) }
     if (!sectionStatus("files", state.files, null, actions.onRetryFiles)) return
     val add: @Composable () -> Unit = {
         AddButton(
