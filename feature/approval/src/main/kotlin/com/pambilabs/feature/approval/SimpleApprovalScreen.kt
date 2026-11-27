@@ -1,13 +1,10 @@
 package com.pambilabs.feature.approval
 
 import androidx.activity.compose.LocalActivity
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -23,17 +20,23 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pambilabs.core.data.task.ApprovalRequest
+import com.pambilabs.core.designsystem.PambiBrandAvatar
 import com.pambilabs.core.designsystem.PambiIcons
 import com.pambilabs.core.designsystem.PambiSimpleTheme
 import com.pambilabs.core.designsystem.SecureWindowEffect
 import com.pambilabs.core.designsystem.SimpleButton
 import com.pambilabs.core.designsystem.SimpleButtonTone
 import com.pambilabs.core.designsystem.SimpleCard
+import com.pambilabs.core.designsystem.SimpleNote
+import com.pambilabs.core.designsystem.SimpleRow
+import com.pambilabs.core.designsystem.SimpleScreen
+import com.pambilabs.core.designsystem.SimpleTone
 import com.pambilabs.core.designsystem.SimpleTopBar
 import com.pambilabs.core.designsystem.formatRupees
 import kotlinx.coroutines.launch
@@ -120,107 +123,138 @@ internal fun SimpleApprovalScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier = modifier.fillMaxSize()) {
-        SimpleTopBar(
-            title = stringResource(R.string.simple_approval_title),
-            backLabel = stringResource(R.string.simple_approval_back),
-            onBack = onBack,
-        )
-        Column(
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-            modifier =
-                Modifier
-                    .weight(1f)
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp, vertical = 8.dp),
-        ) {
-            val request = state.request
-            if (request == null) {
+    val request = state.request
+    val working = state.phase == ApprovalPhase.Signing || state.phase == ApprovalPhase.Sending
+    val total = request?.let { formatRupees(it.totalMinor) }
+    SimpleScreen(
+        modifier = modifier,
+        top = {
+            SimpleTopBar(
+                title = stringResource(R.string.simple_approval_title),
+                backLabel = stringResource(R.string.simple_approval_back),
+                onBack = onBack,
+            )
+        },
+        bottom =
+            if (request == null || total == null) {
+                null
+            } else {
+                {
+                    // The one filled button. Pay still asks for the fingerprint or screen lock; voice never pays.
+                    SimpleButton(
+                        text =
+                            if (state.phase == ApprovalPhase.Sending) {
+                                stringResource(R.string.approval_sending)
+                            } else {
+                                stringResource(R.string.simple_approval_pay, total)
+                            },
+                        onClick = onPay,
+                        enabled = state.canApprove && !help.busy,
+                        tone = SimpleButtonTone.Go,
+                        icon = PambiIcons.Check,
+                    )
+                    Text(
+                        stringResource(R.string.simple_approval_pay_hint),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    SimpleButton(
+                        stringResource(R.string.simple_approval_dont_pay),
+                        onClick = onDecline,
+                        enabled = !working && !help.busy,
+                        tone = SimpleButtonTone.Quiet,
+                        icon = PambiIcons.Close,
+                    )
+                }
+            },
+    ) {
+        if (request == null || total == null) {
+            Text(
+                stringResource(if (state.isLoaded) R.string.approval_gone else R.string.approval_loading),
+                style = MaterialTheme.typography.bodyLarge,
+            )
+            return@SimpleScreen
+        }
+        // What just happened sits above the card, so it is seen without scrolling.
+        state.problem?.let { problem ->
+            SimpleNote(
+                stringResource(problem.messageText()),
+                icon = PambiIcons.Warning,
+                tone = SimpleTone.Danger,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive },
+            )
+        }
+        help.notice?.let { notice ->
+            SimpleNote(
+                noticeText(notice, help.helper),
+                icon = PambiIcons.Family,
+                tone = if (notice is ApprovalHelpNotice.Asked) SimpleTone.Safe else SimpleTone.Caution,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        }
+        SimpleCard {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                PambiBrandAvatar(request.merchant, 52.dp)
                 Text(
-                    stringResource(if (state.isLoaded) R.string.approval_gone else R.string.approval_loading),
+                    request.merchant,
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.weight(1f).padding(start = 14.dp),
+                )
+            }
+            request.items.forEach { item ->
+                Text(
+                    if (item.quantity > 1) {
+                        stringResource(R.string.approval_item, item.name, item.quantity)
+                    } else {
+                        item.name
+                    },
                     style = MaterialTheme.typography.bodyLarge,
                 )
-                return@Column
             }
-            val total = formatRupees(request.totalMinor)
-            SimpleCard {
-                Text(request.merchant, style = MaterialTheme.typography.titleLarge)
-                request.items.forEach { item ->
-                    Text(
-                        if (item.quantity > 1) {
-                            stringResource(R.string.approval_item, item.name, item.quantity)
-                        } else {
-                            item.name
-                        },
-                        style = MaterialTheme.typography.bodyLarge,
-                    )
-                }
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        stringResource(R.string.approval_total),
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Text(total, style = MaterialTheme.typography.displaySmall)
-                }
-                request.address?.let { Detail(stringResource(R.string.approval_address), it) }
-                request.paymentNote?.let { Detail(stringResource(R.string.approval_payment), it) }
-                request.cancellationNote?.let { Detail(stringResource(R.string.approval_cancellation), it) }
-                SimpleButton(
-                    stringResource(R.string.simple_approval_read_again),
-                    onClick = onReadAgain,
-                    tone = SimpleButtonTone.Neutral,
-                    icon = PambiIcons.Replay,
+            Column(modifier = Modifier.padding(top = 4.dp)) {
+                Text(
+                    stringResource(R.string.approval_total),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                Text(total, style = MaterialTheme.typography.displayLarge)
             }
-            state.problem?.let { problem ->
-                SimpleCard(accent = true, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive }) {
-                    Text(stringResource(problem.messageText()), style = MaterialTheme.typography.bodyLarge)
+            val details =
+                listOfNotNull(
+                    request.address?.let { R.string.approval_address to it },
+                    request.paymentNote?.let { R.string.approval_payment to it },
+                    request.cancellationNote?.let { R.string.approval_cancellation to it },
+                )
+            if (details.isNotEmpty()) {
+                Column {
+                    details.forEach { (label, value) ->
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
+                        Detail(stringResource(label), value)
+                    }
                 }
             }
-            help.notice?.let { notice ->
-                SimpleCard(modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
-                    Text(noticeText(notice, help.helper), style = MaterialTheme.typography.bodyLarge)
-                }
-            }
-            val working = state.phase == ApprovalPhase.Signing || state.phase == ApprovalPhase.Sending
             SimpleButton(
-                text =
-                    if (state.phase == ApprovalPhase.Sending) {
-                        stringResource(R.string.approval_sending)
-                    } else {
-                        stringResource(R.string.simple_approval_pay, total)
-                    },
-                onClick = onPay,
-                enabled = state.canApprove && !help.busy,
-                tone = SimpleButtonTone.Go,
-                icon = PambiIcons.Check,
-            )
-            Text(
-                stringResource(R.string.simple_approval_pay_hint),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            SimpleButton(
-                stringResource(R.string.simple_approval_dont_pay),
-                onClick = onDecline,
-                enabled = !working && !help.busy,
+                stringResource(R.string.simple_approval_read_again),
+                onClick = onReadAgain,
                 tone = SimpleButtonTone.Neutral,
-                icon = PambiIcons.Close,
+                icon = PambiIcons.Replay,
+                compact = true,
             )
-            SimpleButton(
+        }
+        SimpleRow(
+            title =
                 if (help.helper.isBlank()) {
                     stringResource(R.string.simple_approval_ask_family)
                 } else {
                     stringResource(R.string.simple_approval_ask, help.helper)
                 },
-                onClick = onAsk,
-                enabled = !working && !help.busy,
-                tone = SimpleButtonTone.Neutral,
-                icon = PambiIcons.Family,
-            )
-        }
+            onClick = onAsk,
+            icon = PambiIcons.Family,
+            enabled = !working && !help.busy,
+            standalone = true,
+        )
     }
 }
 
@@ -266,8 +300,22 @@ private fun Detail(
     label: String,
     value: String,
 ) {
-    Column {
-        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, style = MaterialTheme.typography.bodyLarge)
+    // Label at the start, value at the end; they wrap onto more lines at large text instead of clipping.
+    Row(
+        verticalAlignment = Alignment.Top,
+        modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.padding(vertical = 12.dp),
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(end = 16.dp),
+        )
+        Text(
+            value,
+            style = MaterialTheme.typography.bodyLarge,
+            textAlign = TextAlign.End,
+            modifier = Modifier.weight(1f),
+        )
     }
 }

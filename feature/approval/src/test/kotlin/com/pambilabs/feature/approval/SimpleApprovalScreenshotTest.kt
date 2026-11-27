@@ -80,7 +80,10 @@ class SimpleApprovalScreenshotTest {
         capture("simple_light_asked")
     }
 
-    @Test fun simple_large_font() {
+    // A tall screen, so the whole page (with the actions that scroll at this size) is in one picture.
+    @Config(qualifiers = "w411dp-h1800dp-xxhdpi")
+    @Test
+    fun simple_large_font() {
         RuntimeEnvironment.setFontScale(2f)
         show(dark = true)
         capture("simple_large_font")
