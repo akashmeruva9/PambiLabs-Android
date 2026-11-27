@@ -213,4 +213,122 @@ class OkHttpConnectionsApiTest {
     fun `percent-encoding writes a space as an escape, never a plus, and keeps a real plus`() {
         assertEquals("a%20b%2Bc", percentEncode("a b+c"))
     }
+
+    // --- Gmail (an "api" connection) ---
+
+    @Test
+    fun `gmail parses with how api and its mail object, unknown fields tolerated`() =
+        runBlocking {
+            server.enqueue(
+                json(
+                    """
+                    {"connections": [
+                      {"site": "gmail.com", "name": "Gmail", "kinds": ["mail"], "how": "api", "official": null,
+                       "enabled": true, "scopes": ["gmail.readonly"],
+                       "login": {"session": false, "expires_at": "2026-12-04T10:00:00Z", "password": false},
+                       "mail": {"connected": true, "email_hint": "a•••@gmail.com", "bill_watch": true,
+                                "last_checked_at": "2026-11-27T03:00:00Z"}}
+                    ]}
+                    """.trimIndent(),
+                ),
+            )
+
+            val gmail = (api().connections() as ApiResult.Ok).value.single()
+
+            assertEquals("api", gmail.how)
+            assertEquals(listOf("mail"), gmail.kinds)
+            assertEquals("2026-12-04T10:00:00Z", gmail.login?.expiresAt)
+            assertEquals(ConnectionMailDto(true, "a•••@gmail.com", true), gmail.mail)
+        }
+
+    @Test
+    fun `connecting posts an empty body with an idempotency key and reads the auth url`() =
+        runBlocking {
+            server.enqueue(json("""{"auth_url":"https://accounts.google.com/o/oauth2/v2/auth?x=1","state":"s"}"""))
+
+            val result = api().startConnect("gmail.com", "k-connect") as ApiResult.Ok
+
+            assertEquals("https://accounts.google.com/o/oauth2/v2/auth?x=1", result.value.authUrl)
+            val request = server.takeRequest()
+            assertEquals("POST", request.method)
+            assertEquals("/v1/me/connections/gmail.com/connect", request.path)
+            assertEquals("k-connect", request.getHeader("Idempotency-Key"))
+            assertEquals("{}", request.body.readUtf8())
+        }
+
+    @Test
+    fun `connecting when already connected or switched off keeps the status`() =
+        runBlocking {
+            server.enqueue(json("""{"detail":"already connected"}""", 409))
+            server.enqueue(json("""{"detail":"Not Found"}""", 404))
+
+            assertEquals(ApiResult.Failure(409, null), api().startConnect("gmail.com", "k"))
+            assertEquals(ApiResult.Failure(404, null), api().startConnect("gmail.com", "k"))
+        }
+
+    @Test
+    fun `changing bill watch sends only that field`() =
+        runBlocking {
+            server.enqueue(
+                json("""{"site":"gmail.com","how":"api","mail":{"connected":true,"bill_watch":false}}"""),
+            )
+
+            val result = api().updateConnection("gmail.com", ConnectionChangesBody(billWatch = false)) as ApiResult.Ok
+
+            assertEquals(false, result.value.mail?.billWatch)
+            val request = server.takeRequest()
+            assertEquals("PUT", request.method)
+            assertEquals("/v1/me/connections/gmail.com", request.path)
+            assertEquals("""{"bill_watch":false}""", request.body.readUtf8())
+        }
+
+    // --- bills ---
+
+    private fun billsApi(): BillsApi = api() as BillsApi
+
+    @Test
+    fun `bills parse with optional fields missing and unknown fields and values tolerated`() =
+        runBlocking {
+            server.enqueue(
+                json(
+                    """
+                    {"bills": [
+                      {"id": "b1", "biller": "BESCOM", "account_hint": "••1234",
+                       "amount": {"paise": 124000, "display": "₹1,240"}, "due_date": "2026-12-05",
+                       "period": "Nov 2026", "source": "gmail", "message_id": "m1", "status": "open",
+                       "found_at": "2026-11-27T03:00:00Z", "confidence": 0.93},
+                      {"id": "b2", "status": "snoozed", "source": "carrier_pigeon"}
+                    ], "next": null}
+                    """.trimIndent(),
+                ),
+            )
+
+            val bills = (billsApi().bills("open") as ApiResult.Ok).value
+
+            assertEquals("BESCOM", bills[0].biller)
+            assertEquals(124000L, bills[0].amount?.paise)
+            assertEquals("₹1,240", bills[0].amount?.display)
+            assertEquals("2026-12-05", bills[0].dueDate)
+            assertEquals("••1234", bills[0].accountHint)
+            assertEquals("snoozed", bills[1].status)
+            assertNull(bills[1].amount)
+            val request = server.takeRequest()
+            assertEquals("GET", request.method)
+            assertEquals("/v1/me/bills?status=open", request.path)
+        }
+
+    @Test
+    fun `a bill's status is changed with an idempotency key`() =
+        runBlocking {
+            server.enqueue(json("""{"id":"b1","biller":"BESCOM","status":"paid"}"""))
+
+            val result = billsApi().setBillStatus("k-paid", "b1", "paid") as ApiResult.Ok
+
+            assertEquals("paid", result.value.status)
+            val request = server.takeRequest()
+            assertEquals("PUT", request.method)
+            assertEquals("/v1/me/bills/b1", request.path)
+            assertEquals("k-paid", request.getHeader("Idempotency-Key"))
+            assertEquals("""{"status":"paid"}""", request.body.readUtf8())
+        }
 }

@@ -15,6 +15,18 @@ internal interface ConnectionsApi {
         enabled: Boolean,
     ): ApiResult<ConnectionDto>
 
+    /** Starts the provider's sign-in for an `api` connection (Gmail). Empty JSON body. */
+    suspend fun startConnect(
+        site: String,
+        idempotencyKey: String,
+    ): ApiResult<ConnectStartDto>
+
+    /** Changes only the fields that are not null. */
+    suspend fun updateConnection(
+        site: String,
+        changes: ConnectionChangesBody,
+    ): ApiResult<ConnectionDto>
+
     suspend fun forgetLogin(site: String): ApiResult<Unit>
 
     suspend fun saveLogin(
@@ -65,6 +77,27 @@ internal data class ConnectionDto(
     val official: String? = null,
     val enabled: Boolean? = null,
     val login: ConnectionLoginDto? = null,
+    /** Only on a mail account (Gmail). */
+    val mail: ConnectionMailDto? = null,
+)
+
+@Serializable
+internal data class ConnectionMailDto(
+    val connected: Boolean? = null,
+    @SerialName("email_hint") val emailHint: String? = null,
+    @SerialName("bill_watch") val billWatch: Boolean? = null,
+)
+
+@Serializable
+internal data class ConnectStartDto(
+    @SerialName("auth_url") val authUrl: String? = null,
+)
+
+/** A null field is left out of the body (the shared Json does not encode defaults), so it is not changed. */
+@Serializable
+internal data class ConnectionChangesBody(
+    val enabled: Boolean? = null,
+    @SerialName("bill_watch") val billWatch: Boolean? = null,
 )
 
 @Serializable

@@ -14,11 +14,30 @@ enum class ConnectionKind {
     Stay,
     Ride,
     Tickets,
+
+    /** An email account (Gmail): read to find bills, never written to. */
+    Mail,
     Other,
 }
 
-/** How Pambi can use a place. A value the app does not know yet is [Unknown] and is treated as unusable. */
-enum class ConnectionHow { Web, AppOnly, Unknown }
+/**
+ * How Pambi can use a place: in a browser ([Web]), through the company's own API after the user signs in with it
+ * ([Api], e.g. Gmail), or not yet ([AppOnly]). A value the app does not know yet is [Unknown] and is treated as
+ * unusable.
+ */
+enum class ConnectionHow { Web, Api, AppOnly, Unknown }
+
+/** A mail account Pambi may read (Gmail, read-only). Never carries mail itself. */
+data class MailAccess(
+    /** The user signed in with Google and Pambi still has read-only access. */
+    val connected: Boolean,
+    /** A masked address, like "a•••@gmail.com"; null when not connected. */
+    val emailHint: String?,
+    /** Pambi checks new mail once a day for bills. */
+    val billWatch: Boolean,
+    /** When Google's consent lapses and the user must connect again; null when it does not. */
+    val reconnectBy: Instant?,
+)
 
 /** An app or site Pambi knows, and what it keeps for it. Never carries a secret value. */
 data class Connection(
@@ -36,10 +55,18 @@ data class Connection(
     /** When the site said the session ends; null when there is none or it has no end date. */
     val sessionExpiresAt: Instant?,
     val passwordSaved: Boolean,
+    /** Set for a mail account connected through its API (Gmail); null for everything else. */
+    val mail: MailAccess? = null,
 ) {
     /** Only web sites can be switched on or off, or given a login. */
     val isWebSite: Boolean get() = how == ConnectionHow.Web && site.isNotEmpty()
     val hasLogin: Boolean get() = sessionSaved || passwordSaved
+
+    /** A mail account the user connects by signing in with the provider (Gmail). */
+    val isMail: Boolean get() = how == ConnectionHow.Api && site.isNotEmpty() && mail != null
+
+    /** Pambi can use it now: a web site with a login, or a mail account that is connected. */
+    val isLinked: Boolean get() = if (isMail) mail?.connected == true else isWebSite && hasLogin
 }
 
 /** A saved password or detail. The value never comes back from the backend; only its label and hint do. */
@@ -97,6 +124,15 @@ enum class ConnectionsError {
 
     /** The phone could not read the picked file (moved, deleted, or the app lost access to it). */
     FileUnreadable,
+
+    /** Connecting an account that is already connected (HTTP 409 on connect). */
+    AlreadyConnected,
+
+    /** The server has this connection switched off (HTTP 404 on connect). */
+    Unavailable,
+
+    /** No browser on the phone can open the provider's sign-in page. */
+    NoBrowser,
     Unknown,
 }
 

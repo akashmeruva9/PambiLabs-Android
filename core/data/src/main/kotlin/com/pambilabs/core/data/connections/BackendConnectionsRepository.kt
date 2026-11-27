@@ -1,6 +1,7 @@
 package com.pambilabs.core.data.connections
 
 import com.pambilabs.core.data.network.ApiResult
+import com.pambilabs.core.data.network.ConnectionChangesBody
 import com.pambilabs.core.data.network.ConnectionDto
 import com.pambilabs.core.data.network.ConnectionsApi
 import com.pambilabs.core.data.network.SavedFileDto
@@ -26,6 +27,46 @@ internal class BackendConnectionsRepository
             site: String,
             enabled: Boolean,
         ): ConnectionsResult<Connection> = api.setConnectionEnabled(site, enabled).toResult { it.toConnection() }
+
+        override suspend fun startConnect(
+            site: String,
+            idempotencyKey: String,
+        ): ConnectionsResult<String> =
+            when (val r = api.startConnect(site, idempotencyKey)) {
+                is ApiResult.Ok -> {
+                    val url = r.value.authUrl
+                    // Only an https page is opened; anything else is treated as a broken answer.
+                    if (url != null && url.startsWith("https://")) {
+                        ConnectionsResult.Success(url)
+                    } else {
+                        ConnectionsResult.Failure(ConnectionsError.Unknown)
+                    }
+                }
+
+                is ApiResult.Failure -> {
+                    ConnectionsResult.Failure(
+                        when (r.status) {
+                            CONFLICT -> ConnectionsError.AlreadyConnected
+                            NOT_FOUND -> ConnectionsError.Unavailable
+                            else -> errorFor(r.status)
+                        },
+                    )
+                }
+
+                ApiResult.Offline -> {
+                    ConnectionsResult.Failure(ConnectionsError.Network)
+                }
+
+                ApiResult.SignedOut -> {
+                    ConnectionsResult.Failure(ConnectionsError.SignedOut)
+                }
+            }
+
+        override suspend fun setBillWatch(
+            site: String,
+            on: Boolean,
+        ): ConnectionsResult<Connection> =
+            api.updateConnection(site, ConnectionChangesBody(billWatch = on)).toResult { it.toConnection() }
 
         override suspend fun forgetLogin(site: String): ConnectionsResult<Unit> = api.forgetLogin(site).toResult { }
 
@@ -152,6 +193,7 @@ internal class BackendConnectionsRepository
                     "stay" -> ConnectionKind.Stay
                     "ride" -> ConnectionKind.Ride
                     "tickets" -> ConnectionKind.Tickets
+                    "mail" -> ConnectionKind.Mail
                     else -> ConnectionKind.Other
                 }
 
@@ -159,6 +201,7 @@ internal class BackendConnectionsRepository
                 when (value) {
                     "web" -> ConnectionHow.Web
                     "app_only" -> ConnectionHow.AppOnly
+                    "api" -> ConnectionHow.Api
                     else -> ConnectionHow.Unknown
                 }
 
@@ -191,6 +234,8 @@ internal class BackendConnectionsRepository
             }
 
             private const val MAX_EXTENSION = 8
+            private const val CONFLICT = 409
+            private const val NOT_FOUND = 404
         }
     }
 
@@ -213,6 +258,17 @@ private fun ConnectionDto.toConnection(): Connection {
                 null
             },
         passwordSaved = login?.password == true,
+        mail =
+            mail?.let { m ->
+                MailAccess(
+                    connected = m.connected == true,
+                    emailHint = m.emailHint?.takeIf { it.isNotBlank() },
+                    billWatch = m.billWatch == true,
+                    // For a mail account the date is when the provider's consent lapses, session or not.
+                    reconnectBy =
+                        if (m.connected == true) BackendConnectionsRepository.parseTime(login?.expiresAt) else null,
+                )
+            },
     )
 }
 

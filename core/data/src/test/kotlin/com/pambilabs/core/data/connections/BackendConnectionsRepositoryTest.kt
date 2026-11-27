@@ -1,8 +1,11 @@
 package com.pambilabs.core.data.connections
 
 import com.pambilabs.core.data.network.ApiResult
+import com.pambilabs.core.data.network.ConnectStartDto
+import com.pambilabs.core.data.network.ConnectionChangesBody
 import com.pambilabs.core.data.network.ConnectionDto
 import com.pambilabs.core.data.network.ConnectionLoginDto
+import com.pambilabs.core.data.network.ConnectionMailDto
 import com.pambilabs.core.data.network.ConnectionsApi
 import com.pambilabs.core.data.network.SavedFileDto
 import com.pambilabs.core.data.network.SavedSecretDto
@@ -67,6 +70,103 @@ class BackendConnectionsRepositoryTest {
             assertEquals(false, list[2].officialComingSoon)
             assertEquals(false, list[2].hasLogin)
         }
+
+    @Test
+    fun `gmail maps to a mail connection with its reconnect date, and not connected has none`() =
+        runTest {
+            val login = ConnectionLoginDto(session = false, expiresAt = "2026-12-04T10:00:00Z", password = false)
+            api.connections =
+                ApiResult.Ok(
+                    listOf(
+                        ConnectionDto(
+                            site = "gmail.com",
+                            name = "Gmail",
+                            kinds = listOf("mail"),
+                            how = "api",
+                            enabled = true,
+                            login = login,
+                            mail = ConnectionMailDto(connected = true, emailHint = "a•••@gmail.com", billWatch = true),
+                        ),
+                        ConnectionDto(
+                            site = "gmail.com",
+                            how = "api",
+                            login = login,
+                            mail = ConnectionMailDto(connected = false, emailHint = "", billWatch = null),
+                        ),
+                    ),
+                )
+
+            val (connected, off) = (repo.connections() as ConnectionsResult.Success).value
+
+            assertEquals(ConnectionHow.Api, connected.how)
+            assertEquals(listOf(ConnectionKind.Mail), connected.kinds)
+            assertEquals(
+                MailAccess(true, "a•••@gmail.com", true, Instant.parse("2026-12-04T10:00:00Z")),
+                connected.mail,
+            )
+            assertTrue(connected.isMail)
+            assertTrue(connected.isLinked)
+            assertEquals(false, connected.isWebSite)
+            assertNull(connected.sessionExpiresAt)
+            assertEquals(MailAccess(false, null, false, null), off.mail)
+            assertEquals(false, off.isLinked)
+        }
+
+    @Test
+    fun `connecting returns the https sign-in page, and 409 and 404 say why it could not start`() =
+        runTest {
+            assertEquals(
+                ConnectionsResult.Success("https://accounts.google.com/x"),
+                repo.startConnect("gmail.com", "k1"),
+            )
+            assertEquals(listOf("startConnect:gmail.com|k1"), api.calls)
+
+            api.startConnect = ApiResult.Ok(ConnectStartDto("javascript:alert(1)"))
+            assertEquals(ConnectionsResult.Failure(ConnectionsError.Unknown), repo.startConnect("gmail.com", "k"))
+            api.startConnect = ApiResult.Failure(409, null)
+            assertEquals(
+                ConnectionsResult.Failure(ConnectionsError.AlreadyConnected),
+                repo.startConnect("gmail.com", "k"),
+            )
+            api.startConnect = ApiResult.Failure(404, null)
+            assertEquals(ConnectionsResult.Failure(ConnectionsError.Unavailable), repo.startConnect("gmail.com", "k"))
+            api.startConnect = ApiResult.Offline
+            assertEquals(ConnectionsResult.Failure(ConnectionsError.Network), repo.startConnect("gmail.com", "k"))
+        }
+
+    @Test
+    fun `bill watch changes only bill_watch`() =
+        runTest {
+            val r = repo.setBillWatch("gmail.com", false) as ConnectionsResult.Success
+
+            assertEquals(false, r.value.mail?.billWatch)
+            assertEquals(listOf("updateConnection:gmail.com|null|false"), api.calls)
+        }
+
+    @Test
+    fun `an app link from the backend becomes a sign-in result`() {
+        val segments = listOf("app", "connections", "gmail")
+        assertEquals(LinkResult("gmail.com", LinkOutcome.Connected), ConnectionLinks.parse(segments, "1", null))
+        assertEquals(LinkResult("gmail.com", LinkOutcome.Denied), ConnectionLinks.parse(segments, "0", "denied"))
+        assertEquals(LinkResult("gmail.com", LinkOutcome.Expired), ConnectionLinks.parse(segments, "0", "expired"))
+        assertEquals(LinkResult("gmail.com", LinkOutcome.Failed), ConnectionLinks.parse(segments, "0", "weird"))
+        assertEquals(LinkResult("gmail.com", LinkOutcome.Failed), ConnectionLinks.parse(segments, null, null))
+        assertNull(ConnectionLinks.parse(listOf("app", "connections", "outlook"), "1", null))
+        assertNull(ConnectionLinks.parse(listOf("app", "connections"), "1", null))
+    }
+
+    @Test
+    fun `a sign-in result is kept until shown, and a newer one is not lost`() {
+        val links = ConnectionLinks()
+        val first = LinkResult("gmail.com", LinkOutcome.Denied)
+        val second = LinkResult("gmail.com", LinkOutcome.Connected)
+        links.post(first)
+        links.post(second)
+        links.consume(first)
+        assertEquals(second, links.result.value)
+        links.consume(second)
+        assertNull(links.result.value)
+    }
 
     @Test
     fun `times with an offset or none are read, and nonsense is ignored`() {
@@ -198,6 +298,25 @@ private class FakeConnectionsApi : ConnectionsApi {
     var connections: ApiResult<List<ConnectionDto>> = ApiResult.Ok(emptyList())
     var addSecret: ApiResult<SavedSecretDto> = ApiResult.Ok(SavedSecretDto("s1"))
     var uploadFile: ApiResult<SavedFileDto> = ApiResult.Ok(SavedFileDto("f1"))
+    var startConnect: ApiResult<ConnectStartDto> = ApiResult.Ok(ConnectStartDto("https://accounts.google.com/x"))
+
+    override suspend fun startConnect(
+        site: String,
+        idempotencyKey: String,
+    ): ApiResult<ConnectStartDto> {
+        calls += "startConnect:$site|$idempotencyKey"
+        return startConnect
+    }
+
+    override suspend fun updateConnection(
+        site: String,
+        changes: ConnectionChangesBody,
+    ): ApiResult<ConnectionDto> {
+        calls += "updateConnection:$site|${changes.enabled}|${changes.billWatch}"
+        return ApiResult.Ok(
+            ConnectionDto(site = site, how = "api", mail = ConnectionMailDto(true, null, changes.billWatch)),
+        )
+    }
 
     override suspend fun connections() = connections
 

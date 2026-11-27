@@ -46,6 +46,7 @@ internal class OkHttpPambiApi(
     private val onSignedOut: suspend () -> Unit,
 ) : PambiApi,
     ConnectionsApi,
+    BillsApi,
     RoutinesApi {
     private val refreshLock = Mutex()
 
@@ -265,6 +266,27 @@ internal class OkHttpPambiApi(
                 .build()
         }.parse(ConnectionDto.serializer())
 
+    override suspend fun startConnect(
+        site: String,
+        idempotencyKey: String,
+    ): ApiResult<ConnectStartDto> =
+        signedIn { token ->
+            authorized(urlOf("v1", "me", "connections", site, "connect"), token)
+                .header("Idempotency-Key", idempotencyKey)
+                .post(EMPTY_BODY)
+                .build()
+        }.parse(ConnectStartDto.serializer())
+
+    override suspend fun updateConnection(
+        site: String,
+        changes: ConnectionChangesBody,
+    ): ApiResult<ConnectionDto> =
+        signedIn { token ->
+            authorized(urlOf("v1", "me", "connections", site), token)
+                .put(json.encode(ConnectionChangesBody.serializer(), changes))
+                .build()
+        }.parse(ConnectionDto.serializer())
+
     override suspend fun forgetLogin(site: String): ApiResult<Unit> =
         signedIn { token ->
             authorized(urlOf("v1", "me", "connections", site, "login"), token).delete().build()
@@ -323,6 +345,30 @@ internal class OkHttpPambiApi(
 
     override suspend fun deleteFile(id: String): ApiResult<Unit> =
         signedIn { token -> authorized(urlOf("v1", "me", "files", id), token).delete().build() }.discard()
+
+    // --- bills found in mail or shared files ---
+
+    override suspend fun bills(status: String): ApiResult<List<BillDto>> =
+        signedIn { token ->
+            val url =
+                urlOf("v1", "me", "bills")
+                    .newBuilder()
+                    .addQueryParameter("status", status)
+                    .build()
+            authorized(url, token).get().build()
+        }.parse(BillsDto.serializer()).map { it.bills }
+
+    override suspend fun setBillStatus(
+        idempotencyKey: String,
+        id: String,
+        status: String,
+    ): ApiResult<BillDto> =
+        signedIn { token ->
+            authorized(urlOf("v1", "me", "bills", id), token)
+                .header("Idempotency-Key", idempotencyKey)
+                .put(json.encode(BillStatusBody.serializer(), BillStatusBody(status)))
+                .build()
+        }.parse(BillDto.serializer())
 
     // --- routines (docs/app-api.md, "Routines: repeated tasks, on a schedule or with one tap") ---
 

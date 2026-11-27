@@ -10,7 +10,26 @@ interface ConnectionsRepository {
         enabled: Boolean,
     ): ConnectionsResult<Connection>
 
-    /** Forgets the saved session, the saved password and Pambi's notes for the site. */
+    /**
+     * Starts connecting an account through its provider's sign-in (Gmail). Returns the provider's page to open in
+     * a browser tab; the result comes back as an App Link (see [ConnectionLinks]).
+     * [ConnectionsError.AlreadyConnected] and [ConnectionsError.Unavailable] say why it could not start.
+     */
+    suspend fun startConnect(
+        site: String,
+        idempotencyKey: String,
+    ): ConnectionsResult<String>
+
+    /** Turns the daily check of new mail for bills on or off. */
+    suspend fun setBillWatch(
+        site: String,
+        on: Boolean,
+    ): ConnectionsResult<Connection>
+
+    /**
+     * Forgets the saved session, the saved password and Pambi's notes for the site. For a mail account it revokes
+     * Pambi's access at the provider and deletes every bill and fact Pambi took from the mail.
+     */
     suspend fun forgetLogin(site: String): ConnectionsResult<Unit>
 
     /** Write-only: the password is never read back. */
