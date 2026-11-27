@@ -126,4 +126,21 @@ class FamilyTextTest {
         assertNull(scopeLine("x.future", "Riya"))
         assertEquals(text(R.string.family_error_too_many_attempts), FamilyError.TooManyAttempts(null).message())
     }
+
+    @Test
+    fun `the today summary counts done, waiting, scams and unanswered help`() {
+        val summary =
+            digestSummary(
+                listOf(
+                    task(FamilyTaskState.Succeeded),
+                    task(FamilyTaskState.Succeeded),
+                    task(FamilyTaskState.WaitingApproval),
+                    task(FamilyTaskState.Failed),
+                    DigestItem.Scam(ScamType.Call, 2),
+                    DigestItem.Help(3, 1),
+                    DigestItem.Inactive,
+                ),
+            )
+        assertEquals(DigestSummary(done = 2, waiting = 1, failed = 1, scams = 2, helpOpen = 2), summary)
+    }
 }

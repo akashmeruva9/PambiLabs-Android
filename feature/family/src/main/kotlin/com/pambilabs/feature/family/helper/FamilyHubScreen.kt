@@ -1,5 +1,6 @@
 package com.pambilabs.feature.family.helper
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,8 +19,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -35,17 +38,20 @@ import com.pambilabs.core.data.family.FamilyRepository
 import com.pambilabs.core.data.family.FamilyResult
 import com.pambilabs.core.data.family.LinkRole
 import com.pambilabs.core.data.family.LinkState
-import com.pambilabs.core.designsystem.PambiActionRow
 import com.pambilabs.core.designsystem.PambiBrandAvatar
-import com.pambilabs.core.designsystem.PambiGroupedCard
-import com.pambilabs.core.designsystem.PambiIconAvatar
 import com.pambilabs.core.designsystem.PambiIcons
-import com.pambilabs.core.designsystem.PambiInfoNote
 import com.pambilabs.core.designsystem.PambiListRow
-import com.pambilabs.core.designsystem.PambiSectionHeader
+import com.pambilabs.core.designsystem.PambiStatusColors
+import com.pambilabs.core.designsystem.SimpleIconCircle
+import com.pambilabs.core.designsystem.SimpleTone
 import com.pambilabs.core.designsystem.mirrorInRtl
+import com.pambilabs.core.designsystem.simpleToneColor
 import com.pambilabs.feature.family.FamilyClock
+import com.pambilabs.feature.family.FamilyDivider
+import com.pambilabs.feature.family.FamilyGroup
+import com.pambilabs.feature.family.FamilyNote
 import com.pambilabs.feature.family.R
+import com.pambilabs.feature.family.SectionLabel
 import com.pambilabs.feature.family.UiText
 import com.pambilabs.feature.family.asString
 import com.pambilabs.feature.family.displayName
@@ -149,27 +155,31 @@ internal fun FamilyHubScreen(
 ) {
     val parentFallback = stringResource(R.string.family_parent)
     Column(modifier = modifier.fillMaxSize()) {
-        StandardTopBar(stringResource(R.string.family_title), actions.onBack)
+        StandardTopBar(null, actions.onBack)
         Column(
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier =
                 Modifier
                     .weight(1f)
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = 32.dp),
         ) {
-            Text(stringResource(R.string.family_intro), style = MaterialTheme.typography.bodyMedium)
-            state.problem?.let { PambiInfoNote(it.asString(), accent = true) }
-
-            PambiSectionHeader(
-                stringResource(R.string.family_parents_header),
-                count =
-                    state.parents.size.takeIf {
-                        it >
-                            0
-                    },
+            Text(
+                stringResource(R.string.family_title),
+                style = MaterialTheme.typography.headlineLarge,
+                modifier = Modifier.padding(horizontal = 4.dp).semantics { heading() },
             )
-            PambiGroupedCard {
+            Text(
+                stringResource(R.string.family_intro),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 4.dp),
+            )
+            state.problem?.let { FamilyNote(it.asString(), PambiIcons.Warning, SimpleTone.Danger) }
+
+            SectionLabel(stringResource(R.string.family_parents_header), modifier = Modifier.padding(top = 12.dp))
+            FamilyGroup {
                 state.parents.forEach { link ->
                     val name = link.displayName(parentFallback)
                     val unseen = state.unseen[link.id] ?: 0
@@ -183,11 +193,12 @@ internal fun FamilyHubScreen(
                                 linkChip(link, name, state.now).asString()
                             },
                         onClick = { actions.onOpenParent(link.id) },
-                        leading = { PambiBrandAvatar(name, 40.dp, faded = ended) },
+                        leading = { PambiBrandAvatar(name, 44.dp, faded = ended) },
                         dot =
                             when {
                                 unseen > 0 && !ended -> MaterialTheme.colorScheme.primary
-                                link.state == LinkState.Active -> com.pambilabs.core.designsystem.PambiStatusColors.Ok
+                                link.state == LinkState.Active -> PambiStatusColors.Ok
+                                link.state.isLive -> simpleToneColor(SimpleTone.Caution)
                                 else -> null
                             },
                         dotDescription =
@@ -197,14 +208,11 @@ internal fun FamilyHubScreen(
                                 linkChip(link, name, state.now).asString()
                             },
                         muted = ended,
+                        last = true,
                     )
+                    FamilyDivider(start = 72.dp)
                 }
-                PambiActionRow(
-                    icon = PambiIcons.PersonAdd,
-                    label = stringResource(R.string.family_add_parent),
-                    onClick = actions.onAddParent,
-                    accent = true,
-                )
+                HubAction(PambiIcons.PersonAdd, stringResource(R.string.family_add_parent), actions.onAddParent)
             }
             if (state.parents.isEmpty() && !state.loading) {
                 Text(
@@ -215,8 +223,8 @@ internal fun FamilyHubScreen(
                 )
             }
 
-            PambiSectionHeader(stringResource(R.string.family_helpers_header))
-            PambiGroupedCard {
+            SectionLabel(stringResource(R.string.family_helpers_header), modifier = Modifier.padding(top = 12.dp))
+            FamilyGroup {
                 PambiListRow(
                     title = stringResource(R.string.who_title),
                     subtitle =
@@ -227,24 +235,60 @@ internal fun FamilyHubScreen(
                             state.helpers.joinToString(", ") { it.displayName(someone) }
                         },
                     onClick = actions.onOpenWhoHelpsMe,
-                    leading = { PambiIconAvatar(PambiIcons.Family, 40.dp) },
+                    leading = { SimpleIconCircle(PambiIcons.Family, size = 44.dp) },
+                    last = true,
                 )
-                PambiActionRow(
-                    icon = PambiIcons.QrScan,
-                    label = stringResource(R.string.family_link_helper),
-                    onClick = actions.onLinkHelper,
-                    accent = true,
+                FamilyDivider(start = 72.dp)
+                HubAction(PambiIcons.QrScan, stringResource(R.string.family_link_helper), actions.onLinkHelper)
+            }
+            Row(verticalAlignment = Alignment.Top, modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp)) {
+                Icon(
+                    PambiIcons.Lock,
+                    contentDescription = null,
+                    tint = simpleToneColor(SimpleTone.Safe),
+                    modifier = Modifier.padding(top = 1.dp).size(18.dp),
+                )
+                Text(
+                    stringResource(R.string.family_never_pay_note),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 10.dp),
                 )
             }
-            PambiInfoNote(stringResource(R.string.family_never_pay_note), icon = PambiIcons.Shield)
         }
+    }
+}
+
+/** An "add" row at the end of a group: an accent icon in a soft circle and the action in the accent colour. */
+@Composable
+private fun HubAction(
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 64.dp)
+                .clickable(role = Role.Button, onClick = onClick)
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+    ) {
+        SimpleIconCircle(icon, tone = SimpleTone.Accent, size = 44.dp)
+        Text(
+            label,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(start = 12.dp),
+        )
     }
 }
 
 /** The standard (not simple) screen header: a back arrow and a title. */
 @Composable
 internal fun StandardTopBar(
-    title: String,
+    title: String?,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -259,10 +303,12 @@ internal fun StandardTopBar(
                 modifier = Modifier.size(24.dp).mirrorInRtl(),
             )
         }
-        Text(
-            title,
-            style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.padding(start = 4.dp).semantics { heading() },
-        )
+        if (title != null) {
+            Text(
+                title,
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.padding(start = 4.dp).semantics { heading() },
+            )
+        }
     }
 }

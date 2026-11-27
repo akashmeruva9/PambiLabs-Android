@@ -20,7 +20,7 @@
     <string name="settings_family">Family</string>
     <string name="settings_family_hint">Help a parent, or get help</string>
     <string name="settings_simple_mode">Simple mode</string>
-    <string name="settings_simple_mode_hint">Big text, one microphone button and four big buttons. Good for parents and anyone who wants it simple.</string>
+    <string name="settings_simple_mode_hint">Big text, one microphone and four big buttons</string>
     <string name="settings_text_size">Text size</string>
     <string name="settings_text_size_normal">Normal</string>
     <string name="settings_text_size_large">Large</string>
@@ -29,6 +29,7 @@
     <string name="settings_speak_replies">Speak replies</string>
     <string name="settings_speak_replies_hint">When you talk to Pambi, it talks back. The text always shows too.</string>
     <string name="settings_bubble">Screen help bubble</string>
+    <string name="settings_bubble_hint">Ask Pambi about what is on your screen, in any app</string>
     <string name="settings_bubble_on">On</string>
     <string name="settings_bubble_off">Off</string>
     <string name="settings_location">Location</string>

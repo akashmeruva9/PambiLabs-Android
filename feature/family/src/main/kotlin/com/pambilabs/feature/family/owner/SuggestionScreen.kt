@@ -2,6 +2,8 @@ package com.pambilabs.feature.family.owner
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -13,10 +15,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -34,11 +38,16 @@ import com.pambilabs.core.designsystem.PambiSimpleTheme
 import com.pambilabs.core.designsystem.SimpleButton
 import com.pambilabs.core.designsystem.SimpleButtonTone
 import com.pambilabs.core.designsystem.SimpleCard
+import com.pambilabs.core.designsystem.SimpleIconCircle
+import com.pambilabs.core.designsystem.SimpleNote
+import com.pambilabs.core.designsystem.SimpleScreen
+import com.pambilabs.core.designsystem.SimpleTone
 import com.pambilabs.core.designsystem.SimpleTopBar
+import com.pambilabs.feature.family.Busy
+import com.pambilabs.feature.family.EmptyState
 import com.pambilabs.feature.family.R
 import com.pambilabs.feature.family.UiText
 import com.pambilabs.feature.family.asString
-import com.pambilabs.feature.family.link.Busy
 import com.pambilabs.feature.family.message
 import com.pambilabs.feature.family.scheduleText
 import com.pambilabs.feature.family.text
@@ -192,63 +201,19 @@ internal fun SuggestionScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier = modifier.fillMaxSize()) {
-        SimpleTopBar(
-            title = stringResource(R.string.suggest_title),
-            backLabel = stringResource(R.string.family_back),
-            onBack = onBack,
-        )
-        Column(
-            verticalArrangement = Arrangement.spacedBy(18.dp),
-            modifier =
-                Modifier
-                    .weight(1f)
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp, vertical = 8.dp),
-        ) {
-            state.result?.let {
-                SimpleCard(modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
-                    Text(it.asString(), style = MaterialTheme.typography.bodyLarge)
-                }
+    val p = state.current
+    val bottom: (@Composable ColumnScope.() -> Unit)? =
+        when {
+            state.loading -> {
+                null
             }
-            state.problem?.let {
-                SimpleCard(accent = true) { Text(it.asString(), style = MaterialTheme.typography.bodyLarge) }
+
+            p == null -> {
+                { SimpleButton(stringResource(R.string.family_done), onClick = onBack) }
             }
-            val p = state.current
-            when {
-                state.loading -> {
-                    Busy(stringResource(R.string.family_loading))
-                }
 
-                p == null -> {
-                    Text(stringResource(R.string.suggest_none), style = MaterialTheme.typography.bodyLarge)
-                    SimpleButton(stringResource(R.string.family_done), onClick = onBack)
-                }
-
-                else -> {
-                    val from = p.from.ifBlank { stringResource(R.string.family_someone) }
-                    SimpleCard {
-                        Icon(PambiIcons.Idea, contentDescription = null, modifier = Modifier.size(40.dp))
-                        Text(stringResource(R.string.suggest_from, from), style = MaterialTheme.typography.labelLarge)
-                        Text(p.title, style = MaterialTheme.typography.headlineSmall)
-                        Text(p.prompt, style = MaterialTheme.typography.bodyLarge)
-                        p.schedule?.let {
-                            Text(
-                                scheduleText(it).asString(),
-                                style = MaterialTheme.typography.bodyLarge,
-                            )
-                        }
-                        SimpleButton(
-                            stringResource(R.string.link_read_again),
-                            onClick = onReadAgain,
-                            tone = SimpleButtonTone.Neutral,
-                            icon = PambiIcons.Replay,
-                        )
-                    }
-                    SimpleCard(accent = true) {
-                        Icon(PambiIcons.Shield, contentDescription = null, modifier = Modifier.size(36.dp))
-                        Text(stringResource(R.string.suggest_promise), style = MaterialTheme.typography.bodyLarge)
-                    }
+            else -> {
+                {
                     SimpleButton(
                         stringResource(R.string.suggest_yes),
                         onClick = onYes,
@@ -264,6 +229,91 @@ internal fun SuggestionScreen(
                         icon = PambiIcons.Close,
                     )
                 }
+            }
+        }
+    SimpleScreen(
+        modifier = modifier,
+        top = {
+            SimpleTopBar(
+                title = stringResource(R.string.suggest_title),
+                backLabel = stringResource(R.string.family_back),
+                onBack = onBack,
+            )
+        },
+        bottom = bottom,
+    ) {
+        state.result?.let {
+            SimpleNote(
+                it.asString(),
+                icon = PambiIcons.Check,
+                tone = SimpleTone.Safe,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        }
+        state.problem?.let {
+            SimpleNote(
+                it.asString(),
+                icon = PambiIcons.Warning,
+                tone = SimpleTone.Danger,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive },
+            )
+        }
+        when {
+            state.loading -> {
+                Busy(stringResource(R.string.family_loading), icon = PambiIcons.Idea)
+            }
+
+            p == null -> {
+                EmptyState(stringResource(R.string.suggest_none), icon = PambiIcons.Idea)
+            }
+
+            else -> {
+                val from = p.from.ifBlank { stringResource(R.string.family_someone) }
+                SimpleCard {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        SimpleIconCircle(PambiIcons.Idea, tone = SimpleTone.Accent)
+                        Text(
+                            stringResource(R.string.suggest_from, from),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 14.dp),
+                        )
+                    }
+                    Text(
+                        p.title,
+                        style = MaterialTheme.typography.headlineMedium,
+                        modifier = Modifier.semantics { heading() },
+                    )
+                    Text(p.prompt, style = MaterialTheme.typography.bodyLarge)
+                    p.schedule?.let {
+                        Row(verticalAlignment = Alignment.Top) {
+                            Icon(
+                                PambiIcons.Repeat,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(top = 2.dp).size(26.dp),
+                            )
+                            Text(
+                                scheduleText(it).asString(),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(start = 12.dp),
+                            )
+                        }
+                    }
+                    SimpleButton(
+                        stringResource(R.string.link_read_again),
+                        onClick = onReadAgain,
+                        tone = SimpleButtonTone.Neutral,
+                        icon = PambiIcons.Replay,
+                        compact = true,
+                    )
+                }
+                SimpleNote(
+                    stringResource(R.string.suggest_promise),
+                    icon = PambiIcons.Shield,
+                    tone = SimpleTone.Safe,
+                )
             }
         }
     }

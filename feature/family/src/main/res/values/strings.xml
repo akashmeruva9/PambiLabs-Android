@@ -62,6 +62,25 @@
     <string name="family_scope_share_addresses">%1$s can use your saved addresses to order for you.</string>
     <string name="family_scope_sos">%1$s is told when you press Help.</string>
 
+    <!-- Scopes as a checklist for the owner: a short title and one plain line -->
+    <string name="scope_digest_title">Daily summary</string>
+    <string name="scope_digest_detail">What kind of jobs and how they went. Never your messages or passwords.</string>
+    <string name="scope_scam_title">Scam alerts</string>
+    <string name="scope_scam_detail">When Pambi spots a likely scam. Never who called or what they said.</string>
+    <string name="scope_failed_title">Stuck jobs</string>
+    <string name="scope_failed_detail">When a job fails or waits 2 hours for you.</string>
+    <string name="scope_help_title">Your requests for help</string>
+    <string name="scope_help_detail">%1$s can answer, and see the one job you ask about.</string>
+    <string name="scope_suggest_title">Job suggestions</string>
+    <string name="scope_suggest_detail">You say yes or no to each one.</string>
+    <string name="scope_details_title">Job details</string>
+    <string name="scope_details_detail">What you asked, the website and the total.</string>
+    <string name="scope_inactivity_title">Quiet days</string>
+    <string name="scope_inactivity_detail">When you don\'t use Pambi for a day.</string>
+    <string name="scope_addresses_title">Your saved addresses</string>
+    <string name="scope_addresses_detail">To order things for you.</string>
+    <string name="scope_sos_title">When you press Help</string>
+
     <!-- Scopes, as the helper reads them -->
     <string name="family_share_digest">A daily summary of %1$s\'s jobs</string>
     <string name="family_share_alerts_scam">Scam alerts for %1$s</string>
@@ -202,12 +221,37 @@
 
     <!-- Parent detail (helper) -->
     <string name="parent_today_header">Today</string>
+    <plurals name="parent_today_done">
+        <item quantity="one">%d done</item>
+        <item quantity="other">%d done</item>
+    </plurals>
+    <plurals name="parent_today_waiting">
+        <item quantity="one">%d waiting</item>
+        <item quantity="other">%d waiting</item>
+    </plurals>
+    <plurals name="parent_today_failed">
+        <item quantity="one">%d didn\'t go through</item>
+        <item quantity="other">%d didn\'t go through</item>
+    </plurals>
+    <plurals name="parent_today_scams">
+        <item quantity="one">%d scam flagged</item>
+        <item quantity="other">%d scams flagged</item>
+    </plurals>
+    <plurals name="parent_today_help">
+        <item quantity="one">%d needs your reply</item>
+        <item quantity="other">%d need your reply</item>
+    </plurals>
+    <string name="parent_header_linked_today">%1$s · linked today</string>
+    <plurals name="parent_header_linked_days">
+        <item quantity="one">%1$s · linked %2$d day ago</item>
+        <item quantity="other">%1$s · linked %2$d days ago</item>
+    </plurals>
+    <string name="parent_help_header_named">%1$s asked for help</string>
     <string name="parent_digest_not_shared">%1$s doesn\'t share a daily summary with you.</string>
     <string name="parent_digest_empty">Nothing from %1$s yet today.</string>
     <string name="parent_goal_quoted">“%1$s”</string>
     <string name="parent_alerts_header">Alerts</string>
     <string name="parent_alert_new">New</string>
-    <string name="parent_help_header">Requests for help</string>
     <string name="parent_help_asked">%1$s asked for your help</string>
     <string name="parent_help_asked_words">%1$s asked: “%2$s”</string>
     <string name="parent_help_see_task">See what %1$s is looking at</string>
@@ -395,8 +439,9 @@
     <string name="link_who">%1$s wants to be your family helper.</string>
     <string name="link_who_phone">%1$s, phone ending %2$s, wants to be your family helper.</string>
     <string name="link_who_phone_since">%1$s, phone ending %2$s, using Pambi since %3$s, wants to be your family helper.</string>
+    <string name="link_who_detail_since">Phone ending %1$s · on Pambi since %2$s</string>
     <string name="link_read_again">Read it again</string>
-    <string name="link_consent_what">What %1$s will see and do. You choose:</string>
+    <string name="link_consent_what">What %1$s can see and do. You choose.</string>
     <string name="link_scope_always">Always on while you are linked</string>
     <string name="link_scope_not_yet">Not available yet</string>
     <string name="link_promise_never_pay">%1$s can never pay with your money or approve anything for you.</string>
@@ -429,7 +474,7 @@
     <string name="who_reconsent">It\'s been 3 months. Do you still want %1$s to help you?</string>
     <string name="who_reconsent_keep">Yes, keep helping</string>
     <string name="who_reconsent_stop">Stop sharing with %1$s</string>
-    <string name="who_request">%1$s is asking for more. If you allow it: %2$s</string>
+    <string name="who_request_short">%1$s is asking to see: %2$s</string>
     <string name="who_request_allow">Allow</string>
     <string name="who_request_ignore">Ignore</string>
     <string name="who_sees">What %1$s sees</string>

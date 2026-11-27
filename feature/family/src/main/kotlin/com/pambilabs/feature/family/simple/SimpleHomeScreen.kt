@@ -10,19 +10,32 @@ import android.net.Uri
 import android.provider.ContactsContract
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -34,6 +47,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
@@ -46,6 +61,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -60,8 +76,12 @@ import com.pambilabs.core.designsystem.PambiSimpleTheme
 import com.pambilabs.core.designsystem.SimpleButton
 import com.pambilabs.core.designsystem.SimpleButtonTone
 import com.pambilabs.core.designsystem.SimpleCard
+import com.pambilabs.core.designsystem.SimpleIconCircle
+import com.pambilabs.core.designsystem.SimpleRow
 import com.pambilabs.core.designsystem.SimpleTile
-import com.pambilabs.core.designsystem.mirrorInRtl
+import com.pambilabs.core.designsystem.SimpleTone
+import com.pambilabs.core.designsystem.rememberReducedMotion
+import com.pambilabs.core.designsystem.simpleToneContainer
 import com.pambilabs.feature.family.R
 import com.pambilabs.feature.family.asString
 import com.pambilabs.feature.family.displayName
@@ -243,15 +263,16 @@ internal fun SimpleHomeScreen(
     modifier: Modifier = Modifier,
 ) {
     Column(
-        verticalArrangement = Arrangement.spacedBy(20.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
         modifier =
             modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 12.dp),
+                .padding(horizontal = 20.dp)
+                .padding(top = 12.dp, bottom = 28.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-            Column(modifier = Modifier.weight(1f)) {
+        Row(verticalAlignment = Alignment.Top, modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.weight(1f).padding(top = 4.dp)) {
                 Text(
                     text =
                         if (state.name.isBlank()) {
@@ -262,19 +283,24 @@ internal fun SimpleHomeScreen(
                     style = MaterialTheme.typography.headlineLarge,
                     modifier = Modifier.semantics { heading() },
                 )
-                Text(stringResource(R.string.simple_greeting_ask), style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    stringResource(R.string.simple_greeting_ask),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
             Surface(
                 onClick = actions.onOpenSettings,
                 shape = CircleShape,
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                color = simpleToneContainer(SimpleTone.Neutral),
+                contentColor = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.size(64.dp),
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         PambiIcons.Settings,
                         contentDescription = stringResource(R.string.simple_settings),
-                        modifier = Modifier.size(32.dp),
+                        modifier = Modifier.size(30.dp),
                     )
                 }
             }
@@ -282,36 +308,51 @@ internal fun SimpleHomeScreen(
 
         state.undo?.let { link ->
             val name = link.displayName(stringResource(R.string.family_someone))
-            SimpleCard(accent = true) {
-                Text(stringResource(R.string.simple_undo_title, name), style = MaterialTheme.typography.bodyLarge)
-                SimpleButton(stringResource(R.string.simple_undo_keep), onClick = { onKeep(link.id) })
+            SimpleCard {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    SimpleIconCircle(PambiIcons.Family, tone = SimpleTone.Accent)
+                    Text(
+                        stringResource(R.string.simple_undo_title, name),
+                        style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier.padding(start = 16.dp),
+                    )
+                }
+                SimpleButton(
+                    stringResource(R.string.simple_undo_keep),
+                    onClick = { onKeep(link.id) },
+                    tone = SimpleButtonTone.Neutral,
+                    icon = PambiIcons.Check,
+                )
                 SimpleButton(
                     stringResource(R.string.simple_undo_remove, name),
                     onClick = { onRemove(link.id) },
-                    tone = SimpleButtonTone.Neutral,
+                    tone = SimpleButtonTone.Quiet,
                 )
             }
         }
         state.confirmDue?.let { link ->
-            SimpleCard(accent = true) {
-                Text(
+            SimpleRow(
+                title =
                     stringResource(
                         R.string.simple_confirm_due,
                         link.displayName(stringResource(R.string.family_someone)),
                     ),
-                    style = MaterialTheme.typography.bodyLarge,
-                )
-                SimpleButton(stringResource(R.string.simple_open_who_helps), onClick = actions.onOpenWhoHelpsMe)
-            }
+                detail = stringResource(R.string.simple_open_who_helps),
+                onClick = actions.onOpenWhoHelpsMe,
+                icon = PambiIcons.Family,
+                tone = SimpleTone.Accent,
+                standalone = true,
+            )
         }
         if (state.suggestions > 0) {
-            SimpleCard(accent = true) {
-                Text(
-                    pluralStringResource(R.plurals.simple_suggestions, state.suggestions, state.suggestions),
-                    style = MaterialTheme.typography.bodyLarge,
-                )
-                SimpleButton(stringResource(R.string.simple_suggestions_open), onClick = actions.onOpenSuggestions)
-            }
+            SimpleRow(
+                title = pluralStringResource(R.plurals.simple_suggestions, state.suggestions, state.suggestions),
+                detail = stringResource(R.string.simple_suggestions_open),
+                onClick = actions.onOpenSuggestions,
+                icon = PambiIcons.Idea,
+                tone = SimpleTone.Accent,
+                standalone = true,
+            )
         }
 
         MicButton(state, onMic)
@@ -327,35 +368,50 @@ internal fun SimpleHomeScreen(
             }
         }
 
-        state.lastReply?.let { reply ->
-            SimpleCard {
-                Text(
-                    text =
-                        if (reply.fromHelper != null) {
-                            if (reply.fromHelper.isBlank()) {
-                                stringResource(R.string.simple_from_family)
-                            } else {
-                                stringResource(R.string.simple_from_helper, reply.fromHelper)
-                            }
-                        } else {
-                            stringResource(R.string.simple_pambi_said)
-                        },
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Text(reply.text, style = MaterialTheme.typography.bodyLarge)
-                SimpleButton(
-                    stringResource(R.string.simple_repeat),
-                    onClick = onRepeat,
-                    tone = SimpleButtonTone.Neutral,
-                    icon = PambiIcons.Replay,
-                )
-            }
-        }
+        state.lastReply?.let { reply -> ReplyCard(reply, onRepeat) }
 
         Tiles(state, onNeedsYou, onCall, onAskFamily, onHelp)
 
         FamilyLine(state, actions)
+    }
+}
+
+@Composable
+private fun ReplyCard(
+    reply: LastReply,
+    onRepeat: () -> Unit,
+) {
+    SimpleCard(modifier = Modifier.animateContentSize()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            SimpleIconCircle(
+                if (reply.fromHelper != null) PambiIcons.Family else PambiIcons.Chat,
+                tone = SimpleTone.Neutral,
+                size = 40.dp,
+            )
+            Text(
+                text =
+                    if (reply.fromHelper != null) {
+                        if (reply.fromHelper.isBlank()) {
+                            stringResource(R.string.simple_from_family)
+                        } else {
+                            stringResource(R.string.simple_from_helper, reply.fromHelper)
+                        }
+                    } else {
+                        stringResource(R.string.simple_pambi_said)
+                    },
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 12.dp),
+            )
+        }
+        Text(reply.text, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Medium))
+        SimpleButton(
+            stringResource(R.string.simple_repeat),
+            onClick = onRepeat,
+            tone = SimpleButtonTone.Neutral,
+            icon = PambiIcons.Replay,
+            compact = true,
+        )
     }
 }
 
@@ -380,41 +436,87 @@ private fun MicButton(
             else -> stringResource(R.string.simple_mic_state_idle)
         }
     val speak = stringResource(R.string.simple_mic_speak)
-    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-        Surface(
-            onClick = onMic,
-            enabled = state.voice != SimpleVoice.Sending,
-            shape = CircleShape,
-            color = if (listening) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.primary,
-            contentColor = if (listening) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onPrimary,
-            border = BorderStroke(6.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
-            modifier =
+    val primary = MaterialTheme.colorScheme.primary
+    val reduced = rememberReducedMotion()
+    // A gentle breathing halo while listening; still when "Remove animations" is on.
+    val pulse =
+        if (listening && !reduced) {
+            val transition = rememberInfiniteTransition(label = "mic")
+            transition.animateFloat(
+                initialValue = 0f,
+                targetValue = 1f,
+                animationSpec = infiniteRepeatable(tween(PULSE_MS, easing = LinearEasing), RepeatMode.Restart),
+                label = "halo",
+            )
+        } else {
+            null
+        }
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp),
+    ) {
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.size(228.dp)) {
+            // Two soft rings make the button the hero without a hard border.
+            Box(
                 Modifier
-                    .size(168.dp)
-                    .semantics {
-                        role = Role.Button
-                        contentDescription = speak
-                        stateDescription = stateLabel
-                    },
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    if (listening) PambiIcons.Stop else PambiIcons.Mic,
-                    contentDescription = null,
-                    modifier = Modifier.size(80.dp),
-                )
+                    .size(228.dp)
+                    .graphicsLayer {
+                        val t = pulse?.value ?: 0f
+                        val s = if (pulse != null) 0.82f + 0.18f * t else 1f
+                        scaleX = s
+                        scaleY = s
+                        alpha = if (pulse != null) 1f - t else 1f
+                    }.clip(CircleShape)
+                    .background(primary.copy(alpha = if (listening) 0.22f else 0.07f)),
+            )
+            Box(
+                Modifier
+                    .size(196.dp)
+                    .clip(CircleShape)
+                    .background(primary.copy(alpha = if (listening) 0.18f else 0.10f)),
+            )
+            Surface(
+                onClick = onMic,
+                enabled = state.voice != SimpleVoice.Sending,
+                shape = CircleShape,
+                color = primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+                modifier =
+                    Modifier
+                        .size(160.dp)
+                        .semantics {
+                            role = Role.Button
+                            contentDescription = speak
+                            stateDescription = stateLabel
+                        },
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Crossfade(targetState = listening, animationSpec = tween(MOTION_MS), label = "micIcon") { on ->
+                        Icon(
+                            if (on) PambiIcons.Stop else PambiIcons.Mic,
+                            contentDescription = null,
+                            modifier = Modifier.size(if (on) 64.dp else 76.dp),
+                        )
+                    }
+                }
             }
         }
-        Text(
-            text = label,
-            style = MaterialTheme.typography.titleLarge,
-            textAlign = TextAlign.Center,
-            modifier =
-                Modifier
-                    .padding(top = 12.dp)
-                    .semantics { liveRegion = LiveRegionMode.Polite },
-        )
-        if (state.voice is SimpleVoice.Listening) {
+        AnimatedContent(
+            targetState = label,
+            transitionSpec = { fadeIn(tween(MOTION_MS)) togetherWith fadeOut(tween(MOTION_MS)) },
+            label = "micLabel",
+        ) { text ->
+            Text(
+                text = text,
+                style = MaterialTheme.typography.titleLarge,
+                textAlign = TextAlign.Center,
+                modifier =
+                    Modifier
+                        .padding(top = 4.dp)
+                        .semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        }
+        if (listening) {
             Text(
                 stringResource(R.string.simple_mic_tap_to_stop),
                 style = MaterialTheme.typography.bodyMedium,
@@ -424,6 +526,9 @@ private fun MicButton(
         }
     }
 }
+
+private const val PULSE_MS = 1600
+private const val MOTION_MS = 220
 
 @Composable
 private fun Tiles(
@@ -435,16 +540,16 @@ private fun Tiles(
 ) {
     val count = state.waiting.size
     val callName = state.contact?.name?.ifBlank { null } ?: state.firstHelper?.displayName("")?.ifBlank { null }
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.height(IntrinsicSize.Max)) {
             SimpleTile(
                 label = stringResource(R.string.simple_tile_needs_you),
                 icon = PambiIcons.Bell,
                 onClick = onNeedsYou,
                 badge = count.takeIf { it > 0 }?.toString(),
                 description = waitingDescription(count, state.waiting),
-                tone = if (count > 0) SimpleButtonTone.Primary else SimpleButtonTone.Neutral,
-                modifier = Modifier.weight(1f),
+                highlighted = count > 0,
+                modifier = Modifier.weight(1f).fillMaxHeight(),
             )
             SimpleTile(
                 label =
@@ -461,23 +566,23 @@ private fun Tiles(
                     } else {
                         stringResource(R.string.simple_tile_call_name, callName.orEmpty())
                     },
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).fillMaxHeight(),
             )
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.height(IntrinsicSize.Max)) {
             SimpleTile(
                 label = stringResource(R.string.simple_tile_ask_family),
                 icon = PambiIcons.Family,
                 onClick = onAskFamily,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).fillMaxHeight(),
             )
             SimpleTile(
                 label = stringResource(R.string.simple_tile_help),
                 icon = PambiIcons.Warning,
                 onClick = onHelp,
-                tone = SimpleButtonTone.Urgent,
+                tone = SimpleTone.Danger,
                 description = stringResource(R.string.simple_tile_help_description),
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).fillMaxHeight(),
             )
         }
     }
@@ -523,26 +628,12 @@ private fun FamilyLine(
                 )
             }
         }
-    Surface(
+    SimpleRow(
+        title = line,
         onClick = if (first == null) actions.onAddHelper else actions.onOpenWhoHelpsMe,
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp),
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp),
-        ) {
-            Icon(PambiIcons.Family, contentDescription = null, modifier = Modifier.size(32.dp))
-            Text(
-                line,
-                style = MaterialTheme.typography.bodyLarge,
-                modifier = Modifier.weight(1f).padding(horizontal = 14.dp),
-            )
-            Icon(PambiIcons.Chevron, contentDescription = null, modifier = Modifier.size(28.dp).mirrorInRtl())
-        }
-    }
+        icon = if (first == null) PambiIcons.PersonAdd else PambiIcons.Family,
+        standalone = true,
+    )
 }
 
 @Composable

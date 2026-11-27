@@ -2,19 +2,24 @@ package com.pambilabs.feature.family.helper
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.SavedStateHandle
@@ -23,11 +28,15 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.pambilabs.core.data.family.FamilyRepository
 import com.pambilabs.core.data.family.FamilyResult
+import com.pambilabs.core.data.family.FamilyTaskState
 import com.pambilabs.core.data.family.HelperTask
-import com.pambilabs.core.designsystem.PambiGroupedCard
 import com.pambilabs.core.designsystem.PambiIcons
-import com.pambilabs.core.designsystem.PambiInfoNote
+import com.pambilabs.core.designsystem.SimpleTone
+import com.pambilabs.feature.family.FamilyDivider
+import com.pambilabs.feature.family.FamilyGroup
+import com.pambilabs.feature.family.FamilyNote
 import com.pambilabs.feature.family.R
+import com.pambilabs.feature.family.StatusChip
 import com.pambilabs.feature.family.UiText
 import com.pambilabs.feature.family.asString
 import com.pambilabs.feature.family.message
@@ -98,66 +107,123 @@ internal fun HelpTaskScreen(
     Column(modifier = modifier.fillMaxSize()) {
         StandardTopBar(stringResource(R.string.help_task_title, parent), onBack)
         Column(
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+            modifier =
+                Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp)
+                    .padding(top = 8.dp, bottom = 32.dp),
         ) {
-            state.problem?.let { PambiInfoNote(it.asString(), accent = true) }
+            state.problem?.let { FamilyNote(it.asString(), PambiIcons.Warning, SimpleTone.Danger) }
             if (state.loading) {
                 Text(
                     stringResource(R.string.family_loading),
                     style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             val task = state.task ?: return@Column
-            PambiInfoNote(
-                stringResource(R.string.help_task_only_parent, parent),
-                accent = true,
-                icon = PambiIcons.Shield,
-            )
-            PambiGroupedCard {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(horizontal = 4.dp)) {
+                Text(
+                    task.category.noun().asString(),
+                    style = MaterialTheme.typography.headlineMedium,
+                    modifier = Modifier.semantics { heading() },
+                )
+                StatusChip(
+                    taskStatePhrase(task.state, parent, null).asString(),
+                    when (task.state) {
+                        FamilyTaskState.Succeeded -> SimpleTone.Safe
+                        FamilyTaskState.Failed -> SimpleTone.Danger
+                        FamilyTaskState.WaitingApproval, FamilyTaskState.WaitingUser -> SimpleTone.Caution
+                        else -> SimpleTone.Neutral
+                    },
+                )
+                task.goal?.let { goal ->
                     Text(
-                        task.category.noun().asString(),
-                        style = MaterialTheme.typography.titleLarge,
-                        modifier = Modifier.semantics { heading() },
+                        stringResource(R.string.parent_goal_quoted, goal),
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontStyle = FontStyle.Italic,
+                        modifier = Modifier.padding(top = 4.dp),
                     )
-                    Text(
-                        taskStatePhrase(task.state, parent, null).asString(),
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                    task.goal?.let { goal ->
+                }
+            }
+            val quote = task.quote
+            FamilyGroup {
+                if (quote != null && quote.total.isNotBlank()) {
+                    Column(modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp)) {
                         Text(
-                            stringResource(R.string.parent_goal_quoted, goal),
-                            style = MaterialTheme.typography.bodyLarge,
+                            stringResource(R.string.help_task_total),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                    }
-                    task.site?.let { Detail(stringResource(R.string.help_task_site), it) }
-                    task.quote?.let { q ->
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                        if (q.title.isNotBlank()) Text(q.title, style = MaterialTheme.typography.titleMedium)
-                        if (q.seller.isNotBlank()) Detail(stringResource(R.string.help_task_seller), q.seller)
-                        if (q.total.isNotBlank()) Detail(stringResource(R.string.help_task_total), q.total)
-                        if (q.details.isNotBlank()) Detail(stringResource(R.string.help_task_details), q.details)
-                        if (q.payment.isNotBlank()) Detail(stringResource(R.string.help_task_payment), q.payment)
-                        if (q.cancellation.isNotBlank()) {
-                            Detail(stringResource(R.string.help_task_cancellation), q.cancellation)
+                        Text(quote.total, style = MaterialTheme.typography.displaySmall)
+                        if (quote.title.isNotBlank()) {
+                            Text(quote.title, style = MaterialTheme.typography.bodyLarge)
                         }
                     }
+                    FamilyDivider(start = 16.dp)
+                } else if (quote != null && quote.title.isNotBlank()) {
+                    Text(
+                        quote.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.padding(16.dp),
+                    )
+                    FamilyDivider(start = 16.dp)
+                }
+                val rows =
+                    buildList {
+                        task.site?.let { add(R.string.help_task_site to it) }
+                        quote?.let { q ->
+                            if (q.seller.isNotBlank()) add(R.string.help_task_seller to q.seller)
+                            if (q.details.isNotBlank()) add(R.string.help_task_details to q.details)
+                            if (q.payment.isNotBlank()) add(R.string.help_task_payment to q.payment)
+                            if (q.cancellation.isNotBlank()) add(R.string.help_task_cancellation to q.cancellation)
+                        }
+                    }
+                rows.forEachIndexed { i, (label, value) ->
+                    if (i > 0) FamilyDivider(start = 16.dp)
+                    Detail(stringResource(label), value)
                 }
             }
             // Deliberately no Approve or Pay button: only the parent can approve, in their own app.
-            Text(stringResource(R.string.help_task_reply_hint, parent), style = MaterialTheme.typography.bodyMedium)
+            FamilyNote(stringResource(R.string.help_task_only_parent, parent), PambiIcons.Lock, SimpleTone.Neutral)
+            Text(
+                stringResource(R.string.help_task_reply_hint, parent),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 4.dp),
+            )
         }
     }
 }
 
+/** One fact as a row: the label muted at the start, the value at the end. */
 @Composable
 private fun Detail(
     label: String,
     value: String,
 ) {
-    Column {
-        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, style = MaterialTheme.typography.bodyLarge)
+    Row(
+        verticalAlignment = Alignment.Top,
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 52.dp)
+                .semantics(mergeDescendants = true) {}
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            value,
+            style = MaterialTheme.typography.bodyLarge,
+            textAlign = TextAlign.End,
+            modifier = Modifier.weight(1.4f).padding(start = 12.dp),
+        )
     }
 }

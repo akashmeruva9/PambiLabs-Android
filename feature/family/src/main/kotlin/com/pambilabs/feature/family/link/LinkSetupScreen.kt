@@ -6,25 +6,23 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -34,7 +32,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -42,7 +44,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -54,14 +56,22 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pambilabs.core.data.family.FamilyScopes
 import com.pambilabs.core.data.family.LinkState
 import com.pambilabs.core.data.family.RedeemedInvite
+import com.pambilabs.core.designsystem.PambiBrandAvatar
 import com.pambilabs.core.designsystem.PambiIcons
 import com.pambilabs.core.designsystem.PambiSimpleTheme
 import com.pambilabs.core.designsystem.SimpleButton
 import com.pambilabs.core.designsystem.SimpleButtonTone
 import com.pambilabs.core.designsystem.SimpleCard
-import com.pambilabs.core.designsystem.SimpleSwitchRow
+import com.pambilabs.core.designsystem.SimpleIconCircle
+import com.pambilabs.core.designsystem.SimpleNote
+import com.pambilabs.core.designsystem.SimpleScreen
+import com.pambilabs.core.designsystem.SimpleSectionLabel
+import com.pambilabs.core.designsystem.SimpleTone
 import com.pambilabs.core.designsystem.SimpleTopBar
+import com.pambilabs.core.designsystem.simpleToneContainer
+import com.pambilabs.feature.family.Busy
 import com.pambilabs.feature.family.R
+import com.pambilabs.feature.family.ScopeChecklist
 import com.pambilabs.feature.family.SignPrompt
 import com.pambilabs.feature.family.asString
 import com.pambilabs.feature.family.displayName
@@ -245,55 +255,82 @@ internal fun LinkSetupScreen(
                 stringResource(R.string.link_done_title)
             }
         }
-    Column(modifier = modifier.fillMaxSize()) {
-        SimpleTopBar(title = title, backLabel = stringResource(R.string.family_back), onBack = onBack)
-        Column(
-            verticalArrangement = Arrangement.spacedBy(18.dp),
-            modifier =
-                Modifier
-                    .weight(1f)
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp, vertical = 8.dp),
-        ) {
-            state.problem?.let {
-                SimpleCard(accent = true, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive }) {
-                    Text(it.asString(), style = MaterialTheme.typography.bodyLarge)
+    val redeemed = state.redeemed
+    val signing = state.step == SetupStep.Signing
+    val bottom: (@Composable ColumnScope.() -> Unit)? =
+        when (state.step) {
+            SetupStep.Scan -> {
+                { ScanActions(cameraAllowed, onAllowCamera, onUseCode) }
+            }
+
+            SetupStep.CodeWarning -> {
+                { CodeWarningActions(state.onCall, onCallAnswer, onUseCamera) }
+            }
+
+            SetupStep.CodeEntry -> {
+                {
+                    SimpleButton(
+                        stringResource(R.string.link_code_submit),
+                        onClick = onSubmitCode,
+                        enabled = state.canSubmitCode,
+                    )
+                    SimpleButton(
+                        stringResource(R.string.link_use_camera),
+                        onClick = onUseCamera,
+                        tone = SimpleButtonTone.Quiet,
+                        icon = PambiIcons.QrScan,
+                    )
                 }
             }
-            when (state.step) {
-                SetupStep.Scan -> {
-                    ScanStep(state, cameraAllowed, cameraRefused, onAllowCamera, camera, onUseCode)
-                }
 
-                SetupStep.Redeeming -> {
-                    Busy(stringResource(R.string.link_checking))
-                }
+            SetupStep.Consent, SetupStep.Signing -> {
+                redeemed?.let { r -> { ConsentActions(r, signing, onAccept, onDecline) } }
+            }
 
-                SetupStep.CodeWarning -> {
-                    CodeWarningStep(state.onCall, onCallAnswer, onUseCamera)
-                }
+            SetupStep.Done -> {
+                state.linked?.let { { SimpleButton(stringResource(R.string.family_done), onClick = onFinished) } }
+            }
 
-                SetupStep.CodeEntry -> {
-                    CodeEntryStep(state, onCodeChanged, onSubmitCode, onUseCamera)
-                }
+            SetupStep.Redeeming -> {
+                null
+            }
+        }
+    SimpleScreen(
+        modifier = modifier,
+        top = { SimpleTopBar(title = title, backLabel = stringResource(R.string.family_back), onBack = onBack) },
+        bottom = bottom,
+    ) {
+        state.problem?.let {
+            SimpleNote(
+                it.asString(),
+                icon = PambiIcons.Warning,
+                tone = SimpleTone.Danger,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive },
+            )
+        }
+        when (state.step) {
+            SetupStep.Scan -> {
+                ScanStep(state, cameraAllowed, cameraRefused, camera)
+            }
 
-                SetupStep.Consent, SetupStep.Signing -> {
-                    state.redeemed?.let {
-                        ConsentStep(
-                            it,
-                            state.scopes,
-                            state.step == SetupStep.Signing,
-                            onToggleScope,
-                            onAccept,
-                            onDecline,
-                            onReadAgain,
-                        )
-                    }
-                }
+            SetupStep.Redeeming -> {
+                Busy(stringResource(R.string.link_checking), icon = PambiIcons.QrScan)
+            }
 
-                SetupStep.Done -> {
-                    state.linked?.let { DoneStep(doneText(it.displayName(someone), it.state), onFinished) }
-                }
+            SetupStep.CodeWarning -> {
+                CodeWarningStep(state.onCall)
+            }
+
+            SetupStep.CodeEntry -> {
+                CodeEntryStep(state, onCodeChanged)
+            }
+
+            SetupStep.Consent, SetupStep.Signing -> {
+                redeemed?.let { ConsentStep(it, state.scopes, signing, onToggleScope, onReadAgain) }
+            }
+
+            SetupStep.Done -> {
+                state.linked?.let { DoneStep(doneText(it.displayName(someone), it.state), it.state) }
             }
         }
     }
@@ -304,78 +341,148 @@ private fun ScanStep(
     state: LinkSetupUiState,
     cameraAllowed: Boolean,
     cameraRefused: Boolean,
-    onAllowCamera: () -> Unit,
     camera: @Composable () -> Unit,
-    onUseCode: () -> Unit,
 ) {
-    Text(stringResource(R.string.link_scan_body), style = MaterialTheme.typography.bodyLarge)
+    Text(
+        stringResource(R.string.link_scan_body),
+        style = MaterialTheme.typography.bodyLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
     if (cameraAllowed) {
         Box(
             modifier =
                 Modifier
                     .fillMaxWidth()
                     .aspectRatio(1f)
-                    .clip(RoundedCornerShape(28.dp))
+                    .clip(RoundedCornerShape(32.dp))
                     .background(Color.Black),
         ) {
             camera()
+            ViewfinderCorners(Modifier.fillMaxSize().padding(28.dp))
         }
         if (state.scanNotFamily) {
-            Text(
+            SimpleNote(
                 stringResource(R.string.link_scan_not_family),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.primary,
+                icon = PambiIcons.Info,
+                tone = SimpleTone.Caution,
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
         }
     } else {
-        SimpleCard {
-            Icon(PambiIcons.QrScan, contentDescription = null, modifier = Modifier.size(48.dp))
-            Text(stringResource(R.string.link_camera_why), style = MaterialTheme.typography.bodyLarge)
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(20.dp),
+            modifier = Modifier.fillMaxWidth().padding(top = 24.dp),
+        ) {
+            SimpleIconCircle(PambiIcons.QrScan, tone = SimpleTone.Accent, size = 112.dp)
+            Text(
+                stringResource(R.string.link_camera_why),
+                style = MaterialTheme.typography.bodyLarge,
+                textAlign = TextAlign.Center,
+            )
             if (cameraRefused) {
                 Text(
                     stringResource(R.string.link_camera_refused),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
                 )
             }
-            SimpleButton(stringResource(R.string.link_camera_allow), onClick = onAllowCamera, icon = PambiIcons.QrScan)
         }
+    }
+}
+
+/** Four soft corner brackets over the camera, so it is clear where the code goes. */
+@Composable
+private fun ViewfinderCorners(modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier) {
+        val arm = size.minDimension * CORNER_ARM
+        val stroke = Stroke(width = 6.dp.toPx(), cap = StrokeCap.Round)
+        val c = Color.White.copy(alpha = 0.9f)
+        val w = size.width
+        val h = size.height
+        listOf(
+            Offset(0f, 0f) to Offset(1f, 1f),
+            Offset(w, 0f) to Offset(-1f, 1f),
+            Offset(0f, h) to Offset(1f, -1f),
+            Offset(w, h) to Offset(-1f, -1f),
+        ).forEach { (o, d) ->
+            val path =
+                Path().apply {
+                    moveTo(o.x, o.y + d.y * arm)
+                    lineTo(o.x, o.y)
+                    lineTo(o.x + d.x * arm, o.y)
+                }
+            drawPath(path, c, style = stroke)
+        }
+    }
+}
+
+private const val CORNER_ARM = 0.16f
+
+@Composable
+private fun ScanActions(
+    cameraAllowed: Boolean,
+    onAllowCamera: () -> Unit,
+    onUseCode: () -> Unit,
+) {
+    if (!cameraAllowed) {
+        SimpleButton(stringResource(R.string.link_camera_allow), onClick = onAllowCamera, icon = PambiIcons.QrScan)
     }
     SimpleButton(
         stringResource(R.string.link_use_code),
         onClick = onUseCode,
-        tone = SimpleButtonTone.Neutral,
+        tone = if (cameraAllowed) SimpleButtonTone.Neutral else SimpleButtonTone.Quiet,
         icon = PambiIcons.Dialpad,
     )
 }
 
 @Composable
-private fun CodeWarningStep(
+private fun CodeWarningStep(onCall: Boolean) {
+    SimpleCard(tone = SimpleTone.Caution) {
+        SimpleIconCircle(
+            PambiIcons.Shield,
+            tone = SimpleTone.Caution,
+            container = MaterialTheme.colorScheme.surface.copy(alpha = 0.6f),
+        )
+        Text(stringResource(R.string.link_code_warning), style = MaterialTheme.typography.bodyLarge)
+    }
+    if (onCall) {
+        SimpleNote(
+            stringResource(R.string.link_on_call),
+            icon = PambiIcons.Call,
+            tone = SimpleTone.Danger,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive },
+        )
+    } else {
+        Text(
+            stringResource(R.string.link_on_call_question),
+            style = MaterialTheme.typography.titleLarge,
+            modifier = Modifier.padding(top = 8.dp),
+        )
+    }
+}
+
+@Composable
+private fun CodeWarningActions(
     onCall: Boolean,
     onCallAnswer: (Boolean) -> Unit,
     onUseCamera: () -> Unit,
 ) {
-    SimpleCard(accent = true) {
-        Icon(PambiIcons.Shield, contentDescription = null, modifier = Modifier.size(40.dp))
-        Text(stringResource(R.string.link_code_warning), style = MaterialTheme.typography.bodyLarge)
-    }
     if (onCall) {
-        SimpleCard(modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive }) {
-            Text(stringResource(R.string.link_on_call), style = MaterialTheme.typography.bodyLarge)
-        }
         SimpleButton(stringResource(R.string.link_call_ended), onClick = { onCallAnswer(false) })
     } else {
-        Text(stringResource(R.string.link_on_call_question), style = MaterialTheme.typography.titleLarge)
-        SimpleButton(stringResource(R.string.link_on_call_yes), onClick = {
-            onCallAnswer(true)
-        }, tone = SimpleButtonTone.Neutral)
         SimpleButton(stringResource(R.string.link_on_call_no), onClick = { onCallAnswer(false) })
+        SimpleButton(
+            stringResource(R.string.link_on_call_yes),
+            onClick = { onCallAnswer(true) },
+            tone = SimpleButtonTone.Neutral,
+        )
     }
     SimpleButton(
         stringResource(R.string.link_use_camera),
         onClick = onUseCamera,
-        tone = SimpleButtonTone.Neutral,
+        tone = SimpleButtonTone.Quiet,
         icon = PambiIcons.QrScan,
     )
 }
@@ -384,21 +491,34 @@ private fun CodeWarningStep(
 private fun CodeEntryStep(
     state: LinkSetupUiState,
     onCodeChanged: (String) -> Unit,
-    onSubmitCode: () -> Unit,
-    onUseCamera: () -> Unit,
 ) {
-    Text(stringResource(R.string.link_code_body), style = MaterialTheme.typography.bodyLarge)
-    OutlinedTextField(
+    Text(
+        stringResource(R.string.link_code_body),
+        style = MaterialTheme.typography.bodyLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    TextField(
         value = state.code,
         onValueChange = onCodeChanged,
         singleLine = true,
         label = { Text(stringResource(R.string.link_code_label)) },
-        textStyle = TextStyle(fontSize = 34.sp, letterSpacing = 6.sp, textAlign = TextAlign.Center),
+        textStyle =
+            MaterialTheme.typography.headlineLarge.copy(
+                fontFamily = FontFamily.Monospace,
+                letterSpacing = 6.sp,
+                textAlign = TextAlign.Center,
+            ),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+        shape = RoundedCornerShape(24.dp),
+        colors =
+            TextFieldDefaults.colors(
+                focusedContainerColor = simpleToneContainer(SimpleTone.Neutral),
+                unfocusedContainerColor = simpleToneContainer(SimpleTone.Neutral),
+                focusedIndicatorColor = Color.Transparent,
+                unfocusedIndicatorColor = Color.Transparent,
+            ),
         modifier = Modifier.fillMaxWidth(),
     )
-    SimpleButton(stringResource(R.string.link_code_submit), onClick = onSubmitCode, enabled = state.canSubmitCode)
-    SimpleButton(stringResource(R.string.link_use_camera), onClick = onUseCamera, tone = SimpleButtonTone.Neutral)
 }
 
 @Composable
@@ -407,52 +527,74 @@ internal fun ConsentStep(
     scopes: Set<String>,
     signing: Boolean,
     onToggleScope: (String, Boolean) -> Unit,
-    onAccept: () -> Unit,
-    onDecline: () -> Unit,
     onReadAgain: () -> Unit,
 ) {
     val locale = LocalConfiguration.current.locales[0]
     val name = redeemed.link.displayName(stringResource(R.string.family_someone))
-    SimpleCard {
-        Text(whoText(redeemed, locale), style = MaterialTheme.typography.bodyLarge)
-        SimpleButton(
-            stringResource(R.string.link_read_again),
-            onClick = onReadAgain,
-            tone = SimpleButtonTone.Neutral,
-            icon = PambiIcons.Replay,
-        )
-    }
-    Text(stringResource(R.string.link_consent_what, name), style = MaterialTheme.typography.titleLarge)
-    SimpleCard {
-        val shown = redeemed.consent.available.filter { scopeLine(it, name) != null }
-        shown.forEachIndexed { i, scope ->
-            val notYet = scope in FamilyScopes.NOT_YET
-            SimpleSwitchRow(
-                title = scopeLine(scope, name)!!.asString(),
-                detail = if (notYet) stringResource(R.string.link_scope_not_yet) else null,
-                checked = scope in scopes,
-                enabled = !notYet && !signing,
-                onCheckedChange = { onToggleScope(scope, it) },
-            )
-            if (i < shown.lastIndex) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+    val whoSpoken = whoText(redeemed, locale)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = whoSpoken },
+    ) {
+        PambiBrandAvatar(name, 64.dp)
+        Column(modifier = Modifier.weight(1f).padding(start = 16.dp)) {
+            Text(name, style = MaterialTheme.typography.titleLarge)
+            whoDetail(redeemed, locale)?.let {
+                Text(
+                    it,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        SimpleSwitchRow(
-            title = scopeLine(FamilyScopes.SOS, name)!!.asString(),
-            detail = stringResource(R.string.link_scope_always),
-            checked = true,
-            enabled = false,
-            onCheckedChange = {},
+    }
+    SimpleButton(
+        stringResource(R.string.link_read_again),
+        onClick = onReadAgain,
+        tone = SimpleButtonTone.Neutral,
+        icon = PambiIcons.Replay,
+        compact = true,
+    )
+    SimpleSectionLabel(stringResource(R.string.link_consent_what, name), modifier = Modifier.padding(top = 8.dp))
+    ScopeChecklist(
+        scopes = redeemed.consent.available,
+        checked = scopes,
+        helper = name,
+        enabled = !signing,
+        onToggle = onToggleScope,
+    )
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 4.dp)) {
+        SimpleNote(
+            stringResource(R.string.link_promise_never_pay, name),
+            icon = PambiIcons.Lock,
+            tone = SimpleTone.Safe,
+            tinted = false,
         )
+        SimpleNote(
+            stringResource(R.string.link_promise_stop, name),
+            icon = PambiIcons.Check,
+            tone = SimpleTone.Safe,
+            tinted = false,
+        )
+        if (redeemed.link.isCodePath) {
+            SimpleNote(
+                stringResource(R.string.link_code_cooling_note, name),
+                icon = PambiIcons.Schedule,
+                tone = SimpleTone.Caution,
+                tinted = false,
+            )
+        }
     }
-    SimpleCard(accent = true) {
-        Icon(PambiIcons.Shield, contentDescription = null, modifier = Modifier.size(36.dp))
-        Text(stringResource(R.string.link_promise_never_pay, name), style = MaterialTheme.typography.bodyLarge)
-        Text(stringResource(R.string.link_promise_stop, name), style = MaterialTheme.typography.bodyLarge)
-    }
-    if (redeemed.link.isCodePath) {
-        Text(stringResource(R.string.link_code_cooling_note, name), style = MaterialTheme.typography.bodyMedium)
-    }
+}
+
+@Composable
+private fun ConsentActions(
+    redeemed: RedeemedInvite,
+    signing: Boolean,
+    onAccept: () -> Unit,
+    onDecline: () -> Unit,
+) {
+    val name = redeemed.link.displayName(stringResource(R.string.family_someone))
     SimpleButton(
         text = if (signing) stringResource(R.string.link_signing) else stringResource(R.string.link_accept, name),
         onClick = onAccept,
@@ -464,43 +606,53 @@ internal fun ConsentStep(
         stringResource(R.string.link_accept_hint),
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth(),
     )
     SimpleButton(
         stringResource(R.string.link_decline, name),
         onClick = onDecline,
         enabled = !signing,
-        tone = SimpleButtonTone.Neutral,
+        tone = SimpleButtonTone.Quiet,
     )
 }
 
 @Composable
 private fun DoneStep(
     message: String,
-    onFinished: () -> Unit,
+    state: LinkState,
 ) {
-    SimpleCard {
-        Icon(PambiIcons.Check, contentDescription = null, modifier = Modifier.size(48.dp))
-        Text(
-            message,
-            style = MaterialTheme.typography.bodyLarge,
-            modifier =
-                Modifier.semantics {
-                    liveRegion =
-                        LiveRegionMode.Polite
-                },
-        )
-    }
-    SimpleButton(stringResource(R.string.family_done), onClick = onFinished)
-}
-
-@Composable
-internal fun Busy(label: String) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-        modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
+        modifier = Modifier.fillMaxWidth().padding(top = 32.dp),
     ) {
-        CircularProgressIndicator(modifier = Modifier.size(56.dp))
-        Text(label, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
+        SimpleIconCircle(
+            if (state == LinkState.CoolingOff) PambiIcons.Schedule else PambiIcons.Check,
+            tone = SimpleTone.Safe,
+            size = 112.dp,
+        )
+        Text(
+            message,
+            style = MaterialTheme.typography.titleLarge,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        )
+    }
+}
+
+/** The other person's phone and how long they have used Pambi, as one short muted line. */
+@Composable
+private fun whoDetail(
+    redeemed: RedeemedInvite,
+    locale: Locale,
+): String? {
+    val other = redeemed.link.other
+    val last4 = other.phoneLast4 ?: return null
+    val since = other.memberSince?.format(DateTimeFormatter.ofPattern("MMMM yyyy", locale))
+    return if (since != null) {
+        stringResource(R.string.link_who_detail_since, last4, since)
+    } else {
+        stringResource(R.string.who_phone_ending, last4)
     }
 }

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
@@ -21,7 +22,9 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
@@ -49,6 +52,8 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.pambilabs.core.designsystem.PambiIcons
+import com.pambilabs.core.designsystem.mirrorInRtl
 import com.pambilabs.core.i18n.SupportedLanguage
 
 @Composable
@@ -143,8 +148,17 @@ internal fun SettingsScreen(
 ) {
     Column(modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         if (onBack != null) {
-            TextButton(onClick = onBack, modifier = Modifier.heightIn(min = 56.dp).padding(horizontal = 8.dp)) {
-                Text(stringResource(R.string.settings_back), style = MaterialTheme.typography.titleMedium)
+            TextButton(
+                onClick = onBack,
+                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
+                modifier = Modifier.heightIn(min = 56.dp).padding(horizontal = 8.dp),
+            ) {
+                Icon(PambiIcons.Back, contentDescription = null, modifier = Modifier.size(24.dp).mirrorInRtl())
+                Text(
+                    stringResource(R.string.settings_back),
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.padding(start = 8.dp),
+                )
             }
         }
         Text(
@@ -168,7 +182,7 @@ internal fun SettingsScreen(
         )
         SettingsRow(
             R.string.settings_family,
-            value = stringResource(R.string.settings_family_hint),
+            description = stringResource(R.string.settings_family_hint),
             onClick = onOpenFamily,
         )
         SwitchRow(
@@ -201,6 +215,7 @@ internal fun SettingsScreen(
         SettingsRow(
             title = R.string.settings_bubble,
             value = stringResource(if (state.bubbleOn) R.string.settings_bubble_on else R.string.settings_bubble_off),
+            description = stringResource(R.string.settings_bubble_hint),
             onClick = onBubbleClick,
         )
         HorizontalDivider()
@@ -226,6 +241,7 @@ internal fun SettingsScreen(
 private fun SettingsRow(
     @StringRes title: Int,
     value: String? = null,
+    description: String? = null,
     onClick: (() -> Unit)?,
 ) {
     val clickModifier = if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier
@@ -238,16 +254,22 @@ private fun SettingsRow(
                 .then(clickModifier)
                 .padding(horizontal = 16.dp),
     ) {
-        Text(
-            text = stringResource(title),
-            style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.weight(1f),
-        )
+        Column(modifier = Modifier.weight(1f).padding(vertical = if (description != null) 8.dp else 0.dp)) {
+            Text(text = stringResource(title), style = MaterialTheme.typography.bodyLarge)
+            if (description != null) {
+                Text(
+                    text = description,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
         if (value != null) {
             Text(
                 text = value,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 16.dp),
             )
         }
     }
