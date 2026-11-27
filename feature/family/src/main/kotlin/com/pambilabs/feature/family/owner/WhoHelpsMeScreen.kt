@@ -1,7 +1,9 @@
 package com.pambilabs.feature.family.owner
 
 import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -11,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
@@ -22,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -37,22 +41,35 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pambilabs.core.data.family.FamilyLink
 import com.pambilabs.core.data.family.FamilyScopes
 import com.pambilabs.core.data.family.LinkState
+import com.pambilabs.core.designsystem.PambiBrandAvatar
 import com.pambilabs.core.designsystem.PambiIcons
 import com.pambilabs.core.designsystem.PambiSimpleTheme
 import com.pambilabs.core.designsystem.SimpleButton
 import com.pambilabs.core.designsystem.SimpleButtonTone
 import com.pambilabs.core.designsystem.SimpleCard
+import com.pambilabs.core.designsystem.SimpleDivider
+import com.pambilabs.core.designsystem.SimpleGroup
+import com.pambilabs.core.designsystem.SimpleIconCircle
+import com.pambilabs.core.designsystem.SimpleNote
+import com.pambilabs.core.designsystem.SimpleScreen
+import com.pambilabs.core.designsystem.SimpleSectionLabel
 import com.pambilabs.core.designsystem.SimpleSwitchRow
+import com.pambilabs.core.designsystem.SimpleTone
 import com.pambilabs.core.designsystem.SimpleTopBar
+import com.pambilabs.core.designsystem.simpleToneColor
+import com.pambilabs.feature.family.Busy
+import com.pambilabs.feature.family.EmptyState
 import com.pambilabs.feature.family.Helplines
 import com.pambilabs.feature.family.R
+import com.pambilabs.feature.family.ScopeChecklist
 import com.pambilabs.feature.family.SignPrompt
 import com.pambilabs.feature.family.accessLine
 import com.pambilabs.feature.family.asString
 import com.pambilabs.feature.family.displayName
-import com.pambilabs.feature.family.link.Busy
 import com.pambilabs.feature.family.rememberDateFormat
 import com.pambilabs.feature.family.rememberDateTimeFormat
+import com.pambilabs.feature.family.scopeIcon
+import com.pambilabs.feature.family.scopeItem
 import com.pambilabs.feature.family.scopeLine
 
 /** What the screen does with a helper; the prompt is made by the route, which has the activity. */
@@ -116,55 +133,55 @@ internal fun WhoHelpsMeScreen(
     actions: WhoHelpsMeActions,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier = modifier.fillMaxSize()) {
-        SimpleTopBar(
-            title = stringResource(R.string.who_title),
-            backLabel = stringResource(R.string.family_back),
-            onBack = actions.onBack,
-        )
-        Column(
-            verticalArrangement = Arrangement.spacedBy(20.dp),
-            modifier =
-                Modifier
-                    .weight(1f)
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp, vertical = 8.dp),
-        ) {
-            state.problem?.let {
-                SimpleCard(accent = true, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive }) {
-                    Text(it.asString(), style = MaterialTheme.typography.bodyLarge)
-                }
-            }
-            when {
-                state.loading -> {
-                    Busy(stringResource(R.string.family_loading))
-                }
-
-                state.helpers.isEmpty() -> {
-                    Text(
-                        stringResource(R.string.who_none),
-                        style = MaterialTheme.typography.bodyLarge,
-                    )
-                }
-
-                else -> {
-                    state.helpers.forEach { HelperCard(it, state, actions) }
-                }
-            }
-            SimpleButton(
-                stringResource(R.string.who_add),
-                onClick = actions.onAddHelper,
-                tone = SimpleButtonTone.Neutral,
-                icon = PambiIcons.PersonAdd,
+    SimpleScreen(
+        modifier = modifier,
+        top = {
+            SimpleTopBar(
+                title = stringResource(R.string.who_title),
+                backLabel = stringResource(R.string.family_back),
+                onBack = actions.onBack,
             )
-            Text(stringResource(R.string.who_stop_any_time), style = MaterialTheme.typography.bodyMedium)
-            Helplines(modifier = Modifier.padding(bottom = 24.dp))
+        },
+        contentSpacing = 24.dp,
+    ) {
+        state.problem?.let {
+            SimpleNote(
+                it.asString(),
+                icon = PambiIcons.Warning,
+                tone = SimpleTone.Danger,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive },
+            )
         }
+        when {
+            state.loading -> {
+                Busy(stringResource(R.string.family_loading), icon = PambiIcons.Family)
+            }
+
+            state.helpers.isEmpty() -> {
+                EmptyState(stringResource(R.string.who_none), icon = PambiIcons.Family)
+            }
+
+            else -> {
+                state.helpers.forEach { HelperSection(it, state, actions) }
+            }
+        }
+        SimpleButton(
+            stringResource(R.string.who_add),
+            onClick = actions.onAddHelper,
+            tone = SimpleButtonTone.Neutral,
+            icon = PambiIcons.PersonAdd,
+        )
+        Text(
+            stringResource(R.string.who_stop_any_time),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Helplines()
     }
 }
 
 @Composable
-private fun HelperCard(
+private fun HelperSection(
     link: FamilyLink,
     state: WhoHelpsMeUiState,
     actions: WhoHelpsMeActions,
@@ -173,66 +190,77 @@ private fun HelperCard(
     val busy = state.busy == link.id
     val date = rememberDateFormat()
     val dateTime = rememberDateTimeFormat()
-    SimpleCard {
-        Text(name, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
-        link.other.phoneLast4?.let {
-            Text(stringResource(R.string.who_phone_ending, it), style = MaterialTheme.typography.bodyMedium)
+    val status =
+        when (link.state) {
+            LinkState.Active -> {
+                link.acceptedAt?.let { stringResource(R.string.who_since, date(it)) }
+                    ?: stringResource(R.string.who_active)
+            }
+
+            LinkState.Pending -> {
+                stringResource(R.string.who_pending)
+            }
+
+            LinkState.CoolingOff -> {
+                if (link.confirmDue(state.now)) {
+                    stringResource(R.string.who_confirm_due, name)
+                } else {
+                    link.coolingUntil?.let { stringResource(R.string.who_cooling_until, name, date(it)) }
+                        ?: stringResource(R.string.who_cooling, name)
+                }
+            }
+
+            else -> {
+                stringResource(R.string.who_pending)
+            }
         }
-        Text(
-            text =
-                when (link.state) {
-                    LinkState.Active -> {
-                        link.acceptedAt?.let { stringResource(R.string.who_since, date(it)) }
-                            ?: stringResource(R.string.who_active)
-                    }
-
-                    LinkState.Pending -> {
-                        stringResource(R.string.who_pending)
-                    }
-
-                    LinkState.CoolingOff -> {
-                        if (link.confirmDue(state.now)) {
-                            stringResource(R.string.who_confirm_due, name)
-                        } else {
-                            link.coolingUntil?.let { stringResource(R.string.who_cooling_until, name, date(it)) }
-                                ?: stringResource(R.string.who_cooling, name)
-                        }
-                    }
-
-                    else -> {
-                        stringResource(R.string.who_pending)
-                    }
-                },
-            style = MaterialTheme.typography.bodyLarge,
-        )
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.semantics(mergeDescendants = true) {}) {
+            PambiBrandAvatar(name, 64.dp)
+            Column(modifier = Modifier.weight(1f).padding(start = 16.dp)) {
+                Text(name, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
+                link.other.phoneLast4?.let {
+                    Text(
+                        stringResource(R.string.who_phone_ending, it),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+        StatusLine(status, if (link.state == LinkState.Active) SimpleTone.Safe else SimpleTone.Caution)
 
         if (link.undoOpen(state.now)) {
-            SimpleCard(accent = true) {
+            SimpleCard {
                 Text(stringResource(R.string.simple_undo_title, name), style = MaterialTheme.typography.bodyLarge)
                 SimpleButton(
                     stringResource(R.string.simple_undo_keep),
                     onClick = { actions.onKeep(link) },
                     enabled = !busy,
+                    tone = SimpleButtonTone.Neutral,
+                    icon = PambiIcons.Check,
                 )
                 SimpleButton(
                     stringResource(R.string.simple_undo_remove, name),
                     onClick = { actions.onRemove(link) },
                     enabled = !busy,
-                    tone = SimpleButtonTone.Neutral,
+                    tone = SimpleButtonTone.Quiet,
                 )
             }
         }
         if (link.reconsentIsDue(state.now)) {
-            SimpleCard(accent = true) {
+            SimpleCard(tone = SimpleTone.Caution) {
                 Text(stringResource(R.string.who_reconsent, name), style = MaterialTheme.typography.bodyLarge)
-                SimpleButton(stringResource(R.string.who_reconsent_keep), onClick = {
-                    actions.onReconsent(link, true)
-                }, enabled = !busy)
+                SimpleButton(
+                    stringResource(R.string.who_reconsent_keep),
+                    onClick = { actions.onReconsent(link, true) },
+                    enabled = !busy,
+                )
                 SimpleButton(
                     stringResource(R.string.who_reconsent_stop, name),
                     onClick = { actions.onReconsent(link, false) },
                     enabled = !busy,
-                    tone = SimpleButtonTone.Neutral,
+                    tone = SimpleButtonTone.Quiet,
                 )
             }
         }
@@ -247,78 +275,85 @@ private fun HelperCard(
         }
 
         state.requestsFor(link).forEach { scope ->
-            val line = scopeLine(scope, name) ?: return@forEach
-            SimpleCard(accent = true) {
+            val item = scopeItem(scope, name) ?: return@forEach
+            SimpleCard {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    SimpleIconCircle(scopeIcon(scope), tone = SimpleTone.Accent)
+                    Text(
+                        stringResource(R.string.who_request_short, name, item.title.asString()),
+                        style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier.padding(start = 16.dp),
+                    )
+                }
                 Text(
-                    stringResource(R.string.who_request, name, line.asString()),
-                    style = MaterialTheme.typography.bodyLarge,
+                    item.detail.asString(),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 SimpleButton(
                     stringResource(R.string.who_request_allow),
                     onClick = { actions.onAllow(link, scope) },
                     enabled = !busy,
+                    tone = SimpleButtonTone.Neutral,
+                    icon = PambiIcons.Check,
                 )
                 SimpleButton(
                     stringResource(R.string.who_request_ignore),
                     onClick = { actions.onIgnore(link, scope) },
-                    tone = SimpleButtonTone.Neutral,
+                    tone = SimpleButtonTone.Quiet,
                 )
             }
         }
 
         if (link.state == LinkState.Active) {
-            Text(
-                stringResource(R.string.who_sees, name),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(top = 8.dp).semantics { heading() },
+            SimpleSectionLabel(stringResource(R.string.who_sees, name), modifier = Modifier.padding(top = 8.dp))
+            ScopeChecklist(
+                scopes = FamilyScopes.ORDER,
+                checked = link.scopes,
+                helper = name,
+                enabled = !busy,
+                onToggle = { scope, on -> actions.onToggle(link, scope, on) },
             )
-            FamilyScopes.ORDER.forEach { scope ->
-                val line = scopeLine(scope, name) ?: return@forEach
-                val notYet = scope in FamilyScopes.NOT_YET
-                SimpleSwitchRow(
-                    title = line.asString(),
-                    detail = if (notYet) stringResource(R.string.link_scope_not_yet) else null,
-                    checked = scope in link.scopes,
-                    enabled = !busy && !notYet,
-                    onCheckedChange = { actions.onToggle(link, scope, it) },
-                )
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            }
-            SimpleSwitchRow(
-                title = scopeLine(FamilyScopes.SOS, name)!!.asString(),
-                detail = stringResource(R.string.link_scope_always),
-                checked = true,
-                enabled = false,
-                onCheckedChange = {},
+            SimpleNote(
+                stringResource(R.string.who_widen_note),
+                icon = PambiIcons.Lock,
+                tinted = false,
             )
-            Text(stringResource(R.string.who_widen_note), style = MaterialTheme.typography.bodyMedium)
 
-            Text(
-                stringResource(R.string.who_looked_title, name),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(top = 8.dp).semantics { heading() },
-            )
+            SimpleSectionLabel(stringResource(R.string.who_looked_title, name), modifier = Modifier.padding(top = 8.dp))
             val entries = state.access[link.id].orEmpty().take(MAX_ACCESS)
             if (entries.isEmpty()) {
-                Text(stringResource(R.string.who_looked_none), style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    stringResource(R.string.who_looked_none),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 4.dp),
+                )
             } else {
-                entries.forEach { e ->
-                    Row(verticalAlignment = Alignment.Top) {
-                        Icon(
-                            PambiIcons.Eye,
-                            contentDescription = null,
-                            modifier = Modifier.padding(top = 4.dp).size(22.dp),
-                        )
-                        Column(modifier = Modifier.padding(start = 12.dp)) {
-                            Text(accessLine(e).asString(), style = MaterialTheme.typography.bodyMedium)
-                            e.at?.let {
-                                Text(
-                                    dateTime(it),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
+                SimpleGroup {
+                    entries.forEachIndexed { i, e ->
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 72.dp)
+                                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                                    .semantics(mergeDescendants = true) {},
+                        ) {
+                            SimpleIconCircle(PambiIcons.Eye)
+                            Column(modifier = Modifier.padding(start = 16.dp)) {
+                                Text(accessLine(e).asString(), style = MaterialTheme.typography.bodyLarge)
+                                e.at?.let {
+                                    Text(
+                                        dateTime(it),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
                             }
                         }
+                        if (i < entries.lastIndex) SimpleDivider()
                     }
                 }
             }
@@ -331,8 +366,26 @@ private fun HelperCard(
             },
             onClick = { actions.onRemove(link) },
             enabled = !busy,
-            tone = SimpleButtonTone.Neutral,
+            tone = SimpleButtonTone.Danger,
+            icon = PambiIcons.Close,
         )
+    }
+}
+
+/** A status phrase with a small coloured dot; the words carry the meaning, the dot only echoes it. */
+@Composable
+private fun StatusLine(
+    text: String,
+    tone: SimpleTone,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 4.dp)) {
+        Box(
+            Modifier
+                .size(10.dp)
+                .clip(CircleShape)
+                .background(simpleToneColor(tone)),
+        )
+        Text(text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = 12.dp))
     }
 }
 

@@ -138,6 +138,61 @@ fun scopeLine(
         else -> null
     }
 
+/**
+ * A scope as one checklist row for the owner: a short [title] and one plain [detail] line about [helper]. Null for a
+ * scope the app cannot explain.
+ */
+data class ScopeItem(
+    val title: UiText,
+    val detail: UiText,
+)
+
+fun scopeItem(
+    scope: String,
+    helper: String,
+): ScopeItem? =
+    when (scope) {
+        FamilyScopes.DIGEST -> {
+            ScopeItem(text(R.string.scope_digest_title), text(R.string.scope_digest_detail))
+        }
+
+        FamilyScopes.ALERTS_SCAM -> {
+            ScopeItem(text(R.string.scope_scam_title), text(R.string.scope_scam_detail))
+        }
+
+        FamilyScopes.ALERTS_TASK_FAILED -> {
+            ScopeItem(text(R.string.scope_failed_title), text(R.string.scope_failed_detail))
+        }
+
+        FamilyScopes.ALERTS_HELP -> {
+            ScopeItem(text(R.string.scope_help_title), text(R.string.scope_help_detail, helper))
+        }
+
+        FamilyScopes.SUGGEST -> {
+            ScopeItem(text(R.string.scope_suggest_title), text(R.string.scope_suggest_detail))
+        }
+
+        FamilyScopes.TASK_DETAILS -> {
+            ScopeItem(text(R.string.scope_details_title), text(R.string.scope_details_detail))
+        }
+
+        FamilyScopes.INACTIVITY -> {
+            ScopeItem(text(R.string.scope_inactivity_title), text(R.string.scope_inactivity_detail))
+        }
+
+        FamilyScopes.SHARE_ADDRESSES -> {
+            ScopeItem(text(R.string.scope_addresses_title), text(R.string.scope_addresses_detail))
+        }
+
+        FamilyScopes.SOS -> {
+            ScopeItem(text(R.string.scope_sos_title), text(R.string.link_scope_always))
+        }
+
+        else -> {
+            null
+        }
+    }
+
 /** The same scope as the helper reads it ("What Papa shares with you"). */
 fun scopeLineForHelper(
     scope: String,
@@ -291,6 +346,41 @@ fun digestLine(
 
         DigestItem.Inactive -> {
             DigestLine(title = text(R.string.family_digest_inactive, parent), detail = null, tone = LineTone.Calm)
+        }
+    }
+
+/** The day at a glance for the helper's "Today" card: counts only, each shown as a chip when above zero. */
+data class DigestSummary(
+    val done: Int = 0,
+    val waiting: Int = 0,
+    val failed: Int = 0,
+    val scams: Int = 0,
+    val helpOpen: Int = 0,
+)
+
+fun digestSummary(items: List<DigestItem>): DigestSummary =
+    items.fold(DigestSummary()) { acc, item ->
+        when (item) {
+            is DigestItem.Task -> {
+                when (item.state) {
+                    FamilyTaskState.Succeeded -> acc.copy(done = acc.done + 1)
+                    FamilyTaskState.Failed -> acc.copy(failed = acc.failed + 1)
+                    FamilyTaskState.WaitingApproval, FamilyTaskState.WaitingUser -> acc.copy(waiting = acc.waiting + 1)
+                    else -> acc
+                }
+            }
+
+            is DigestItem.Scam -> {
+                acc.copy(scams = acc.scams + item.count)
+            }
+
+            is DigestItem.Help -> {
+                acc.copy(helpOpen = acc.helpOpen + (item.count - item.answered).coerceAtLeast(0))
+            }
+
+            DigestItem.Inactive -> {
+                acc
+            }
         }
     }
 

@@ -4,18 +4,21 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -33,14 +36,18 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.pambilabs.core.data.family.FamilyLimits
 import com.pambilabs.core.data.routines.RoutineLimits
 import com.pambilabs.core.designsystem.PambiFilterPill
 import com.pambilabs.core.designsystem.PambiIcons
-import com.pambilabs.core.designsystem.PambiInfoNote
+import com.pambilabs.core.designsystem.SimpleTone
+import com.pambilabs.core.designsystem.simpleToneColor
+import com.pambilabs.feature.family.FamilyNote
 import com.pambilabs.feature.family.R
+import com.pambilabs.feature.family.SectionLabel
 import com.pambilabs.feature.family.asString
 import com.pambilabs.feature.family.scheduleText
 import java.time.DayOfWeek
@@ -82,7 +89,11 @@ internal fun SuggestForm(
         verticalArrangement = Arrangement.spacedBy(14.dp),
         modifier = Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp),
     ) {
-        Text(stringResource(R.string.suggest_sheet_title, parent), style = MaterialTheme.typography.headlineSmall)
+        Text(
+            stringResource(R.string.suggest_sheet_title, parent),
+            style = MaterialTheme.typography.headlineMedium,
+            modifier = Modifier.semantics { heading() },
+        )
         OutlinedTextField(
             value = draft.title,
             onValueChange = { onChange(draft.copy(title = it)) },
@@ -103,7 +114,7 @@ internal fun SuggestForm(
             },
             modifier = Modifier.fillMaxWidth(),
         )
-        Text(stringResource(R.string.suggest_sheet_how_often), style = MaterialTheme.typography.titleMedium)
+        SectionLabel(stringResource(R.string.suggest_sheet_how_often))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SuggestKind.entries.forEach { kind ->
                 PambiFilterPill(
@@ -138,36 +149,58 @@ internal fun SuggestForm(
             val earlier = stringResource(R.string.suggest_day_earlier)
             val later = stringResource(R.string.suggest_day_later)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                OutlinedButton(
+                FilledTonalButton(
                     onClick = { onChange(draft.copy(dayOfMonth = (draft.dayOfMonth - 1).coerceAtLeast(1))) },
-                    modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = earlier },
-                ) { Text(stringResource(R.string.suggest_minus)) }
+                    modifier = Modifier.size(48.dp).semantics { contentDescription = earlier },
+                    contentPadding = PaddingValues(0.dp),
+                ) { Text(stringResource(R.string.suggest_minus), style = MaterialTheme.typography.titleLarge) }
                 Text(
                     stringResource(R.string.suggest_day_of_month, draft.dayOfMonth),
                     style = MaterialTheme.typography.bodyLarge,
                     modifier = Modifier.padding(horizontal = 16.dp),
                 )
-                OutlinedButton(
+                FilledTonalButton(
                     onClick = {
                         val next = (draft.dayOfMonth + 1).coerceAtMost(RoutineLimits.MAX_DAY_OF_MONTH)
                         onChange(draft.copy(dayOfMonth = next))
                     },
-                    modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = later },
-                ) { Text(stringResource(R.string.suggest_plus)) }
+                    modifier = Modifier.size(48.dp).semantics { contentDescription = later },
+                    contentPadding = PaddingValues(0.dp),
+                ) { Text(stringResource(R.string.suggest_plus), style = MaterialTheme.typography.titleLarge) }
             }
         }
         if (draft.kind != SuggestKind.JustOnce) {
-            OutlinedButton(onClick = { pickingTime = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+            FilledTonalButton(
+                onClick = { pickingTime = true },
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) {
+                Icon(PambiIcons.Schedule, contentDescription = null, modifier = Modifier.size(18.dp))
                 Text(
                     stringResource(
                         R.string.suggest_time,
                         DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale).format(draft.time),
                     ),
+                    modifier = Modifier.padding(start = 8.dp),
                 )
             }
         }
-        draft.schedule()?.let { PambiInfoNote(scheduleText(it, locale).asString(), icon = PambiIcons.Repeat) }
-        PambiInfoNote(stringResource(R.string.suggest_preview, parent), accent = true, icon = PambiIcons.Shield)
+        draft.schedule()?.let {
+            FamilyNote(scheduleText(it, locale).asString(), PambiIcons.Repeat, SimpleTone.Neutral)
+        }
+        Row(verticalAlignment = Alignment.Top, modifier = Modifier.padding(horizontal = 4.dp)) {
+            Icon(
+                PambiIcons.Lock,
+                contentDescription = null,
+                tint = simpleToneColor(SimpleTone.Safe),
+                modifier = Modifier.padding(top = 1.dp).size(18.dp),
+            )
+            Text(
+                stringResource(R.string.suggest_preview, parent),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 10.dp),
+            )
+        }
         draft.problem?.let {
             Text(it.asString(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
         }
