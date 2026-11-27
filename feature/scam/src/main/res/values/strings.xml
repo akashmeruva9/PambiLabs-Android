@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Shown in the Android share sheet next to Pambi's icon. -->
+    <string name="scam_share_label">Is this a scam?</string>
+
+    <string name="scam_title">Is this a scam?</string>
+    <string name="scam_subtitle">Share or paste a message, link or screenshot. Pambi checks it and tells you what to do.</string>
+    <string name="scam_back">Back</string>
+    <string name="scam_input_label">The message or link</string>
+    <string name="scam_input_hint">Paste the SMS, WhatsApp message or link here</string>
+    <string name="scam_add_screenshot">Add a screenshot</string>
+    <string name="scam_screenshot_added">Screenshot added</string>
+    <string name="scam_screenshot_reading">Reading the screenshot…</string>
+    <string name="scam_remove_screenshot">Remove the screenshot</string>
+    <string name="scam_check">Check it</string>
+    <string name="scam_call_hint">Got a call? Tell Pambi about it in the chat, by voice or text.</string>
+    <string name="scam_call_open_chat">Tell Pambi about a call</string>
+    <string name="scam_privacy_note">Pambi only sees what you share here. It does not read your SMS or calls, and it does not keep the message.</string>
+
+    <string name="scam_checking">Pambi is checking this message…</string>
+    <string name="scam_checking_step_links">Looking at links and numbers</string>
+    <string name="scam_checking_step_patterns">Comparing with known scams in India</string>
+    <string name="scam_checking_step_advice">Choosing what you should do</string>
+
+    <!-- Verdicts: calibrated, never "safe". -->
+    <string name="scam_verdict_likely">This looks like a scam</string>
+    <string name="scam_verdict_suspicious">This has warning signs</string>
+    <string name="scam_verdict_no_signs">No known scam signs found</string>
+    <string name="scam_type_line">Matches: %1$s</string>
+
+    <string name="scam_type_digital_arrest">Fake police or “digital arrest”</string>
+    <string name="scam_type_courier_customs">Fake courier or customs parcel</string>
+    <string name="scam_type_kyc_bank_update">Fake bank or KYC update</string>
+    <string name="scam_type_utility_disconnection">Fake electricity or gas cut-off</string>
+    <string name="scam_type_upi_collect_qr">UPI “receive money” trick</string>
+    <string name="scam_type_investment_trading">Fake investment or trading</string>
+    <string name="scam_type_task_job">Fake part-time job</string>
+    <string name="scam_type_loan_app">Fake instant loan</string>
+    <string name="scam_type_lottery_prize_refund">Fake prize, lottery or refund</string>
+    <string name="scam_type_impersonation_family">Someone pretending to be family</string>
+    <string name="scam_type_fake_support">Fake customer care</string>
+    <string name="scam_type_sim_telecom">Fake SIM or TRAI blocking</string>
+    <string name="scam_type_sextortion">Blackmail</string>
+    <string name="scam_type_phishing_link">A link that steals your login</string>
+    <string name="scam_type_apk_malware">A harmful app file</string>
+    <string name="scam_type_other">A known scam pattern</string>
+
+    <string name="scam_listen">Listen</string>
+    <string name="scam_stop_listening">Stop</string>
+    <string name="scam_why">Why</string>
+    <string name="scam_what_to_do">What to do now</string>
+    <string name="scam_checked">What Pambi checked</string>
+    <string name="scam_checked_links">Links: %1$s</string>
+    <string name="scam_checked_numbers">Numbers: %1$s</string>
+    <string name="scam_checked_upi">UPI IDs: %1$s</string>
+    <string name="scam_degraded">Pambi could not check this fully right now, so treat it with extra care.</string>
+    <string name="scam_check_another">Check another message</string>
+    <string name="scam_opens_dialer">Opens your phone’s dialler. You press call.</string>
+    <string name="scam_opens_website">Opens the official website</string>
+
+    <string name="scam_block_title">How to block this number</string>
+    <string name="scam_block_phone">In the Phone or Messages app: open the number, tap the menu (⋮) and choose Block or Block and report spam.</string>
+    <string name="scam_block_whatsapp">In WhatsApp: open the chat, tap the name at the top, scroll down and tap Block, then Report.</string>
+    <string name="scam_block_report">Then report it on Sanchar Saathi (Chakshu), so the number can be stopped for others too.</string>
+    <string name="scam_block_close">Close</string>
+
+    <string name="scam_error_network">No internet connection. Your message is still here; try again when you are back online.</string>
+    <string name="scam_error_too_many">You have checked a lot of messages recently. Please try again in a little while.</string>
+    <string name="scam_error_too_large">That is too long to check. Share a shorter part of the message or a smaller screenshot.</string>
+    <string name="scam_error_bad_image">Pambi could not read that picture. Share the message text instead, or try another screenshot.</string>
+    <string name="scam_error_server">Pambi could not check this just now. Please try again.</string>
+    <string name="scam_error_signed_out">Sign in to Pambi first, then share the message again.</string>
+    <string name="scam_error_general_rule">Until then: banks, police and government never ask for OTP, PIN or money on a call.</string>
+    <string name="scam_try_again">Try again</string>
+    <string name="scam_edit_message">Change the message</string>
+    <string name="scam_open_pambi">Open Pambi</string>
+    <string name="scam_cannot_open">No app on this phone can open that.</string>
+</resources>

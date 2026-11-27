@@ -62,7 +62,7 @@ internal data class ScreenAnswerDto(
     val guide: GuideDto? = null,
     val caution: CautionDto? = null,
     val handoff: HandoffDto? = null,
-    val scam: ScamDto? = null,
+    val scam: ScreenScamDto? = null,
 )
 
 @Serializable
@@ -117,23 +117,23 @@ internal data class HandoffDto(
 )
 
 @Serializable
-internal data class ScamDto(
+internal data class ScreenScamDto(
     val available: Boolean? = null,
     val verdict: String? = null,
     @SerialName("scam_type") val scamType: String? = null,
-    val reasons: List<ScamReasonDto> = emptyList(),
-    val actions: List<ScamActionDto> = emptyList(),
+    val reasons: List<ScreenScamReasonDto> = emptyList(),
+    val actions: List<ScreenScamActionDto> = emptyList(),
     val degraded: Boolean? = null,
 )
 
 @Serializable
-internal data class ScamReasonDto(
+internal data class ScreenScamReasonDto(
     val code: String? = null,
     val text: String? = null,
 )
 
 @Serializable
-internal data class ScamActionDto(
+internal data class ScreenScamActionDto(
     val id: String? = null,
     val kind: String? = null,
     val label: String? = null,

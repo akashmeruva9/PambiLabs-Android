@@ -112,6 +112,9 @@ internal abstract class NetworkModule {
         @Provides
         fun provideScreenApi(api: OkHttpPambiApi): ScreenApi = api
 
+        @Provides
+        fun provideScamApi(api: OkHttpPambiApi): ScamApi = api
+
         private const val CONNECT_SECONDS = 15L
         private const val READ_SECONDS = 30L
     }

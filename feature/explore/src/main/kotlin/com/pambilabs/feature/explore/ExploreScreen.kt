@@ -51,19 +51,21 @@ import java.time.ZoneId
 /**
  * The Explore tab, in two halves: the user's routines (each one tap to run) with suggestions for new ones, and
  * Discover, everything Pambi can do. [onTry] opens a new chat with a request typed in (the user decides whether to
- * send it); [onOpenChat] opens a chat.
+ * send it); [onOpenChat] opens a chat; [onCheckScam] opens Scam Shield, listed at the top of Discover.
  */
 @Composable
 fun ExploreRoute(
     onTry: (prompt: String) -> Unit,
     onOpenChat: (chatId: String) -> Unit,
     modifier: Modifier = Modifier,
+    onCheckScam: () -> Unit = {},
     viewModel: ExploreViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     // Read the routines each time the tab is shown or the app comes back to it: runs change their status.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
-    val actions = remember(viewModel) { ExploreActions.from(viewModel, onTry, onOpenChat) }
+    val actions =
+        remember(viewModel) { ExploreActions.from(viewModel, onTry, onOpenChat).copy(onCheckScam = onCheckScam) }
     ExploreScreen(state = state, actions = actions, modifier = modifier)
 }
 
@@ -96,6 +98,8 @@ internal data class ExploreActions(
     val onDeleteConfirmed: () -> Unit,
     val onDeleteDismissed: () -> Unit,
     val onMessageShown: () -> Unit,
+    /** Opens Scam Shield ("Is this a scam?"). */
+    val onCheckScam: () -> Unit = {},
 ) {
     companion object {
         fun from(

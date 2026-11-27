@@ -93,6 +93,25 @@
                 <data android:mimeType="image/*" />
             </intent-filter>
         </activity-alias>
+        <!-- Scam Shield: "Is this a scam?" in the share sheet, for text, links and screenshots. Pambi sees only
+             what the user shares; there is no SMS, call log or notification access. -->
+        <activity
+            android:name="com.pambilabs.feature.scam.ScamShareActivity"
+            android:exported="true"
+            android:label="@string/scam_share_label"
+            android:theme="@style/Theme.Pambi"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
+        </activity>
 
         <!-- Lets AppCompat persist the per-app language on API < 33. -->
         <service

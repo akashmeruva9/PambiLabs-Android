@@ -2,11 +2,11 @@ package com.pambilabs.core.data.screen
 
 import com.pambilabs.core.data.network.ApiResult
 import com.pambilabs.core.data.network.PambiApi
-import com.pambilabs.core.data.network.ScamActionDto
-import com.pambilabs.core.data.network.ScamDto
 import com.pambilabs.core.data.network.ScreenAnswerDto
 import com.pambilabs.core.data.network.ScreenApi
 import com.pambilabs.core.data.network.ScreenMetaBody
+import com.pambilabs.core.data.network.ScreenScamActionDto
+import com.pambilabs.core.data.network.ScreenScamDto
 import com.pambilabs.core.data.network.ScreenSizeDto
 import com.pambilabs.core.data.network.StepGuideDto
 import java.net.URI
@@ -176,7 +176,7 @@ private fun cautionKindOf(value: String?): CautionKind =
         else -> CautionKind.Other
     }
 
-private fun ScamDto.toScam(): ScamCheck =
+private fun ScreenScamDto.toScam(): ScamCheck =
     ScamCheck(
         available = available ?: false,
         verdict =
@@ -200,7 +200,7 @@ private fun ScamDto.toScam(): ScamCheck =
         degraded = degraded ?: false,
     )
 
-private fun ScamActionDto.toAction(): ScamAction? {
+private fun ScreenScamActionDto.toAction(): ScamAction? {
     val words = label?.trim().orEmpty()
     if (words.isEmpty()) return null
     val k =

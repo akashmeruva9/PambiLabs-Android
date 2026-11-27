@@ -54,6 +54,9 @@ internal fun LazyListScope.discoverTab(
         )
     }
     item(key = "discover-filters") { CategoryFilters(state.category, actions.onCategory) }
+    if (state.category == null && scamMatches(state.catalogueQuery, SCAM_KEYWORDS)) {
+        item(key = "discover-safety") { SafetySection(actions.onCheckScam) }
+    }
     item(key = "discover-sections") {
         val context = LocalContext.current
         val sections = discoverSections(state.today, state.category, state.catalogueQuery, context::getString)
@@ -269,6 +272,34 @@ internal fun WorkflowSheet(
                     )
                 }
             }
+        }
+    }
+}
+
+/** Words that find Scam Shield in the Discover search, besides its title. */
+private const val SCAM_KEYWORDS = "scam fraud fake spam otp safe safety cyber"
+
+private fun scamMatches(
+    query: String,
+    keywords: String,
+): Boolean {
+    val q = query.trim().lowercase()
+    return q.isEmpty() || keywords.split(' ').any { it.startsWith(q) || q.contains(it) }
+}
+
+/** Scam Shield: check a message, link or screenshot before clicking or paying. Always first in Discover. */
+@Composable
+private fun SafetySection(onCheckScam: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        PambiSectionHeader(stringResource(R.string.explore_group_safety))
+        PambiGroupedCard {
+            PambiListRow(
+                title = stringResource(R.string.explore_scam_title),
+                subtitle = stringResource(R.string.explore_scam_subtitle),
+                onClick = onCheckScam,
+                leading = { PambiIconAvatar(ExploreIcons.Shield, size = 40.dp, accent = true) },
+                last = true,
+            )
         }
     }
 }

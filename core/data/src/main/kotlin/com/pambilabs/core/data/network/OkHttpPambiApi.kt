@@ -49,6 +49,7 @@ internal class OkHttpPambiApi(
     ConnectionsApi,
     BillsApi,
     RoutinesApi,
+    ScamApi,
     ScreenApi {
     private val refreshLock = Mutex()
 
@@ -450,6 +451,14 @@ internal class OkHttpPambiApi(
         signedIn { token ->
             post("v1/me/consents/withdraw", json.encode(WithdrawBody.serializer(), WithdrawBody(types)), token)
         }.discard()
+
+    override suspend fun checkScam(
+        idempotencyKey: String,
+        body: ScamCheckBody,
+    ): ApiResult<ScamCheckDto> =
+        signedIn { token ->
+            post("v1/scam/check", json.encode(ScamCheckBody.serializer(), body), token, idempotencyKey)
+        }.parse(ScamCheckDto.serializer())
 
     override fun stream(lastEventId: String?): Flow<SseEvent> =
         flow {
