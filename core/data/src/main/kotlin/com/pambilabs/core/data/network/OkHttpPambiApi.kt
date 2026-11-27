@@ -50,7 +50,8 @@ internal class OkHttpPambiApi(
     BillsApi,
     RoutinesApi,
     ScamApi,
-    ScreenApi {
+    ScreenApi,
+    HealthApi {
     private val refreshLock = Mutex()
 
     override suspend fun requestOtp(phoneE164: String): ApiResult<Unit> =
@@ -167,35 +168,7 @@ internal class OkHttpPambiApi(
         }.discard()
 
     override suspend fun spokenReply(id: String): ApiResult<SpokenAudio> =
-        when (val r = signedIn { token -> get("v1/audio/$id", token) }) {
-            is ApiResult.Ok -> {
-                r.value.use { response ->
-                    try {
-                        val type =
-                            response
-                                .header("Content-Type")
-                                ?.substringBefore(";")
-                                ?.trim()
-                                .orEmpty()
-                        ApiResult.Ok(SpokenAudio(response.body.bytes(), type.ifEmpty { "audio/wav" }))
-                    } catch (_: IOException) {
-                        ApiResult.Offline
-                    }
-                }
-            }
-
-            is ApiResult.Failure -> {
-                r
-            }
-
-            ApiResult.Offline -> {
-                ApiResult.Offline
-            }
-
-            ApiResult.SignedOut -> {
-                ApiResult.SignedOut
-            }
-        }
+        signedIn { token -> get("v1/audio/$id", token) }.audio()
 
     override suspend fun latestTask(chat: String): ApiResult<TaskDto?> =
         when (val r = signedIn { token -> get("v1/tasks/latest", token, chat) }.parse(TaskDto.serializer())) {
@@ -460,6 +433,106 @@ internal class OkHttpPambiApi(
             post("v1/scam/check", json.encode(ScamCheckBody.serializer(), body), token, idempotencyKey)
         }.parse(ScamCheckDto.serializer())
 
+    // --- health (docs/app-api.md, "Health: prescriptions, medicine reminders, emergency") ---
+
+    override suspend fun health(): ApiResult<HealthDto> =
+        signedIn { token -> get("v1/me/health", token) }.parse(HealthDto.serializer())
+
+    override suspend fun giveHealthConsent(version: String): ApiResult<Unit> =
+        recordConsents(listOf(HEALTH_CONSENT), version)
+
+    override suspend fun withdrawHealthConsent(): ApiResult<Unit> =
+        signedIn { token ->
+            authorized(urlOf("v1", "me", "consents", HEALTH_CONSENT), token).delete().build()
+        }.discard()
+
+    override suspend fun prescriptions(): ApiResult<List<PrescriptionSummaryDto>> =
+        signedIn { token -> get("v1/me/prescriptions", token) }
+            .parse(PrescriptionsDto.serializer())
+            .map { it.prescriptions }
+
+    override suspend fun addPrescription(
+        idempotencyKey: String,
+        fileId: String,
+    ): ApiResult<NewPrescriptionDto> =
+        signedIn { token ->
+            post(
+                "v1/me/prescriptions",
+                json.encode(NewPrescriptionBody.serializer(), NewPrescriptionBody(fileId)),
+                token,
+                idempotencyKey,
+            )
+        }.parse(NewPrescriptionDto.serializer())
+
+    override suspend fun prescription(id: String): ApiResult<PrescriptionDto> =
+        signedIn { token -> authorized(urlOf("v1", "me", "prescriptions", id), token).get().build() }
+            .parse(PrescriptionDto.serializer())
+
+    override suspend fun savePrescription(
+        id: String,
+        body: PrescriptionLinesBody,
+    ): ApiResult<PrescriptionDto> =
+        signedIn { token ->
+            authorized(urlOf("v1", "me", "prescriptions", id), token)
+                .put(json.encode(PrescriptionLinesBody.serializer(), body))
+                .build()
+        }.parse(PrescriptionDto.serializer())
+
+    override suspend fun deletePrescription(id: String): ApiResult<Unit> =
+        signedIn { token -> authorized(urlOf("v1", "me", "prescriptions", id), token).delete().build() }.discard()
+
+    override suspend fun prescriptionSpeech(
+        id: String,
+        lang: String,
+    ): ApiResult<SpeechDto> =
+        signedIn { token ->
+            val url =
+                urlOf("v1", "me", "prescriptions", id, "speech").newBuilder().addQueryParameter("lang", lang).build()
+            authorized(url, token).get().build()
+        }.parse(SpeechDto.serializer())
+
+    override suspend fun prescriptionSpeechAudio(
+        id: String,
+        n: Int,
+        lang: String,
+    ): ApiResult<SpokenAudio> =
+        signedIn { token ->
+            val url =
+                urlOf("v1", "me", "prescriptions", id, "speech", n.toString(), "audio")
+                    .newBuilder()
+                    .addQueryParameter("lang", lang)
+                    .build()
+            authorized(url, token).get().build()
+        }.audio()
+
+    override suspend fun reminderProposals(id: String): ApiResult<TimesDto> =
+        signedIn { token -> authorized(urlOf("v1", "me", "prescriptions", id, "times"), token).get().build() }
+            .parse(TimesDto.serializer())
+
+    override suspend fun medicines(): ApiResult<List<MedicineCourseDto>> =
+        signedIn { token -> get("v1/me/medicines", token) }.parse(MedicineCoursesDto.serializer()).map { it.courses }
+
+    override suspend fun addMedicine(
+        idempotencyKey: String,
+        body: NewMedicineBody,
+    ): ApiResult<MedicineCourseDto> =
+        signedIn { token ->
+            post("v1/me/medicines", json.encode(NewMedicineBody.serializer(), body), token, idempotencyKey)
+        }.parse(MedicineCourseDto.serializer())
+
+    override suspend fun updateMedicine(
+        id: String,
+        body: MedicineChangesBody,
+    ): ApiResult<MedicineCourseDto> =
+        signedIn { token ->
+            authorized(urlOf("v1", "me", "medicines", id), token)
+                .put(json.encode(MedicineChangesBody.serializer(), body))
+                .build()
+        }.parse(MedicineCourseDto.serializer())
+
+    override suspend fun deleteMedicine(id: String): ApiResult<Unit> =
+        signedIn { token -> authorized(urlOf("v1", "me", "medicines", id), token).delete().build() }.discard()
+
     override fun stream(lastEventId: String?): Flow<SseEvent> =
         flow {
             val job = currentCoroutineContext().job
@@ -676,6 +749,38 @@ internal class OkHttpPambiApi(
             }
         }
 
+    /** The body as audio, with its type ("audio/wav" when the server does not say). */
+    private fun ApiResult<Response>.audio(): ApiResult<SpokenAudio> =
+        when (this) {
+            is ApiResult.Ok -> {
+                value.use { response ->
+                    try {
+                        val type =
+                            response
+                                .header("Content-Type")
+                                ?.substringBefore(";")
+                                ?.trim()
+                                .orEmpty()
+                        ApiResult.Ok(SpokenAudio(response.body.bytes(), type.ifEmpty { "audio/wav" }))
+                    } catch (_: IOException) {
+                        ApiResult.Offline
+                    }
+                }
+            }
+
+            is ApiResult.Failure -> {
+                this
+            }
+
+            ApiResult.Offline -> {
+                ApiResult.Offline
+            }
+
+            ApiResult.SignedOut -> {
+                ApiResult.SignedOut
+            }
+        }
+
     private fun ApiResult<Response>.discard(): ApiResult<Unit> =
         when (this) {
             is ApiResult.Ok -> {
@@ -709,6 +814,7 @@ internal class OkHttpPambiApi(
         val EMPTY_BODY = "{}".toRequestBody(JSON)
         const val UNAUTHORIZED = 401
         const val NOT_FOUND = 404
+        const val HEALTH_CONSENT = "health_features"
     }
 }
 

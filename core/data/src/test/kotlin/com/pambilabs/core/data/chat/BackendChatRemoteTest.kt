@@ -5,6 +5,9 @@ import com.pambilabs.core.data.FakeApi
 import com.pambilabs.core.data.FakeLocation
 import com.pambilabs.core.data.MemorySessionStore
 import com.pambilabs.core.data.MemoryStreamState
+import com.pambilabs.core.data.health.EmergencyAlerts
+import com.pambilabs.core.data.health.EmergencyReason
+import com.pambilabs.core.data.health.HealthEvents
 import com.pambilabs.core.data.network.ApiResult
 import com.pambilabs.core.data.network.ApprovalDto
 import com.pambilabs.core.data.network.QuoteDto
@@ -20,6 +23,7 @@ import com.pambilabs.core.data.task.TaskPrompt
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -48,8 +52,13 @@ class BackendChatRemoteTest {
             json = Json { ignoreUnknownKeys = true },
             locations = locations,
             secrets = secrets,
+            emergencies = emergencies,
+            healthEvents = healthEvents,
             waitBeforeRetry = { retries += it },
         )
+
+    private val emergencies = EmergencyAlerts()
+    private val healthEvents = HealthEvents()
 
     private val secrets = SecretRequests()
 
@@ -588,5 +597,60 @@ class BackendChatRemoteTest {
 
             api.steps = ApiResult.Offline
             assertEquals(null, remote().steps("t1"))
+        }
+
+    @Test
+    fun `a reply with an emergency field shows the app's own card, distress first, and the text still arrives`() =
+        runTest {
+            api.latestTask = ApiResult.Ok(null)
+            api.streams +=
+                streamOf(
+                    SseEvent(
+                        "1900000000001",
+                        "message",
+                        """{"text":"Call 112 now.","emergency":{"reason":"medical","numbers":[{"label_key":"x","number":"999"}],"new":1}}""",
+                    ),
+                )
+
+            remote().events.test {
+                assertEquals("Call 112 now.", (awaitItem() as RemoteEvent.NewMessage).text)
+                cancelAndIgnoreRemainingEvents()
+            }
+            assertEquals(EmergencyReason.Medical, emergencies.current.value)
+
+            api.streams +=
+                streamOf(SseEvent("1900000000002", "message", """{"text":"x","emergency":{"reason":"distress"}}"""))
+            remote().events.test {
+                awaitItem()
+                cancelAndIgnoreRemainingEvents()
+            }
+            assertEquals(EmergencyReason.Distress, emergencies.current.value)
+        }
+
+    @Test
+    fun `an emergency reason the app does not know still shows the medical card`() =
+        runTest {
+            api.latestTask = ApiResult.Ok(null)
+            api.streams +=
+                streamOf(SseEvent("1900000000001", "message", """{"text":"x","emergency":{"reason":"flood"}}"""))
+
+            remote().events.test {
+                awaitItem()
+                cancelAndIgnoreRemainingEvents()
+            }
+            assertEquals(EmergencyReason.Medical, emergencies.current.value)
+        }
+
+    @Test
+    fun `a prescription event tells the health screens and moves the stream on`() =
+        runTest {
+            healthEvents.prescriptionRead.test {
+                api.streams +=
+                    streamOf(SseEvent("1900000000005", "prescription", """{"id":"rx-1","status":"ready","x":1}"""))
+                val following = backgroundScope.launch { remote().events.collect { } }
+                assertEquals("rx-1", awaitItem())
+                following.cancel()
+            }
+            assertEquals("1900000000005", state.snapshot.lastEventId)
         }
 }

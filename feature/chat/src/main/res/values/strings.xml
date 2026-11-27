@@ -226,4 +226,6 @@
     <string name="chat_suggest_cab_hint">Checks every app\'s price</string>
     <string name="chat_suggest_train_hint">Shows times and seats</string>
     <string name="chat_suggest_title">Try asking</string>
+    <!-- The drawer's way into the health screens -->
+    <string name="chats_health">Health and emergency</string>
 </resources>

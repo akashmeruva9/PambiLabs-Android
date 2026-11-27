@@ -57,6 +57,7 @@ fun ChatHistoryDrawer(
     onNewChat: () -> Unit,
     onOpenChat: (chatId: String) -> Unit,
     modifier: Modifier = Modifier,
+    onOpenHealth: (() -> Unit)? = null,
     viewModel: ChatHistoryViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -67,6 +68,7 @@ fun ChatHistoryDrawer(
         onOpenChat = onOpenChat,
         onDelete = viewModel::onDeleteClicked,
         modifier = modifier,
+        onOpenHealth = onOpenHealth,
     )
     state.deleting?.let { summary ->
         AlertDialog(
@@ -106,6 +108,7 @@ internal fun ChatHistoryContent(
     onOpenChat: (String) -> Unit,
     onDelete: (ChatSummary) -> Unit,
     modifier: Modifier = Modifier,
+    onOpenHealth: (() -> Unit)? = null,
 ) {
     Column(modifier = modifier.fillMaxSize().padding(top = 8.dp)) {
         Row(
@@ -136,6 +139,31 @@ internal fun ChatHistoryContent(
                 style = MaterialTheme.typography.bodyLarge,
                 modifier = Modifier.padding(start = 14.dp),
             )
+        }
+        // Health: prescriptions, medicine reminders and the emergency card.
+        if (onOpenHealth != null) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .clickable(role = Role.Button, onClick = onOpenHealth)
+                        .heightIn(min = 52.dp)
+                        .padding(horizontal = 16.dp),
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_health),
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp),
+                )
+                Text(
+                    text = stringResource(R.string.chats_health),
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.padding(start = 14.dp),
+                )
+            }
         }
         state.notice?.let {
             Text(

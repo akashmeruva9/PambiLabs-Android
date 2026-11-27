@@ -132,6 +132,8 @@ internal data class StreamMessageDto(
     val review: StreamReviewDto? = null,
     /** The task the reply is part of; absent from older backends and on replies outside a task. */
     @SerialName("task_id") val taskId: String? = null,
+    /** The server saw an emergency in the user's message; the app shows its own card. Absent on most. */
+    val emergency: StreamEmergencyDto? = null,
 )
 
 /**

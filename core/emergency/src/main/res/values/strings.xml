@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Fixed safety wording (docs/research/more-tasks-2026-11.md section 6). Clinician review before launch. -->
+    <string name="emergency_title">Emergency help</string>
+    <string name="emergency_title_distress">You are not alone</string>
+    <string name="emergency_text_medical">Call 112 now. Tap the button below. For an ambulance, 108.</string>
+    <string name="emergency_text_distress">You don\'t have to go through this alone. Tele-MANAS is free and open all day: call 14416. If you\'re in danger right now, call 112.</string>
+    <string name="emergency_label_all">All emergencies</string>
+    <string name="emergency_label_ambulance">Ambulance</string>
+    <string name="emergency_label_telemanas">Tele-MANAS, mental health support</string>
+    <string name="emergency_hospital">Nearest hospital</string>
+    <string name="emergency_hospital_sub">Opens your maps app. Your location is not sent to Pambi.</string>
+    <!-- The words Maps searches for. Keep it a plain word for "hospital" in the user's language. -->
+    <string name="emergency_hospital_query">hospital</string>
+    <string name="emergency_call_number">Call %1$s</string>
+    <string name="emergency_call_a11y">%1$s, %2$s. Opens the phone dialler with %2$s filled in.</string>
+    <string name="emergency_dialer_note">Your phone\'s dialler opens with the number filled in. You press call.</string>
+    <string name="emergency_no_app">This phone can\'t open that. Dial the number yourself: 112.</string>
+    <string name="emergency_close">Close</string>
+</resources>

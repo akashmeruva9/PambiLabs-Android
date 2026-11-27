@@ -188,7 +188,10 @@ fun ChatRoute(
         onCancelRecording = viewModel::onCancelRecording,
         onInputChanged = viewModel::onInputChanged,
         onSuggestion = viewModel::onInputChanged,
-        onSend = { withLocation(viewModel::onSend) },
+        onSend = {
+            viewModel.onSendRequested()
+            withLocation(viewModel::onSend)
+        },
         onRetry = viewModel::onRetry,
         onOpenTask = onOpenTask,
         onOpenLink = { link ->

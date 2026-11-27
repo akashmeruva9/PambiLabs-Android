@@ -27,7 +27,19 @@ class CatalogueTest {
         val fresh = CATALOGUE.filter { it.isNew(today) }.map { it.id }.toSet()
 
         assertEquals(
-            setOf("compare_prices", "restaurant_site", "forms", "routines", "grievance", "pan_aadhaar", "passport"),
+            setOf(
+                "compare_prices",
+                "restaurant_site",
+                "forms",
+                "routines",
+                "grievance",
+                "pan_aadhaar",
+                "passport",
+                "read_prescription",
+                "medicine_reminders",
+                "reorder_medicines",
+                "emergency_help",
+            ),
             fresh,
         )
     }
@@ -36,7 +48,8 @@ class CatalogueTest {
     fun `ids are unique, and only available workflows can be tried`() {
         assertEquals(CATALOGUE.size, CATALOGUE.map { it.id }.toSet().size)
         CATALOGUE.forEach {
-            if (it.available) assertNotNull(it.example, it.id) else assertNull(it.example, it.id)
+            // A workflow that opens one of the app's own screens has no request to send.
+            if (it.available && it.opens == null) assertNotNull(it.example, it.id) else assertNull(it.example, it.id)
         }
         assertTrue(WorkflowCategory.entries.all { c -> CATALOGUE.any { it.category == c } })
     }
@@ -51,5 +64,13 @@ class CatalogueTest {
             assertTrue(it.available, it.id)
             assertNotNull(it.example, it.id)
         }
+    }
+
+    @Test
+    fun `the health workflows open the health screens, never a chat`() {
+        val health = CATALOGUE.filter { it.category == WorkflowCategory.Health }
+
+        assertEquals(setOf("add", "schedule", "reorder", "emergency"), health.mapNotNull { it.opens }.toSet())
+        assertTrue(health.all { it.example == null && it.available })
     }
 }
