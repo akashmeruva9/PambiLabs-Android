@@ -193,6 +193,48 @@ class PrescriptionViewModelTest {
 
             assertEquals(RxPhase.Checking, vm.uiState.value.phase)
             assertEquals(1, vm.uiState.value.lines.size)
+            // The empty line opens in the edit sheet, ready to type.
+            assertEquals(
+                vm.uiState.value.lines[0]
+                    .key,
+                vm.uiState.value.editing,
+            )
+        }
+
+    @Test
+    fun `a line opens in the edit sheet, a new line opens straight away, and removing it closes the sheet`() =
+        runTest(dispatcher) {
+            coEvery { repository.prescription("rx-1") } returns rx()
+            val vm = vm()
+            assertNull(vm.uiState.value.editing)
+            val key =
+                vm.uiState.value.lines[1]
+                    .key
+
+            vm.onEditLine(key)
+            assertEquals(key, vm.uiState.value.editing)
+            vm.onLineChanged(key, LineChange.Medicine("Benadryl"))
+            vm.onEditDone()
+            assertNull(vm.uiState.value.editing)
+            // The edit stays in the list; nothing is saved until the user confirms.
+            assertEquals(
+                "Benadryl",
+                vm.uiState.value.lines[1]
+                    .medicine,
+            )
+            coVerify(exactly = 0) { repository.save(any(), any(), any()) }
+
+            vm.onAddLine()
+            val added =
+                vm.uiState.value.lines
+                    .last()
+                    .key
+            assertEquals(added, vm.uiState.value.editing)
+            vm.onRemoveLine(added)
+            assertNull(vm.uiState.value.editing)
+
+            vm.onEditLine(UNKNOWN_KEY)
+            assertNull(vm.uiState.value.editing)
         }
 
     @Test
@@ -318,4 +360,8 @@ class PrescriptionViewModelTest {
             coVerify { reminders.sync() }
             assertEquals(RxEffect.Closed, vm.uiState.value.effect)
         }
+
+    private companion object {
+        const val UNKNOWN_KEY = 999L
+    }
 }

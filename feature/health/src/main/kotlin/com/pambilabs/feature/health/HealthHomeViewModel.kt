@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.UUID
 import javax.inject.Inject
@@ -42,6 +43,8 @@ data class HealthHomeUiState(
     val readerOn: Boolean = true,
     val prescriptions: List<PrescriptionSummary> = emptyList(),
     val courseCount: Int = 0,
+    /** The soonest reminder, the hero of the home; null when none is due. */
+    val nextDose: NextDose? = null,
     val showNames: Boolean = false,
     val savingConsent: Boolean = false,
     val uploading: Boolean = false,
@@ -115,7 +118,12 @@ class HealthHomeViewModel
             }
             // The courses also set the phone's alarms, so this runs after every visit.
             (reminders.sync() as? HealthResult.Success)?.let { courses ->
-                state.update { it.copy(courseCount = courses.value.size) }
+                state.update {
+                    it.copy(
+                        courseCount = courses.value.size,
+                        nextDose = NextDose.from(courses.value, ZonedDateTime.now()),
+                    )
+                }
             }
         }
 

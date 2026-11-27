@@ -69,6 +69,8 @@ data class PrescriptionUiState(
     val slow: Boolean = false,
     val date: LocalDate? = null,
     val lines: List<EditableLine> = emptyList(),
+    /** The line open in the edit sheet, by key; null when no sheet is open. */
+    val editing: Long? = null,
     val confirmedAt: Instant? = null,
     /** Editing a confirmed list; saving it needs a new confirmation. */
     val changing: Boolean = false,
@@ -176,6 +178,7 @@ class PrescriptionViewModel
                     confirmedAt = rx.confirmedAt,
                     changing = false,
                     showMissing = false,
+                    editing = null,
                 )
             }
         }
@@ -202,6 +205,7 @@ class PrescriptionViewModel
             change: LineChange,
         ) = state.update { s -> s.copy(lines = s.lines.map { if (it.key == key) it.apply(change) else it }) }
 
+        /** A new, empty line, opened straight in the edit sheet so the user can type it. */
         fun onAddLine() =
             state.update { s ->
                 if (s.lines.size >=
@@ -209,15 +213,28 @@ class PrescriptionViewModel
                 ) {
                     s
                 } else {
-                    s.copy(lines = s.lines + EditableLine(key = nextKey++))
+                    val line = EditableLine(key = nextKey++)
+                    s.copy(lines = s.lines + line, editing = line.key)
                 }
             }
 
-        fun onRemoveLine(key: Long) = state.update { s -> s.copy(lines = s.lines.filterNot { it.key == key }) }
+        fun onRemoveLine(key: Long) =
+            state.update { s ->
+                s.copy(lines = s.lines.filterNot { it.key == key }, editing = s.editing.takeUnless { it == key })
+            }
+
+        /** Opens the edit sheet for one line. */
+        fun onEditLine(key: Long) =
+            state.update { s -> if (s.lines.any { it.key == key }) s.copy(editing = key) else s }
+
+        /** Closes the edit sheet. The changes are already in the list; nothing is saved until Confirm. */
+        fun onEditDone() = state.update { it.copy(editing = null) }
 
         /** The photo could not be read: the user types the lines in from the paper. */
-        fun onTypeLines() =
-            state.update { it.copy(phase = RxPhase.Checking, lines = listOf(EditableLine(key = nextKey++))) }
+        fun onTypeLines() {
+            val line = EditableLine(key = nextKey++)
+            state.update { it.copy(phase = RxPhase.Checking, lines = listOf(line), editing = line.key) }
+        }
 
         fun onChangeLines() = state.update { it.copy(phase = RxPhase.Checking, changing = true) }
 
@@ -233,7 +250,7 @@ class PrescriptionViewModel
                 state.update { it.copy(showMissing = true) }
                 return
             }
-            state.update { it.copy(saving = true, message = null) }
+            state.update { it.copy(saving = true, message = null, editing = null) }
             viewModelScope.launch {
                 when (val r = repository.save(id, current.lines.map { it.toEdit() }, confirm = true)) {
                     is HealthResult.Success -> {
