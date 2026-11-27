@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- Screen help (the Pambi bubble). See docs/bubble.md for the Play policy notes behind each line. -->
+
+    <!-- The bubble and the guide ring float over other apps. Asked for with Pambi's own explanation first. -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <!-- Keeps the bubble alive while it is switched on; it does no work while idle. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <!-- One picture of the screen, only on the user's tap, after Android's own consent dialog. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+    <!-- The bubble's notification, with its Turn off button. Asked for when the bubble is first turned on. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <application>
+        <service
+            android:name=".service.BubbleService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Floating assistant bubble the user turned on. Tapping it opens screen help: one screenshot (after the system MediaProjection consent) and a spoken question, answered with on-screen guidance. Idle otherwise: no capture, no polling." />
+        </service>
+
+        <service
+            android:name=".capture.CaptureService"
+            android:exported="false"
+            android:foregroundServiceType="mediaProjection" />
+
+        <!-- Transparent: the answer panel over the app the user asked about. Not in recents, its own task. -->
+        <activity
+            android:name=".ask.CaptureActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:taskAffinity="com.pambilabs.bubble"
+            android:theme="@style/Theme.Pambi.Bubble.Panel"
+            android:windowSoftInputMode="adjustResize"
+            tools:ignore="DiscouragedApi" />
+    </application>
+</manifest>

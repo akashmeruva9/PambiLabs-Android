@@ -5,6 +5,7 @@ import com.pambilabs.core.data.auth.AuthError
 import com.pambilabs.core.data.auth.AuthResult
 import com.pambilabs.core.data.config.AppConfig
 import com.pambilabs.core.data.location.LocationProvider
+import com.pambilabs.core.data.screen.BubblePrefs
 import com.pambilabs.core.data.voice.SpeakReplies
 import com.pambilabs.core.i18n.LocaleManager
 import com.pambilabs.core.i18n.SupportedLanguage
@@ -48,11 +49,13 @@ class SettingsViewModelTest {
         mockk<SpeakReplies>(relaxed = true) {
             every { enabled } returns speakFlow
         }
+    private val bubbleFlow = MutableStateFlow(false)
+    private val bubble = mockk<BubblePrefs>(relaxed = true) { every { enabled } returns bubbleFlow }
     private val config = AppConfig("https://api.example.test", "https://example.test", "help@example.test", "1.2.3")
 
     @Test
     fun `exposes links and version from config`() {
-        val state = SettingsViewModel(locale, account, location, speech, config).uiState.value
+        val state = SettingsViewModel(locale, account, location, speech, bubble, config).uiState.value
 
         assertEquals(SupportedLanguage.ENGLISH, state.language)
         assertEquals("https://example.test/privacy", state.privacyUrl)
@@ -63,7 +66,7 @@ class SettingsViewModelTest {
 
     @Test
     fun `choosing a language applies it and closes the dialog`() {
-        val vm = SettingsViewModel(locale, account, location, speech, config)
+        val vm = SettingsViewModel(locale, account, location, speech, bubble, config)
         vm.onLanguageRowClicked()
         assertTrue(vm.uiState.value.isLanguageDialogOpen)
 
@@ -76,7 +79,7 @@ class SettingsViewModelTest {
 
     @Test
     fun `dismissing the dialog changes nothing`() {
-        val vm = SettingsViewModel(locale, account, location, speech, config)
+        val vm = SettingsViewModel(locale, account, location, speech, bubble, config)
         vm.onLanguageRowClicked()
 
         vm.onLanguageDialogDismissed()
@@ -87,7 +90,7 @@ class SettingsViewModelTest {
 
     @Test
     fun `the saved name and whether location is on are read at the start and again on return`() {
-        val vm = SettingsViewModel(locale, account, location, speech, config)
+        val vm = SettingsViewModel(locale, account, location, speech, bubble, config)
         assertEquals("Asha", vm.uiState.value.name)
         assertTrue(vm.uiState.value.locationOn)
 
@@ -101,7 +104,7 @@ class SettingsViewModelTest {
     @Test
     fun `renaming saves to the backend and shows the new name`() {
         coEvery { account.saveName(any()) } returns AuthResult.Success(Unit)
-        val vm = SettingsViewModel(locale, account, location, speech, config)
+        val vm = SettingsViewModel(locale, account, location, speech, bubble, config)
         vm.onNameRowClicked()
         assertEquals("Asha", vm.uiState.value.nameDraft)
 
@@ -116,7 +119,7 @@ class SettingsViewModelTest {
     @Test
     fun `a name that cannot be saved stays open with a message`() {
         coEvery { account.saveName(any()) } returns AuthResult.Failure(AuthError.Network)
-        val vm = SettingsViewModel(locale, account, location, speech, config)
+        val vm = SettingsViewModel(locale, account, location, speech, bubble, config)
         vm.onNameRowClicked()
         vm.onNameDraftChanged("Ravi")
 
@@ -133,7 +136,7 @@ class SettingsViewModelTest {
 
     @Test
     fun `spoken replies are on until the user turns them off, and the choice is kept`() {
-        val vm = SettingsViewModel(locale, account, location, speech, config)
+        val vm = SettingsViewModel(locale, account, location, speech, bubble, config)
         assertTrue(vm.uiState.value.speakReplies)
 
         vm.onSpeakRepliesChanged(false)
@@ -146,5 +149,15 @@ class SettingsViewModelTest {
         assertFalse(vm.uiState.value.speakReplies)
         speakFlow.value = true
         assertTrue(vm.uiState.value.speakReplies)
+    }
+
+    @Test
+    fun `the bubble row follows the bubble switch`() {
+        val vm = SettingsViewModel(locale, account, location, speech, bubble, config)
+        assertFalse(vm.uiState.value.bubbleOn)
+
+        bubbleFlow.value = true
+
+        assertTrue(vm.uiState.value.bubbleOn)
     }
 }
