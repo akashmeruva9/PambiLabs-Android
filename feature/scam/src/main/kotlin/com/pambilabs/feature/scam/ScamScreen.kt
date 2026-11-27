@@ -7,17 +7,28 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -26,35 +37,45 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -63,12 +84,6 @@ import com.pambilabs.core.data.scam.ScamActionKind
 import com.pambilabs.core.data.scam.ScamCheck
 import com.pambilabs.core.data.scam.ScamError
 import com.pambilabs.core.data.scam.ScamVerdict
-import com.pambilabs.core.designsystem.PambiGroupedCard
-import com.pambilabs.core.designsystem.PambiIconAvatar
-import com.pambilabs.core.designsystem.PambiInfoNote
-import com.pambilabs.core.designsystem.PambiListDivider
-import com.pambilabs.core.designsystem.PambiListRow
-import com.pambilabs.core.designsystem.PambiSectionHeader
 import com.pambilabs.core.designsystem.SecureWindowEffect
 import com.pambilabs.core.designsystem.mirrorInRtl
 
@@ -169,34 +184,43 @@ internal fun ScamScreen(
     actions: ScamActions,
     modifier: Modifier = Modifier,
 ) {
-    Column(
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-        modifier =
-            modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 32.dp)
-                .testTag(SCAM_SCREEN_TAG),
-    ) {
-        Header(onBack = actions.onBack, showSubtitle = state.phase == ScamPhase.Editing)
-        when (state.phase) {
-            ScamPhase.Editing -> Editing(state, actions)
-            ScamPhase.Checking -> Checking()
-            ScamPhase.Result -> state.check?.let { Verdict(it, state.speaking, actions) }
-            ScamPhase.Failed -> Problem(state.error ?: ScamError.Server, actions)
+    // On an answer, the app's own words follow the answer's language, so nothing English sits next to Hindi.
+    InLanguage(if (state.phase == ScamPhase.Result) state.check?.language else null) {
+        Column(
+            modifier =
+                modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 32.dp)
+                    .testTag(SCAM_SCREEN_TAG),
+        ) {
+            Header(onBack = actions.onBack, showSubtitle = state.phase == ScamPhase.Editing)
+            Spacer(Modifier.height(24.dp))
+            Crossfade(targetState = state.phase, animationSpec = tween(STATE_FADE_MS), label = "scam-phase") { phase ->
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    when (phase) {
+                        ScamPhase.Editing -> Editing(state, actions)
+                        ScamPhase.Checking -> Checking()
+                        ScamPhase.Result -> state.check?.let { Verdict(it, state.speaking, actions) }
+                        ScamPhase.Failed -> Problem(state.error ?: ScamError.Server, actions)
+                    }
+                }
+            }
         }
+        if (state.blockGuideOpen) BlockGuide(onClose = { actions.onBlockGuide(false) })
     }
-    if (state.blockGuideOpen) BlockGuide(onClose = { actions.onBlockGuide(false) })
 }
 
 internal const val SCAM_SCREEN_TAG = "scam-screen"
+
+private const val STATE_FADE_MS = 220
 
 @Composable
 private fun Header(
     onBack: (() -> Unit)?,
     showSubtitle: Boolean,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (onBack != null) {
             IconButton(onClick = onBack, modifier = Modifier.padding(start = 0.dp).size(48.dp)) {
                 Icon(
@@ -205,6 +229,8 @@ private fun Header(
                     modifier = Modifier.mirrorInRtl(),
                 )
             }
+        } else {
+            Spacer(Modifier.height(16.dp))
         }
         Text(
             text = stringResource(R.string.scam_title),
@@ -224,11 +250,11 @@ private fun Header(
 // --- typing the message ---
 
 @Composable
-private fun Editing(
+private fun ColumnScope.Editing(
     state: ScamUiState,
     actions: ScamActions,
 ) {
-    OutlinedTextField(
+    TextField(
         value = state.text,
         onValueChange = actions.onText,
         label = { Text(stringResource(R.string.scam_input_label)) },
@@ -236,54 +262,19 @@ private fun Editing(
         textStyle = MaterialTheme.typography.bodyLarge,
         minLines = 5,
         maxLines = 12,
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(20.dp),
+        colors =
+            TextFieldDefaults.colors(
+                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                focusedIndicatorColor = Color.Transparent,
+                unfocusedIndicatorColor = Color.Transparent,
+                disabledIndicatorColor = Color.Transparent,
+            ),
         modifier = Modifier.fillMaxWidth(),
     )
-    when {
-        state.readingImage -> {
-            PambiGroupedCard {
-                PambiListRow(
-                    title = stringResource(R.string.scam_screenshot_reading),
-                    onClick = {},
-                    leading = { CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp) },
-                    chevron = false,
-                    last = true,
-                )
-            }
-        }
-
-        state.image != null -> {
-            PambiGroupedCard {
-                PambiListRow(
-                    title = stringResource(R.string.scam_screenshot_added),
-                    onClick = actions.onPickImage,
-                    leading = { PambiIconAvatar(ScamIcons.Image, size = 40.dp, accent = true) },
-                    chevron = false,
-                    last = true,
-                    endPadding = 4.dp,
-                    trailing = {
-                        IconButton(onClick = actions.onRemoveImage, modifier = Modifier.size(48.dp)) {
-                            Icon(ScamIcons.Close, contentDescription = stringResource(R.string.scam_remove_screenshot))
-                        }
-                    },
-                )
-            }
-        }
-
-        else -> {
-            OutlinedButton(
-                onClick = actions.onPickImage,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-            ) {
-                Icon(ScamIcons.Image, contentDescription = null, modifier = Modifier.size(20.dp))
-                Text(
-                    stringResource(R.string.scam_add_screenshot),
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.padding(start = 10.dp),
-                )
-            }
-        }
-    }
+    ScreenshotRow(state, actions)
     Button(
         onClick = actions.onCheck,
         enabled = state.canCheck,
@@ -298,154 +289,223 @@ private fun Editing(
     }
     val onOpenChat = actions.onOpenChat
     if (onOpenChat != null) {
-        PambiGroupedCard {
-            PambiListRow(
-                title = stringResource(R.string.scam_call_open_chat),
-                subtitle = stringResource(R.string.scam_call_hint),
-                onClick = onOpenChat,
-                leading = { PambiIconAvatar(ScamIcons.Phone, size = 40.dp) },
-                titleMaxLines = 2,
-                subtitleMaxLines = 3,
-                last = true,
-            )
+        Spacer(Modifier.height(12.dp))
+        SectionLabel(stringResource(R.string.scam_call_section))
+        LinkRow(
+            icon = ScamIcons.Phone,
+            tint = MaterialTheme.colorScheme.onSurface,
+            title = stringResource(R.string.scam_call_open_chat),
+            subtitle = stringResource(R.string.scam_call_hint),
+            onClick = onOpenChat,
+            modifier = Modifier.clip(RoundedCornerShape(16.dp)),
+        )
+    }
+    Spacer(Modifier.height(4.dp))
+    Row(verticalAlignment = Alignment.Top) {
+        Icon(
+            ScamIcons.Shield,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 2.dp).size(16.dp),
+        )
+        Text(
+            stringResource(R.string.scam_privacy_note),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 10.dp),
+        )
+    }
+}
+
+/** Add, reading or added: one quiet row under the message, never a second big button. */
+@Composable
+private fun ScreenshotRow(
+    state: ScamUiState,
+    actions: ScamActions,
+) {
+    val colors = MaterialTheme.colorScheme
+    when {
+        state.readingImage -> {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 4.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center, modifier = Modifier.size(40.dp)) {
+                    CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                }
+                Text(
+                    stringResource(R.string.scam_screenshot_reading),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = colors.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 12.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                )
+            }
+        }
+
+        state.image != null -> {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 56.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(colors.surfaceContainerLow)
+                        .clickable(role = Role.Button, onClick = actions.onPickImage)
+                        .padding(start = 8.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+            ) {
+                SoftIcon(ScamIcons.Image, tint = colors.primary)
+                Text(
+                    stringResource(R.string.scam_screenshot_added),
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
+                )
+                IconButton(onClick = actions.onRemoveImage, modifier = Modifier.size(48.dp)) {
+                    Icon(ScamIcons.Close, contentDescription = stringResource(R.string.scam_remove_screenshot))
+                }
+            }
+        }
+
+        else -> {
+            TextButton(
+                onClick = actions.onPickImage,
+                colors = ButtonDefaults.textButtonColors(contentColor = colors.onSurface),
+                contentPadding = PaddingValues(horizontal = 12.dp),
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) {
+                Icon(ScamIcons.Image, contentDescription = null, modifier = Modifier.size(20.dp))
+                Text(
+                    stringResource(R.string.scam_add_screenshot),
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.padding(start = 8.dp),
+                )
+            }
         }
     }
-    PambiInfoNote(stringResource(R.string.scam_privacy_note), icon = ScamIcons.Shield)
 }
 
 // --- waiting ---
 
 @Composable
 private fun Checking() {
-    Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-            modifier = Modifier.padding(20.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                CircularProgressIndicator(modifier = Modifier.size(32.dp), strokeWidth = 3.dp)
-                Text(
-                    text = stringResource(R.string.scam_checking),
-                    style = MaterialTheme.typography.titleLarge,
-                    modifier =
-                        Modifier
-                            .padding(start = 16.dp)
-                            .semantics { liveRegion = LiveRegionMode.Polite },
-                )
-            }
-            listOf(
-                R.string.scam_checking_step_links,
-                R.string.scam_checking_step_patterns,
-                R.string.scam_checking_step_advice,
-            ).forEach { step ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        Modifier
-                            .padding(horizontal = 12.dp)
-                            .size(8.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.outline),
-                    )
-                    Text(
-                        stringResource(step),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 8.dp),
-                    )
-                }
-            }
+    val colors = MaterialTheme.colorScheme
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        SoftIcon(
+            ScamIcons.Shield,
+            tint = colors.primary,
+            size = 48.dp,
+            iconSize = 24.dp,
+            modifier = Modifier.pulse(colors.primary, active = true),
+        )
+        Text(
+            text = stringResource(R.string.scam_checking),
+            style = MaterialTheme.typography.titleLarge,
+            modifier =
+                Modifier
+                    .weight(1f)
+                    .padding(start = 16.dp)
+                    .semantics { liveRegion = LiveRegionMode.Polite },
+        )
+    }
+    LinearProgressIndicator(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp).clip(CircleShape),
+        trackColor = colors.surfaceContainerHigh,
+    )
+    listOf(
+        R.string.scam_checking_step_links,
+        R.string.scam_checking_step_patterns,
+        R.string.scam_checking_step_advice,
+    ).forEach { step ->
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = 32.dp)) {
+            Box(
+                Modifier
+                    .padding(horizontal = 4.dp)
+                    .size(6.dp)
+                    .clip(CircleShape)
+                    .background(colors.outline),
+            )
+            Text(
+                stringResource(step),
+                style = MaterialTheme.typography.bodyLarge,
+                color = colors.onSurfaceVariant,
+                modifier = Modifier.padding(start = 12.dp),
+            )
         }
+    }
+    // Where the answer will appear: a calm placeholder, not a bare spinner.
+    Spacer(Modifier.height(12.dp))
+    Column(
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(28.dp))
+                .background(colors.surfaceContainerLow)
+                .padding(20.dp),
+    ) {
+        val bar = colors.surfaceContainerHighest
+        Box(Modifier.size(48.dp).clip(CircleShape).shimmer(bar))
+        Box(
+            Modifier
+                .fillMaxWidth(0.45f)
+                .height(22.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .shimmer(bar),
+        )
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(14.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .shimmer(bar),
+        )
+        Box(
+            Modifier
+                .fillMaxWidth(0.8f)
+                .height(14.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .shimmer(bar),
+        )
     }
 }
 
 // --- the verdict ---
 
-/** Colour, icon and words together: colour is never the only signal, and there is no green "safe". */
-internal data class VerdictTone(
-    val container: Color,
-    val onContainer: Color,
-    val accent: Color,
-    val icon: ImageVector,
-)
-
 @Composable
-internal fun toneOf(verdict: ScamVerdict): VerdictTone {
-    val dark = MaterialTheme.colorScheme.background.luminance() < DARK_LUMINANCE
-    return when (verdict) {
-        ScamVerdict.LikelyScam -> {
-            if (dark) {
-                VerdictTone(Color(0xFF3A0E0C), Color(0xFFFFDAD6), Color(0xFFFF8A80), ScamIcons.Warning)
-            } else {
-                VerdictTone(Color(0xFFFBE2DF), Color(0xFF410002), Color(0xFFB3261E), ScamIcons.Warning)
-            }
-        }
-
-        ScamVerdict.Suspicious -> {
-            if (dark) {
-                VerdictTone(Color(0xFF33260A), Color(0xFFFFEAB8), Color(0xFFFFC857), ScamIcons.ShieldAlert)
-            } else {
-                VerdictTone(Color(0xFFFBEFD3), Color(0xFF3D2800), Color(0xFF8A5A00), ScamIcons.ShieldAlert)
-            }
-        }
-
-        ScamVerdict.NoSigns -> {
-            if (dark) {
-                VerdictTone(Color(0xFF15202A), Color(0xFFDCE6EF), Color(0xFF9FB8CF), ScamIcons.Info)
-            } else {
-                VerdictTone(Color(0xFFE2E9EF), Color(0xFF14232F), Color(0xFF3E5A73), ScamIcons.Info)
-            }
-        }
-    }
-}
-
-private const val DARK_LUMINANCE = 0.3f
-
-@Composable
-private fun Verdict(
+private fun ColumnScope.Verdict(
     check: ScamCheck,
     speaking: Boolean,
     actions: ScamActions,
 ) {
-    VerdictCard(check, speaking, actions.onListen)
-    if (check.degraded) PambiInfoNote(stringResource(R.string.scam_degraded), accent = true)
-    // The degraded note above already says the check was not complete.
-    val reasons = if (check.degraded) check.reasons.filter { it.code != "could_not_check_fully" } else check.reasons
-    if (reasons.isNotEmpty()) {
-        PambiSectionHeader(stringResource(R.string.scam_why))
-        PambiGroupedCard {
-            reasons.forEachIndexed { i, reason ->
-                Bullet(text = reason.text, icon = toneOf(check.verdict).icon, tint = toneOf(check.verdict).accent)
-                if (i != reasons.lastIndex) PambiListDivider(startIndent = 52.dp)
-            }
-        }
-    }
+    VerdictHero(check, speaking, actions.onListen)
+    if (check.degraded) CautionNote(stringResource(R.string.scam_degraded))
     if (check.actions.isNotEmpty()) {
-        PambiSectionHeader(stringResource(R.string.scam_what_to_do))
+        Spacer(Modifier.height(12.dp))
+        SectionLabel(stringResource(R.string.scam_what_to_do))
         Actions(check.actions, actions.onAction)
     }
-    Checked(check)
+    // The degraded note above already says the check was not complete.
+    val reasons = if (check.degraded) check.reasons.filter { it.code != "could_not_check_fully" } else check.reasons
+    Why(check, reasons)
     if (check.disclaimer.isNotBlank()) {
         Text(
             check.disclaimer,
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 4.dp),
+            modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
         )
     }
-    TextButton(
+    FilledTonalButton(
         onClick = actions.onCheckAnother,
-        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
     ) {
-        Text(stringResource(R.string.scam_check_another), style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.scam_check_another), style = MaterialTheme.typography.titleSmall)
     }
 }
 
+/** The answer first: a big icon, one verdict word, the kind of scam, one plain sentence, and Listen. */
 @Composable
-private fun VerdictCard(
+private fun VerdictHero(
     check: ScamCheck,
     speaking: Boolean,
     onListen: () -> Unit,
@@ -459,69 +519,94 @@ private fun VerdictCard(
                 ScamVerdict.NoSigns -> R.string.scam_verdict_no_signs
             },
         )
+    val type = typeLabel(check)
     Surface(
-        shape = RoundedCornerShape(24.dp),
-        color = tone.container,
-        contentColor = tone.onContainer,
+        shape = RoundedCornerShape(28.dp),
+        color = tone.surface,
+        contentColor = MaterialTheme.colorScheme.onSurface,
         modifier = Modifier.fillMaxWidth().testTag(VERDICT_TAG),
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.padding(20.dp)) {
-            // TalkBack reads the verdict first, as one heading, then the summary.
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.semantics(mergeDescendants = true) { heading() },
+        Column(modifier = Modifier.padding(start = 20.dp, end = 12.dp, top = 20.dp, bottom = 22.dp)) {
+            Row(verticalAlignment = Alignment.Top) {
+                SoftIcon(tone.icon, tint = tone.accent, size = 56.dp, iconSize = 30.dp)
+                Spacer(Modifier.weight(1f))
+                if (check.audioId != null) ListenButton(speaking, tone.accent, onListen)
+            }
+            Spacer(Modifier.height(16.dp))
+            // TalkBack reads the verdict and its kind as one heading, then the summary.
+            Column(
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier.padding(end = 8.dp).semantics(mergeDescendants = true) { heading() },
             ) {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier.size(56.dp).clip(CircleShape).background(tone.accent.copy(alpha = 0.18f)),
-                ) {
-                    Icon(tone.icon, contentDescription = null, tint = tone.accent, modifier = Modifier.size(32.dp))
-                }
-                Column(modifier = Modifier.padding(start = 14.dp)) {
-                    Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
-                    typeLabel(check)?.let {
-                        Text(
-                            stringResource(R.string.scam_type_line, it),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = tone.onContainer.copy(alpha = 0.85f),
-                        )
-                    }
+                Text(
+                    title,
+                    style = MaterialTheme.typography.titleLarge.copy(fontSize = 26.sp, lineHeight = 32.sp),
+                    fontWeight = FontWeight.SemiBold,
+                    color = tone.accent,
+                )
+                if (type != null) {
+                    Text(
+                        type,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
             if (check.spokenSummary.isNotBlank()) {
+                Spacer(Modifier.height(12.dp))
                 Text(
                     check.spokenSummary,
-                    style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    style = MaterialTheme.typography.bodyLarge.copy(fontSize = 18.sp, lineHeight = 26.sp),
+                    modifier = Modifier.padding(end = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
                 )
-            }
-            if (check.audioId != null) {
-                Button(
-                    onClick = onListen,
-                    colors =
-                        ButtonDefaults.buttonColors(
-                            containerColor = tone.onContainer,
-                            contentColor = tone.container,
-                        ),
-                    modifier = Modifier.heightIn(min = 56.dp).sizeIn(minWidth = 160.dp),
-                ) {
-                    Icon(
-                        if (speaking) ScamIcons.Stop else ScamIcons.Speaker,
-                        contentDescription = null,
-                        modifier = Modifier.size(22.dp),
-                    )
-                    Text(
-                        stringResource(if (speaking) R.string.scam_stop_listening else R.string.scam_listen),
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.padding(start = 10.dp),
-                    )
-                }
             }
         }
     }
 }
 
 internal const val VERDICT_TAG = "scam-verdict"
+
+/** A round Listen / Stop button that breathes while the answer is being read out. */
+@Composable
+private fun ListenButton(
+    speaking: Boolean,
+    accent: Color,
+    onClick: () -> Unit,
+) {
+    val label = stringResource(if (speaking) R.string.scam_stop_listening else R.string.scam_listen)
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier =
+            Modifier
+                .size(56.dp)
+                .pulse(accent, active = speaking)
+                .clip(CircleShape)
+                .background(if (speaking) accent else accent.copy(alpha = 0.16f))
+                .clickable(role = Role.Button, onClick = onClick)
+                .semantics { contentDescription = label },
+    ) {
+        Icon(
+            if (speaking) ScamIcons.Stop else ScamIcons.Speaker,
+            contentDescription = null,
+            tint = if (speaking) MaterialTheme.colorScheme.surface else accent,
+            modifier = Modifier.size(24.dp),
+        )
+    }
+}
+
+@Composable
+private fun CautionNote(text: String) {
+    val amber = cautionColor()
+    Row(verticalAlignment = Alignment.Top, modifier = Modifier.padding(horizontal = 4.dp)) {
+        Icon(
+            ScamIcons.ShieldAlert,
+            contentDescription = null,
+            tint = amber,
+            modifier = Modifier.padding(top = 2.dp).size(18.dp),
+        )
+        Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = 10.dp))
+    }
+}
 
 @Composable
 private fun typeLabel(check: ScamCheck): String? {
@@ -557,16 +642,17 @@ private fun Bullet(
 ) {
     Row(
         verticalAlignment = Alignment.Top,
-        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 14.dp, vertical = 12.dp),
+        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
     ) {
-        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.padding(top = 2.dp).size(22.dp))
-        Text(text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = 16.dp))
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.padding(top = 3.dp).size(18.dp))
+        Text(text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = 14.dp))
     }
 }
 
 /**
- * Advice is text, never a button. A call is the one filled button (it opens the dialler with the number); a link
- * and the block guide are rows that open something.
+ * Advice is text, never a button. The 1930 call is the one filled button only when the server puts it first
+ * (money or a code has already gone); otherwise it is a row like the others. Every row opens something: the
+ * dialler with the number filled in, an official site, or the block guide.
  */
 @Composable
 private fun Actions(
@@ -574,47 +660,111 @@ private fun Actions(
     onAction: (ScamAction) -> Unit,
 ) {
     val advice = list.filter { it.kind == ScamActionKind.Advice }
-    val call = list.filter { it.kind == ScamActionKind.Call }
-    val rows = list.filter { it.kind == ScamActionKind.OpenUrl || it.kind == ScamActionKind.Guide }
-    // The server puts the 1930 call first when money or a code has already gone; then it leads here too.
     val callFirst = list.firstOrNull()?.kind == ScamActionKind.Call
-    if (callFirst) call.forEach { CallButton(it, onAction) }
+    val primary = if (callFirst) list.first() else null
+    val rows =
+        list.filter {
+            it !== primary &&
+                (it.kind == ScamActionKind.Call || it.kind == ScamActionKind.OpenUrl || it.kind == ScamActionKind.Guide)
+        }
+    if (primary != null) CallButton(primary, onAction)
     if (advice.isNotEmpty()) {
-        PambiGroupedCard {
-            advice.forEachIndexed { i, a ->
-                Bullet(a.label, ScamIcons.Check, MaterialTheme.colorScheme.primary)
-                if (i != advice.lastIndex) PambiListDivider(startIndent = 52.dp)
-            }
+        Column(modifier = Modifier.padding(horizontal = 4.dp)) {
+            advice.forEach { Bullet(it.label, ScamIcons.Check, MaterialTheme.colorScheme.onSurfaceVariant) }
         }
     }
-    if (!callFirst) call.forEach { CallButton(it, onAction) }
     if (rows.isNotEmpty()) {
-        PambiGroupedCard {
-            rows.forEachIndexed { i, a ->
-                val website = stringResource(R.string.scam_opens_website)
-                PambiListRow(
-                    title = a.label,
-                    subtitle = if (a.kind == ScamActionKind.OpenUrl) a.target?.let(::hostOf) else null,
-                    onClick = { onAction(a) },
-                    leading = {
-                        PambiIconAvatar(
-                            if (a.kind == ScamActionKind.OpenUrl) ScamIcons.OpenInNew else ScamIcons.Block,
-                            size = 40.dp,
-                        )
-                    },
-                    titleMaxLines = 3,
-                    last = i == rows.lastIndex,
-                    modifier =
-                        if (a.kind == ScamActionKind.OpenUrl) {
-                            Modifier.semantics { contentDescription = "${a.label}. $website" }
-                        } else {
-                            Modifier
-                        },
-                )
-            }
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(MaterialTheme.colorScheme.surfaceContainerLow),
+        ) {
+            rows.forEachIndexed { i, a -> ActionRow(a, onAction) { if (i != rows.lastIndex) RowDivider() } }
         }
     }
 }
+
+@Composable
+private fun ActionRow(
+    action: ScamAction,
+    onAction: (ScamAction) -> Unit,
+    after: @Composable () -> Unit,
+) {
+    val hint =
+        when (action.kind) {
+            ScamActionKind.Call -> stringResource(R.string.scam_opens_dialer)
+            ScamActionKind.OpenUrl -> stringResource(R.string.scam_opens_website)
+            else -> null
+        }
+    val (icon, tint) =
+        when (action.kind) {
+            ScamActionKind.Call -> ScamIcons.Phone to dangerColor()
+            ScamActionKind.OpenUrl -> ScamIcons.OpenInNew to MaterialTheme.colorScheme.onSurface
+            else -> ScamIcons.Block to MaterialTheme.colorScheme.onSurface
+        }
+    LinkRow(
+        icon = icon,
+        tint = tint,
+        title = action.label,
+        subtitle = if (action.kind == ScamActionKind.OpenUrl) action.target?.let(::hostOf) else null,
+        onClick = { onAction(action) },
+        modifier = if (hint != null) Modifier.semantics { contentDescription = "${action.label}. $hint" } else Modifier,
+    )
+    after()
+}
+
+/** A tappable row: an icon in a soft circle, a title, an optional muted line, and a chevron. */
+@Composable
+private fun LinkRow(
+    icon: ImageVector,
+    tint: Color,
+    title: String,
+    subtitle: String?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .heightIn(min = 64.dp)
+                .clickable(role = Role.Button, onClick = onClick)
+                .padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
+    ) {
+        SoftIcon(icon, tint = tint)
+        Column(modifier = Modifier.weight(1f).padding(horizontal = 14.dp)) {
+            Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 3)
+            if (subtitle != null) {
+                Text(
+                    subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 3,
+                )
+            }
+        }
+        Icon(
+            ScamIcons.ChevronRight,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(20.dp).mirrorInRtl(),
+        )
+    }
+}
+
+@Composable
+private fun RowDivider() {
+    HorizontalDivider(
+        modifier = Modifier.padding(start = 66.dp),
+        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+    )
+}
+
+/** A deep red that holds white text at over 6:1 in light and dark; red is kept for danger. */
+private val CallRed = Color(0xFFB3261E)
 
 private fun hostOf(url: String): String? = url.toUri().host?.removePrefix("www.")
 
@@ -626,18 +776,14 @@ private fun CallButton(
     val hint = stringResource(R.string.scam_opens_dialer)
     Button(
         onClick = { onAction(action) },
-        colors =
-            ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.error,
-                contentColor = MaterialTheme.colorScheme.onError,
-            ),
+        colors = ButtonDefaults.buttonColors(containerColor = CallRed, contentColor = Color.White),
         modifier =
             Modifier
                 .fillMaxWidth()
-                .heightIn(min = 64.dp)
+                .heightIn(min = 60.dp)
                 .semantics { contentDescription = "${action.label}. $hint" },
     ) {
-        Icon(ScamIcons.Phone, contentDescription = null, modifier = Modifier.size(24.dp))
+        Icon(ScamIcons.Phone, contentDescription = null, modifier = Modifier.size(22.dp))
         Text(
             action.label,
             style = MaterialTheme.typography.titleMedium,
@@ -647,9 +793,13 @@ private fun CallButton(
     }
 }
 
+/** "Why we think so" and what Pambi looked at, folded away until asked for. */
 @Composable
-private fun Checked(check: ScamCheck) {
-    val lines =
+private fun Why(
+    check: ScamCheck,
+    reasons: List<com.pambilabs.core.data.scam.ScamReason>,
+) {
+    val checked =
         buildList {
             if (check.foundLinks.isNotEmpty()) {
                 add(stringResource(R.string.scam_checked_links, check.foundLinks.joinToString(", ")))
@@ -661,25 +811,73 @@ private fun Checked(check: ScamCheck) {
                 add(stringResource(R.string.scam_checked_upi, check.foundUpiIds.joinToString(", ")))
             }
         }
-    if (lines.isEmpty()) return
-    PambiSectionHeader(stringResource(R.string.scam_checked))
-    PambiGroupedCard {
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(14.dp)) {
-            lines.forEach {
-                Text(
-                    it,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+    if (reasons.isEmpty() && checked.isEmpty()) return
+    var open by rememberSaveable(check.checkId) { mutableStateOf(false) }
+    val turn by animateFloatAsState(if (open) 180f else 0f, animationSpec = tween(STATE_FADE_MS), label = "why-turn")
+    val tone = toneOf(check.verdict)
+    val state = stringResource(if (open) R.string.scam_expanded else R.string.scam_collapsed)
+    Column(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(20.dp))
+                .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                .animateContentSize(tween(STATE_FADE_MS)),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 56.dp)
+                    .clickable(role = Role.Button) { open = !open }
+                    .semantics { stateDescription = state }
+                    .testTag(WHY_TAG)
+                    .padding(horizontal = 16.dp),
+        ) {
+            Text(
+                stringResource(R.string.scam_why),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.weight(1f).semantics { heading() },
+            )
+            Icon(
+                ScamIcons.ExpandMore,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(24.dp).rotate(turn),
+            )
+        }
+        if (open) {
+            Column(modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
+                reasons.forEach { Bullet(it.text, tone.icon, tone.accent) }
+                if (checked.isNotEmpty()) {
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        stringResource(R.string.scam_checked),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    checked.forEach {
+                        Text(
+                            it,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 4.dp),
+                        )
+                    }
+                }
             }
         }
     }
 }
 
+internal const val WHY_TAG = "scam-why"
+
 // --- problems ---
 
+/** A designed problem state: an icon in a soft circle, one sentence, one action. */
 @Composable
-private fun Problem(
+private fun ColumnScope.Problem(
     error: ScamError,
     actions: ScamActions,
 ) {
@@ -694,26 +892,29 @@ private fun Problem(
                 ScamError.Server -> R.string.scam_error_server
             },
         )
-    Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(20.dp)) {
-            Icon(
-                if (error == ScamError.Network) ScamIcons.Offline else ScamIcons.Info,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(32.dp),
-            )
-            Text(
-                message,
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-            )
-        }
-    }
-    PambiInfoNote(stringResource(R.string.scam_error_general_rule), accent = true, icon = ScamIcons.Shield)
+    Spacer(Modifier.height(24.dp))
+    SoftIcon(
+        if (error == ScamError.Network) ScamIcons.Offline else ScamIcons.Info,
+        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        size = 72.dp,
+        iconSize = 32.dp,
+        modifier = Modifier.align(Alignment.CenterHorizontally),
+    )
+    Spacer(Modifier.height(8.dp))
+    Text(
+        message,
+        style = MaterialTheme.typography.titleLarge,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+    )
+    Text(
+        stringResource(R.string.scam_error_general_rule),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+    )
+    Spacer(Modifier.height(16.dp))
     val canRetry = error == ScamError.Network || error == ScamError.Server || error == ScamError.TooMany
     if (canRetry) {
         Button(onClick = actions.onRetry, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
@@ -721,8 +922,18 @@ private fun Problem(
         }
     }
     if (error != ScamError.SignedOut) {
-        OutlinedButton(onClick = actions.onEdit, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
-            Text(stringResource(R.string.scam_edit_message), style = MaterialTheme.typography.titleMedium)
+        if (canRetry) {
+            TextButton(
+                onClick = actions.onEdit,
+                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            ) {
+                Text(stringResource(R.string.scam_edit_message), style = MaterialTheme.typography.titleSmall)
+            }
+        } else {
+            Button(onClick = actions.onEdit, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+                Text(stringResource(R.string.scam_edit_message), style = MaterialTheme.typography.titleMedium)
+            }
         }
     }
 }
@@ -737,20 +948,60 @@ private fun BlockGuide(onClose: () -> Unit) {
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     ) {
         Column(
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
+            modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
         ) {
-            Text(
-                stringResource(R.string.scam_block_title),
-                style = MaterialTheme.typography.headlineSmall,
-                modifier = Modifier.semantics { heading() },
-            )
-            listOf(R.string.scam_block_phone, R.string.scam_block_whatsapp, R.string.scam_block_report).forEach {
-                Bullet(stringResource(it), ScamIcons.Check, MaterialTheme.colorScheme.primary)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                SoftIcon(ScamIcons.Block, tint = MaterialTheme.colorScheme.onSurface)
+                Text(
+                    stringResource(R.string.scam_block_title),
+                    style = MaterialTheme.typography.headlineSmall,
+                    modifier = Modifier.padding(start = 14.dp).semantics { heading() },
+                )
             }
-            Button(onClick = onClose, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
-                Text(stringResource(R.string.scam_block_close), style = MaterialTheme.typography.titleMedium)
+            val steps = listOf(R.string.scam_block_phone, R.string.scam_block_whatsapp, R.string.scam_block_report)
+            Column {
+                steps.forEachIndexed { i, step ->
+                    GuideStep(number = i + 1, text = stringResource(step), last = i == steps.lastIndex)
+                }
+            }
+            FilledTonalButton(onClick = onClose, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+                Text(stringResource(R.string.scam_block_close), style = MaterialTheme.typography.titleSmall)
             }
         }
+    }
+}
+
+/** One numbered step with a thin line down to the next, like a stepper. */
+@Composable
+private fun GuideStep(
+    number: Int,
+    text: String,
+    last: Boolean,
+) {
+    val colors = MaterialTheme.colorScheme
+    Row(modifier = Modifier.height(IntrinsicSize.Min)) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxHeight()) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier.size(28.dp).clip(CircleShape).background(colors.surfaceContainerHighest),
+            ) {
+                Text(number.toString(), style = MaterialTheme.typography.labelLarge)
+            }
+            if (!last) {
+                Box(
+                    Modifier
+                        .padding(vertical = 4.dp)
+                        .width(2.dp)
+                        .weight(1f)
+                        .background(colors.outlineVariant),
+                )
+            }
+        }
+        Text(
+            text,
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.weight(1f).padding(start = 14.dp, top = 3.dp, bottom = if (last) 0.dp else 16.dp),
+        )
     }
 }

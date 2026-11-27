@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="scam_share_label">क्या यह धोखा है?</string>
+
+    <string name="scam_title">क्या यह धोखा है?</string>
+    <string name="scam_subtitle">कोई मैसेज, लिंक या स्क्रीनशॉट शेयर या पेस्ट कीजिए। Pambi उसे जाँचकर बताएगा कि क्या करना है।</string>
+    <string name="scam_back">वापस</string>
+    <string name="scam_input_label">मैसेज या लिंक</string>
+    <string name="scam_input_hint">SMS, WhatsApp मैसेज या लिंक यहाँ पेस्ट कीजिए</string>
+    <string name="scam_add_screenshot">स्क्रीनशॉट जोड़ें</string>
+    <string name="scam_screenshot_added">स्क्रीनशॉट जुड़ गया</string>
+    <string name="scam_screenshot_reading">स्क्रीनशॉट पढ़ रहे हैं…</string>
+    <string name="scam_remove_screenshot">स्क्रीनशॉट हटाएँ</string>
+    <string name="scam_check">जाँचें</string>
+    <string name="scam_call_hint">कोई कॉल आया? चैट में Pambi को बोलकर या लिखकर बताइए।</string>
+    <string name="scam_call_open_chat">Pambi को कॉल के बारे में बताएँ</string>
+    <string name="scam_privacy_note">Pambi सिर्फ़ वही देखता है जो आप यहाँ शेयर करते हैं। वह आपके SMS या कॉल नहीं पढ़ता, और मैसेज रखता नहीं है।</string>
+
+    <string name="scam_checking">Pambi यह मैसेज जाँच रहा है…</string>
+    <string name="scam_checking_step_links">लिंक और नंबर देख रहे हैं</string>
+    <string name="scam_checking_step_patterns">भारत के जाने-पहचाने धोखों से मिला रहे हैं</string>
+    <string name="scam_checking_step_advice">तय कर रहे हैं कि आपको क्या करना चाहिए</string>
+
+    <string name="scam_verdict_likely">शायद धोखा है</string>
+    <string name="scam_verdict_suspicious">सावधान रहें</string>
+    <string name="scam_verdict_no_signs">धोखे के कोई संकेत नहीं मिले</string>
+    <string name="scam_type_line">मिलता-जुलता: %1$s</string>
+
+    <string name="scam_type_digital_arrest">नकली पुलिस या “डिजिटल अरेस्ट”</string>
+    <string name="scam_type_courier_customs">नकली कूरियर या कस्टम पार्सल</string>
+    <string name="scam_type_kyc_bank_update">नकली बैंक या KYC अपडेट</string>
+    <string name="scam_type_utility_disconnection">नकली बिजली या गैस कनेक्शन कटना</string>
+    <string name="scam_type_upi_collect_qr">UPI “पैसे पाने” की चाल</string>
+    <string name="scam_type_investment_trading">नकली निवेश या ट्रेडिंग</string>
+    <string name="scam_type_task_job">नकली पार्ट-टाइम नौकरी</string>
+    <string name="scam_type_loan_app">नकली इंस्टेंट लोन</string>
+    <string name="scam_type_lottery_prize_refund">नकली इनाम, लॉटरी या रिफ़ंड</string>
+    <string name="scam_type_impersonation_family">कोई परिवार वाला बनकर</string>
+    <string name="scam_type_fake_support">नकली कस्टमर केयर</string>
+    <string name="scam_type_sim_telecom">नकली SIM या TRAI ब्लॉकिंग</string>
+    <string name="scam_type_sextortion">ब्लैकमेल</string>
+    <string name="scam_type_phishing_link">लॉगिन चुराने वाला लिंक</string>
+    <string name="scam_type_apk_malware">नुकसान पहुँचाने वाली ऐप फ़ाइल</string>
+    <string name="scam_type_other">एक जाना-पहचाना धोखा</string>
+
+    <string name="scam_listen">सुनें</string>
+    <string name="scam_expanded">खुला है</string>
+    <string name="scam_collapsed">बंद है</string>
+    <string name="scam_call_section">कॉल आया था?</string>
+    <string name="scam_stop_listening">रोकें</string>
+    <string name="scam_why">हमें ऐसा क्यों लगता है</string>
+    <string name="scam_what_to_do">क्या करें</string>
+    <string name="scam_checked">Pambi ने क्या जाँचा</string>
+    <string name="scam_checked_links">लिंक: %1$s</string>
+    <string name="scam_checked_numbers">नंबर: %1$s</string>
+    <string name="scam_checked_upi">UPI ID: %1$s</string>
+    <string name="scam_degraded">Pambi अभी इसे पूरी तरह नहीं जाँच पाया, इसलिए और ज़्यादा सावधानी रखें।</string>
+    <string name="scam_check_another">दूसरा मैसेज जाँचें</string>
+    <string name="scam_opens_dialer">आपके फ़ोन का डायलर खुलेगा। कॉल आप खुद दबाएँगे।</string>
+    <string name="scam_opens_website">आधिकारिक वेबसाइट खुलेगी</string>
+
+    <string name="scam_block_title">यह नंबर कैसे ब्लॉक करें</string>
+    <string name="scam_block_phone">फ़ोन या मैसेज ऐप में: नंबर खोलिए, मेन्यू (⋮) दबाइए और ब्लॉक या ब्लॉक करें और स्पैम बताएँ चुनिए।</string>
+    <string name="scam_block_whatsapp">WhatsApp में: चैट खोलिए, ऊपर नाम दबाइए, नीचे जाइए और ब्लॉक दबाइए, फिर रिपोर्ट।</string>
+    <string name="scam_block_report">फिर इसे संचार साथी (चक्षु) पर रिपोर्ट कीजिए, ताकि यह नंबर दूसरों के लिए भी बंद हो सके।</string>
+    <string name="scam_block_close">बंद करें</string>
+
+    <string name="scam_error_network">इंटरनेट नहीं है। आपका मैसेज यहीं है; इंटरनेट आने पर फिर से कोशिश कीजिए।</string>
+    <string name="scam_error_too_many">आपने हाल में बहुत सारे मैसेज जाँचे हैं। थोड़ी देर बाद फिर से कोशिश कीजिए।</string>
+    <string name="scam_error_too_large">यह जाँचने के लिए बहुत लंबा है। मैसेज का छोटा हिस्सा या छोटा स्क्रीनशॉट शेयर कीजिए।</string>
+    <string name="scam_error_bad_image">Pambi वह तस्वीर नहीं पढ़ पाया। मैसेज का टेक्स्ट शेयर कीजिए, या दूसरा स्क्रीनशॉट आज़माइए।</string>
+    <string name="scam_error_server">Pambi अभी इसे नहीं जाँच पाया। फिर से कोशिश कीजिए।</string>
+    <string name="scam_error_signed_out">पहले Pambi में साइन इन कीजिए, फिर मैसेज दोबारा शेयर कीजिए।</string>
+    <string name="scam_error_general_rule">तब तक याद रखें: बैंक, पुलिस और सरकार कभी कॉल पर OTP, PIN या पैसे नहीं माँगते।</string>
+    <string name="scam_try_again">फिर से कोशिश करें</string>
+    <string name="scam_edit_message">मैसेज बदलें</string>
+    <string name="scam_open_pambi">Pambi खोलें</string>
+    <string name="scam_cannot_open">इस फ़ोन पर कोई ऐप इसे नहीं खोल सकता।</string>
+</resources>

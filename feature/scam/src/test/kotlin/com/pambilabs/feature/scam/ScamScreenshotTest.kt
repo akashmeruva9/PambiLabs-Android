@@ -7,6 +7,10 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.LayoutDirection
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import com.pambilabs.core.data.scam.ScamError
@@ -107,6 +111,14 @@ class ScamScreenshotTest {
     @Test fun likely_scam_hindi_paid_dark() {
         show(result(Samples.likelyHindiPaid))
         capture("likely_scam_hindi_paid_dark")
+    }
+
+    @Test fun likely_scam_why_open_light() {
+        show(result(Samples.likely), dark = false)
+        compose.onNodeWithTag(WHY_TAG).performClick()
+        compose.onNodeWithTag(SCAM_SCREEN_TAG).performTouchInput { swipeUp() }
+        compose.waitForIdle()
+        capture("likely_scam_why_open_light")
     }
 
     @Test fun suspicious_dark() {

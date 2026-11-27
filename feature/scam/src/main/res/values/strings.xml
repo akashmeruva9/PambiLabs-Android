@@ -23,9 +23,9 @@
     <string name="scam_checking_step_advice">Choosing what you should do</string>
 
     <!-- Verdicts: calibrated, never "safe". -->
-    <string name="scam_verdict_likely">This looks like a scam</string>
-    <string name="scam_verdict_suspicious">This has warning signs</string>
-    <string name="scam_verdict_no_signs">No known scam signs found</string>
+    <string name="scam_verdict_likely">Likely scam</string>
+    <string name="scam_verdict_suspicious">Be careful</string>
+    <string name="scam_verdict_no_signs">No scam signs found</string>
     <string name="scam_type_line">Matches: %1$s</string>
 
     <string name="scam_type_digital_arrest">Fake police or “digital arrest”</string>
@@ -46,9 +46,12 @@
     <string name="scam_type_other">A known scam pattern</string>
 
     <string name="scam_listen">Listen</string>
+    <string name="scam_expanded">Expanded</string>
+    <string name="scam_collapsed">Collapsed</string>
+    <string name="scam_call_section">Got a call instead?</string>
     <string name="scam_stop_listening">Stop</string>
-    <string name="scam_why">Why</string>
-    <string name="scam_what_to_do">What to do now</string>
+    <string name="scam_why">Why we think so</string>
+    <string name="scam_what_to_do">What to do</string>
     <string name="scam_checked">What Pambi checked</string>
     <string name="scam_checked_links">Links: %1$s</string>
     <string name="scam_checked_numbers">Numbers: %1$s</string>
