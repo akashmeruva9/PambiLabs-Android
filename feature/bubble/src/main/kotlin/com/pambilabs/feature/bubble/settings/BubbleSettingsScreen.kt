@@ -9,40 +9,54 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -51,16 +65,14 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.pambilabs.core.designsystem.PambiGroupedCard
-import com.pambilabs.core.designsystem.PambiIconAvatar
-import com.pambilabs.core.designsystem.PambiInfoNote
-import com.pambilabs.core.designsystem.PambiListDivider
 import com.pambilabs.core.designsystem.PambiPalette
-import com.pambilabs.core.designsystem.PambiSectionHeader
-import com.pambilabs.core.designsystem.PambiTag
 import com.pambilabs.core.designsystem.mirrorInRtl
 import com.pambilabs.feature.bubble.R
 import com.pambilabs.feature.bubble.ui.BubbleIcons
+import com.pambilabs.feature.bubble.ui.SectionLabel
+import com.pambilabs.feature.bubble.ui.SoftIcon
+import com.pambilabs.feature.bubble.ui.Tone
+import com.pambilabs.feature.bubble.ui.toneColors
 import kotlinx.serialization.Serializable
 
 /** The bubble's own settings page, opened from Settings. */
@@ -152,87 +164,138 @@ fun BubbleSettingsScreen(
                 modifier = Modifier.padding(start = 4.dp),
             )
         }
+        val scroll = rememberScrollState()
         Column(
             modifier =
                 Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp)
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .verticalScroll(scroll)
+                    .padding(horizontal = 20.dp)
                     .padding(bottom = 24.dp),
         ) {
             when (state.stage) {
                 BubbleStage.Loading -> Unit
-                BubbleStage.Notice -> Notice(state, actions)
+                BubbleStage.Notice -> Notice()
                 BubbleStage.Setup -> Setup(state, actions)
                 BubbleStage.On -> On(actions)
+            }
+        }
+        when (state.stage) {
+            BubbleStage.Notice -> {
+                BottomBar(scroll) {
+                    Button(
+                        onClick = actions.onTurnOn,
+                        enabled = !state.turningOn,
+                        shape = CircleShape,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                    ) {
+                        if (state.turningOn) {
+                            CircularProgressIndicator(
+                                strokeWidth = 2.dp,
+                                color = MaterialTheme.colorScheme.onPrimary,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Text(stringResource(R.string.bubble_turning_on), modifier = Modifier.padding(start = 10.dp))
+                        } else {
+                            Text(stringResource(R.string.bubble_turn_on), style = MaterialTheme.typography.titleMedium)
+                        }
+                    }
+                    if (state.failed) {
+                        Text(
+                            stringResource(R.string.bubble_error_network),
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.padding(top = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                        )
+                    }
+                }
+            }
+
+            BubbleStage.Setup -> {
+                BottomBar(scroll) {
+                    Button(
+                        onClick = actions.onShowBubble,
+                        enabled = state.overlayAllowed,
+                        shape = CircleShape,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                    ) {
+                        Text(stringResource(R.string.bubble_show_bubble), style = MaterialTheme.typography.titleMedium)
+                    }
+                    TextButton(
+                        onClick = actions.onTurnOff,
+                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp).heightIn(min = 48.dp),
+                    ) { Text(stringResource(R.string.bubble_action_turn_off)) }
+                }
+            }
+
+            else -> {
+                Unit
             }
         }
     }
 }
 
+/** The actions pinned under the page, with a soft fade over the content when it scrolls beneath them. */
+@Composable
+private fun BottomBar(
+    scroll: ScrollState,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val surface = MaterialTheme.colorScheme.background
+    Box {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 16.dp),
+            content = content,
+        )
+        if (scroll.canScrollForward) {
+            Box(
+                Modifier
+                    .align(Alignment.TopCenter)
+                    .offset(y = -FADE)
+                    .fillMaxWidth()
+                    .height(FADE)
+                    .background(Brush.verticalGradient(listOf(surface.copy(alpha = 0f), surface))),
+            )
+        }
+    }
+}
+
+private val FADE = 24.dp
+
 @Composable
 private fun Hero() {
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
-        BubblePreview(56.dp)
-        Spacer(Modifier.size(16.dp))
-        Text(
-            stringResource(R.string.bubble_intro_title),
-            style = MaterialTheme.typography.headlineMedium,
-            modifier = Modifier.weight(1f).semantics { heading() },
-        )
-    }
+    BubblePreview(56.dp, Modifier.padding(top = 12.dp))
+    Text(
+        stringResource(R.string.bubble_intro_title),
+        style = MaterialTheme.typography.headlineMedium,
+        modifier = Modifier.padding(top = 20.dp).semantics { heading() },
+    )
     Text(
         stringResource(R.string.bubble_intro_body),
         style = MaterialTheme.typography.bodyLarge,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(top = 12.dp),
+        modifier = Modifier.padding(top = 8.dp),
     )
 }
 
 @Composable
-private fun Notice(
-    state: BubbleSettingsUiState,
-    actions: BubbleSettingsActions,
-) {
+private fun Notice() {
     Hero()
-    WhatHappens(Modifier.padding(top = 20.dp))
-    Button(
-        onClick = actions.onTurnOn,
-        enabled = !state.turningOn,
-        shape = CircleShape,
-        modifier = Modifier.fillMaxWidth().padding(top = 20.dp).heightIn(min = 56.dp),
-    ) {
-        if (state.turningOn) {
-            CircularProgressIndicator(
-                strokeWidth = 2.dp,
-                color = MaterialTheme.colorScheme.onPrimary,
-                modifier = Modifier.size(18.dp),
-            )
-            Text(stringResource(R.string.bubble_turning_on), modifier = Modifier.padding(start = 10.dp))
-        } else {
-            Text(stringResource(R.string.bubble_turn_on), style = MaterialTheme.typography.titleMedium)
-        }
-    }
-    if (state.failed) {
-        Text(
-            stringResource(R.string.bubble_error_network),
-            color = MaterialTheme.colorScheme.error,
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.padding(top = 8.dp),
-        )
-    }
+    WhatHappens(Modifier.padding(top = 32.dp))
 }
 
+/** What the bubble does and does not do: plain rows, each an icon in a soft circle and one sentence. */
 @Composable
 private fun WhatHappens(modifier: Modifier = Modifier) {
     Column(modifier) {
-        PambiSectionHeader(stringResource(R.string.bubble_section_what))
-        PambiGroupedCard(Modifier.padding(top = 8.dp)) {
+        SectionLabel(stringResource(R.string.bubble_section_what))
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.padding(top = 16.dp)) {
             NoticeRow(BubbleIcons.Eye, R.string.bubble_notice_picture)
             NoticeRow(BubbleIcons.Shield, R.string.bubble_notice_sent)
             NoticeRow(BubbleIcons.Lock, R.string.bubble_notice_secure)
-            NoticeRow(BubbleIcons.Touch, R.string.bubble_notice_never, accent = true)
-            NoticeRow(BubbleIcons.Close, R.string.bubble_notice_off, last = true)
+            NoticeRow(BubbleIcons.Touch, R.string.bubble_notice_never)
+            NoticeRow(BubbleIcons.Close, R.string.bubble_notice_off)
         }
     }
 }
@@ -241,21 +304,15 @@ private fun WhatHappens(modifier: Modifier = Modifier) {
 private fun NoticeRow(
     icon: ImageVector,
     @StringRes text: Int,
-    accent: Boolean = false,
-    last: Boolean = false,
 ) {
-    Row(
-        verticalAlignment = Alignment.Top,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
-    ) {
-        PambiIconAvatar(icon, 36.dp, accent = accent)
+    Row(verticalAlignment = Alignment.Top, modifier = Modifier.fillMaxWidth()) {
+        SoftIcon(icon)
         Text(
             stringResource(text),
             style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.weight(1f).padding(start = 12.dp, top = 6.dp),
+            modifier = Modifier.weight(1f).padding(start = 16.dp, top = 8.dp),
         )
     }
-    if (!last) PambiListDivider(startIndent = 62.dp)
 }
 
 @Composable
@@ -264,8 +321,8 @@ private fun Setup(
     actions: BubbleSettingsActions,
 ) {
     Hero()
-    PambiSectionHeader(stringResource(R.string.bubble_section_setup), modifier = Modifier.padding(top = 20.dp))
-    PambiGroupedCard(Modifier.padding(top = 8.dp)) {
+    SectionLabel(stringResource(R.string.bubble_section_setup), Modifier.padding(top = 32.dp))
+    Column(Modifier.padding(top = 16.dp)) {
         StepRow(
             number = 1,
             title = R.string.bubble_step_overlay_title,
@@ -287,19 +344,9 @@ private fun Setup(
             )
         }
     }
-    Button(
-        onClick = actions.onShowBubble,
-        enabled = state.overlayAllowed,
-        shape = CircleShape,
-        modifier = Modifier.fillMaxWidth().padding(top = 20.dp).heightIn(min = 56.dp),
-    ) { Text(stringResource(R.string.bubble_show_bubble), style = MaterialTheme.typography.titleMedium) }
-    OutlinedButton(
-        onClick = actions.onTurnOff,
-        shape = CircleShape,
-        modifier = Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 52.dp),
-    ) { Text(stringResource(R.string.bubble_action_turn_off)) }
 }
 
+/** One setup step in a vertical stepper: a numbered dot (a green tick once done) joined to the next by a line. */
 @Composable
 private fun StepRow(
     number: Int,
@@ -310,73 +357,109 @@ private fun StepRow(
     onClick: () -> Unit,
     last: Boolean,
 ) {
-    Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 14.dp)) {
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier =
-                Modifier
-                    .size(32.dp),
-        ) {
-            Canvas(Modifier.size(32.dp)) {
-                drawCircle(if (done) PambiPalette.Signal else PambiPalette.Mute.copy(alpha = 0.3f))
+    val colors = MaterialTheme.colorScheme
+    val safe = toneColors(Tone.Safe)
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxHeight()) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier =
+                    Modifier
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .background(if (done) safe.surface else colors.secondaryContainer),
+            ) {
+                if (done) {
+                    Icon(
+                        BubbleIcons.Check,
+                        contentDescription = null,
+                        tint = safe.content,
+                        modifier = Modifier.size(18.dp),
+                    )
+                } else {
+                    Text(number.toString(), style = MaterialTheme.typography.titleSmall)
+                }
             }
-            if (done) {
-                Icon(
-                    BubbleIcons.Check,
-                    contentDescription = null,
-                    tint = PambiPalette.Ink,
-                    modifier = Modifier.size(18.dp),
+            if (!last) {
+                Box(
+                    Modifier
+                        .padding(vertical = 6.dp)
+                        .width(2.dp)
+                        .weight(1f)
+                        .clip(CircleShape)
+                        .background(colors.outlineVariant),
                 )
-            } else {
-                Text(number.toString(), style = MaterialTheme.typography.titleSmall)
             }
         }
-        Column(Modifier.weight(1f).padding(start = 12.dp)) {
-            Text(stringResource(title), style = MaterialTheme.typography.titleMedium)
+        Column(Modifier.weight(1f).padding(start = 16.dp, bottom = if (last) 0.dp else 28.dp)) {
+            Text(
+                stringResource(title),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(top = 4.dp),
+            )
             Text(
                 stringResource(body),
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = colors.onSurfaceVariant,
                 modifier = Modifier.padding(top = 4.dp),
             )
             if (done) {
-                PambiTag(
-                    stringResource(R.string.bubble_step_overlay_done),
-                    accent = true,
-                    modifier = Modifier.padding(top = 10.dp),
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier =
+                        Modifier
+                            .padding(top = 12.dp)
+                            .clip(CircleShape)
+                            .background(safe.surface)
+                            .padding(start = 8.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
+                ) {
+                    Icon(
+                        BubbleIcons.Check,
+                        contentDescription = null,
+                        tint = safe.content,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Text(
+                        stringResource(R.string.bubble_step_overlay_done),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = safe.content,
+                        modifier = Modifier.padding(start = 6.dp),
+                    )
+                }
             } else {
-                OutlinedButton(
+                FilledTonalButton(
                     onClick = onClick,
                     shape = CircleShape,
-                    modifier = Modifier.padding(top = 10.dp).heightIn(min = 48.dp),
+                    modifier = Modifier.padding(top = 12.dp).heightIn(min = 48.dp),
                 ) { Text(stringResource(button)) }
             }
         }
     }
-    if (!last) PambiListDivider(startIndent = 58.dp)
 }
 
 @Composable
 private fun On(actions: BubbleSettingsActions) {
-    PambiGroupedCard(Modifier.padding(top = 8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(16.dp)) {
-            BubblePreview(48.dp)
-            Column(Modifier.weight(1f).padding(start = 14.dp)) {
-                Text(
-                    stringResource(R.string.bubble_status_on_title),
-                    style = MaterialTheme.typography.headlineSmall,
-                    modifier = Modifier.semantics { heading() },
-                )
-                Text(
-                    stringResource(R.string.bubble_status_on_body),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 4.dp),
-                )
-            }
-        }
-        PambiListDivider(startIndent = 0.dp)
+    BubblePreview(56.dp, Modifier.padding(top = 12.dp))
+    Text(
+        stringResource(R.string.bubble_status_on_title),
+        style = MaterialTheme.typography.headlineMedium,
+        modifier = Modifier.padding(top = 20.dp).semantics { heading() },
+    )
+    Text(
+        stringResource(R.string.bubble_status_on_body),
+        style = MaterialTheme.typography.bodyLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 8.dp),
+    )
+    // The one card on the page: the switch, with what turning it off means right under it.
+    Column(
+        modifier =
+            Modifier
+                .padding(top = 24.dp)
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(20.dp))
+                .background(MaterialTheme.colorScheme.secondaryContainer),
+    ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier =
@@ -384,23 +467,28 @@ private fun On(actions: BubbleSettingsActions) {
                     .fillMaxWidth()
                     .heightIn(min = 64.dp)
                     .toggleable(value = true, role = Role.Switch, onValueChange = { if (!it) actions.onTurnOff() })
-                    .padding(horizontal = 16.dp),
+                    .padding(horizontal = 18.dp),
         ) {
             Text(
                 stringResource(R.string.bubble_switch),
-                style = MaterialTheme.typography.bodyLarge,
+                style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.weight(1f),
             )
             Switch(checked = true, onCheckedChange = null)
         }
+        Text(
+            stringResource(R.string.bubble_turn_off_note),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 18.dp, end = 18.dp, bottom = 16.dp),
+        )
     }
-    PambiInfoNote(stringResource(R.string.bubble_turn_off_note), modifier = Modifier.padding(top = 12.dp))
-    OutlinedButton(
+    FilledTonalButton(
         onClick = actions.onShowBubble,
         shape = CircleShape,
         modifier = Modifier.fillMaxWidth().padding(top = 12.dp).heightIn(min = 52.dp),
     ) { Text(stringResource(R.string.bubble_show_bubble)) }
-    WhatHappens(Modifier.padding(top = 20.dp))
+    WhatHappens(Modifier.padding(top = 32.dp))
     Spacer(Modifier.height(8.dp))
 }
 

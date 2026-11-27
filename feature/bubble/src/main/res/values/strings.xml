@@ -72,7 +72,6 @@
     <string name="ask_stop_speaking">Stop speaking</string>
     <string name="ask_steps">Steps</string>
     <string name="ask_step_number">Step %1$d</string>
-    <string name="ask_final_button">Final button</string>
     <string name="ask_show_me">Show me on screen</string>
     <string name="ask_ask_again">Ask something else</string>
     <string name="ask_caution_final">Before you press</string>
@@ -80,12 +79,12 @@
     <string name="ask_caution_scam">Be careful</string>
     <string name="ask_caution_unsure">Pambi isn\'t sure</string>
     <string name="ask_caution_other">Please note</string>
-    <string name="ask_scam_likely">Looks like a scam</string>
-    <string name="ask_scam_suspicious">Something looks wrong</string>
-    <string name="ask_scam_no_signs">No signs of a scam found</string>
+    <string name="ask_scam_likely">Likely scam</string>
+    <string name="ask_scam_suspicious">Be careful</string>
+    <string name="ask_scam_no_signs">No scam signs found</string>
     <string name="ask_scam_no_signs_note">That doesn\'t mean it is safe. If in doubt, ask someone you trust, or call 1930.</string>
     <string name="ask_scam_first_look">First look only. Pambi\'s full scam check isn\'t available right now.</string>
-    <string name="ask_scam_why">Why</string>
+    <string name="ask_scam_why">Why we think so</string>
     <string name="ask_scam_what_to_do">What to do</string>
     <string name="ask_secure_title">This app hides its screen</string>
     <string name="ask_secure_body">Banking and payment apps hide their screens to keep you safe, so Pambi can\'t see it. Nothing was sent. You can read the words to Pambi in the app and it will explain.</string>
@@ -107,4 +106,9 @@
     <string name="ask_handoff_start">Start</string>
     <string name="ask_handoff_back">Back</string>
     <string name="ask_nothing_kept">Your screen picture is not kept.</string>
+    <string name="ask_quote">“%1$s”</string>
+    <string name="ask_you_press">You press this</string>
+    <string name="ask_section_shown">Shown</string>
+    <string name="ask_section_hidden">Hidden</string>
+    <string name="guide_step_count">Step %1$d of %2$d</string>
 </resources>
