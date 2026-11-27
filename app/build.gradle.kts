@@ -38,12 +38,16 @@ android {
             buildConfigField("String", "API_BASE_URL", "\"${apiOverride ?: "https://api.staging.pambilabs.com"}\"")
             buildConfigField("String", "WEB_BASE_URL", "\"https://pambilabs.com\"")
             buildConfigField("String", "SUPPORT_EMAIL", "\"support@pambilabs.com\"")
+            // The App Link host (must match WEB_BASE_URL), used by the manifest's intent filters.
+            manifestPlaceholders["webHost"] = "pambilabs.com"
         }
         create("prod") {
             dimension = "env"
             buildConfigField("String", "API_BASE_URL", "\"${apiOverride ?: "https://api.pambilabs.com"}\"")
             buildConfigField("String", "WEB_BASE_URL", "\"https://pambilabs.com\"")
             buildConfigField("String", "SUPPORT_EMAIL", "\"support@pambilabs.com\"")
+            // The App Link host (must match WEB_BASE_URL), used by the manifest's intent filters.
+            manifestPlaceholders["webHost"] = "pambilabs.com"
         }
     }
 

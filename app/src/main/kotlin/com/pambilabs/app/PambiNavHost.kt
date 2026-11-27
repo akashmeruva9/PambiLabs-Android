@@ -58,6 +58,8 @@ import com.pambilabs.feature.settings.SettingsDestination
 import com.pambilabs.feature.settings.SettingsRoute
 import com.pambilabs.feature.task.TaskDestination
 import com.pambilabs.feature.task.TaskRoute
+import com.pambilabs.feature.vault.BillsDestination
+import com.pambilabs.feature.vault.BillsRoute
 import com.pambilabs.feature.vault.VaultDestination
 import com.pambilabs.feature.vault.VaultRoute
 import kotlinx.coroutines.launch
@@ -66,7 +68,10 @@ import kotlinx.coroutines.launch
 @Composable
 fun PambiNavHost(
     startsOnboarded: Boolean,
+    link: AppLink? = null,
+    onLinkHandled: () -> Unit = {},
     navBarViewModel: NavBarViewModel = hiltViewModel(),
+    shareViewModel: ShareViewModel = hiltViewModel(),
 ) {
     val navController = rememberNavController()
     val navBar by navBarViewModel.state.collectAsStateWithLifecycle()
@@ -95,6 +100,35 @@ fun PambiNavHost(
             // One chat on screen at a time, always at the bottom of the stack: the other tabs sit on top of it.
             popUpTo<ChatDestination> { inclusive = true }
             launchSingleTop = true
+        }
+    }
+
+    // Links and shares wait until the user is past sign-up; then they open the right place.
+    val inMainApp = backStackEntry?.destination?.let { d -> ONBOARDING.none { d.hasRoute(it) } } == true
+    val shareLabel = stringResource(R.string.share_file_label)
+    LaunchedEffect(link, inMainApp) {
+        val pending = link ?: return@LaunchedEffect
+        if (!inMainApp) return@LaunchedEffect
+        when (pending) {
+            is AppLink.Connections -> navController.navigateToTab(TopLevelDestination.Vault)
+            is AppLink.SharedText -> shareViewModel.onTextShared(pending.text)
+            is AppLink.SharedFile -> shareViewModel.onFileShared(pending.uri, shareLabel)
+            AppLink.SharedUnsupported -> shareViewModel.onUnsupportedShared()
+        }
+        onLinkHandled()
+    }
+    // A share opens a new chat with the question typed in: the user reads it and sends it with one tap.
+    val share by shareViewModel.uiState.collectAsStateWithLifecycle()
+    val sharePrompt =
+        when (val p = share.prompt) {
+            is SharePrompt.Text -> stringResource(R.string.share_ask_text, p.text)
+            is SharePrompt.File -> stringResource(R.string.share_ask_file, p.label)
+            null -> null
+        }
+    LaunchedEffect(sharePrompt) {
+        if (sharePrompt != null) {
+            openChat(newChatId(), sharePrompt)
+            shareViewModel.onPromptOpened()
         }
     }
 
@@ -190,7 +224,12 @@ fun PambiNavHost(
                         onOpenChat = { chatId -> openChat(chatId, null) },
                     )
                 }
-                composable<VaultDestination> { VaultRoute() }
+                composable<VaultDestination> {
+                    VaultRoute(onOpenBills = { navController.navigate(BillsDestination) })
+                }
+                composable<BillsDestination> {
+                    BillsRoute(onBack = { navController.popBackStack() })
+                }
                 composable<SettingsDestination> {
                     SettingsRoute(onOpenAddresses = { navController.navigate(SavedAddressesDestination) })
                 }
@@ -202,7 +241,18 @@ fun PambiNavHost(
     }
     // A code or login a task waits for is entered in a secure box over whatever screen is open.
     SecretBoxHost()
+    ShareStatus(share, onCancel = shareViewModel::onCancel, onErrorShown = shareViewModel::onErrorShown)
 }
+
+/** The sign-up screens: links and shares wait until the user is past them. */
+private val ONBOARDING =
+    listOf(
+        LanguageDestination::class,
+        PhoneDestination::class,
+        OtpDestination::class,
+        NameDestination::class,
+        ConsentDestination::class,
+    )
 
 private fun NavHostController.navigateToTab(tab: TopLevelDestination) {
     navigate(tab.route) {

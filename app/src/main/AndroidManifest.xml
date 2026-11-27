@@ -57,15 +57,42 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Pambi.Starting">
 
+        <!-- singleTask: Google's sign-in (a Custom Tab) returns to the running app through the App Link below. -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- After connecting Gmail the backend opens https://pambilabs.com/app/connections/gmail?ok=1 (or ok=0). -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:host="${webHost}"
+                    android:pathPrefix="/app/connections"
+                    android:scheme="https" />
+            </intent-filter>
         </activity>
+
+        <!-- Share sheet: "Ask Pambi about this" for text, PDFs and photos. Opens a chat with it typed in. -->
+        <activity-alias
+            android:name=".AskPambiShare"
+            android:exported="true"
+            android:label="@string/share_ask_label"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+                <data android:mimeType="application/pdf" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
+        </activity-alias>
 
         <!-- Lets AppCompat persist the per-app language on API < 33. -->
         <service

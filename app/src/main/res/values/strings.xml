@@ -7,4 +7,27 @@
     <string name="nav_settings">Settings</string>
     <!-- Read out by TalkBack after the Chat tab's name when a task is waiting for the user. -->
     <string name="nav_needs_you">a task needs you</string>
+
+    <!-- Share target: another app's Share sheet → "Ask Pambi about this" -->
+    <string name="share_ask_label">Ask Pambi about this</string>
+    <string name="share_ask_text">Ask Pambi about this:\n\n%1$s</string>
+    <!-- Pambi can attach the file to forms but doesn't read its contents yet, so the user adds their question. -->
+    <string name="share_ask_file">I shared the file \"%1$s\" with you (saved in Files).
+
+</string>
+    <!-- The name the shared file is saved under in Connections > Files (at most 40 characters). -->
+    <string name="share_file_label">Shared: %1$s</string>
+    <string name="share_uploading_title">Sending to Pambi</string>
+    <string name="share_checking">Checking the file…</string>
+    <string name="share_uploading">Sending %1$s securely. You\'ll find it in Connections › Files.</string>
+    <string name="share_cancel">Cancel</string>
+    <string name="share_ok">OK</string>
+    <string name="share_error_title">Couldn\'t share that</string>
+    <string name="share_error_too_large">This file is bigger than 10 MB. Share a smaller file, or a smaller photo or PDF of it.</string>
+    <string name="share_error_type">Pambi can read text, PDFs and photos (JPEG, PNG or WebP). Share one of those, or copy the text instead.</string>
+    <string name="share_error_unreadable">Pambi couldn\'t open this file. Try sharing it again.</string>
+    <string name="share_error_network">No connection. Check your internet and share it again.</string>
+    <string name="share_error_full">You\'ve saved 30 files, the most there can be. Remove one in Connections › Files, then share again.</string>
+    <string name="share_error_signed_out">You\'ve been signed out. Sign in again, then share it.</string>
+    <string name="share_error_unknown">That didn\'t work. Please try sharing it again in a moment.</string>
 </resources>
