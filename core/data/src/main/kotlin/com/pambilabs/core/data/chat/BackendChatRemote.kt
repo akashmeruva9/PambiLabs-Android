@@ -1,5 +1,8 @@
 package com.pambilabs.core.data.chat
 
+import com.pambilabs.core.data.health.EmergencyAlerts
+import com.pambilabs.core.data.health.EmergencyReason
+import com.pambilabs.core.data.health.HealthEvents
 import com.pambilabs.core.data.location.LocationProvider
 import com.pambilabs.core.data.network.ApiResult
 import com.pambilabs.core.data.network.PambiApi
@@ -9,6 +12,7 @@ import com.pambilabs.core.data.network.StepDto
 import com.pambilabs.core.data.network.StreamException
 import com.pambilabs.core.data.network.StreamLinkDto
 import com.pambilabs.core.data.network.StreamMessageDto
+import com.pambilabs.core.data.network.StreamPrescriptionDto
 import com.pambilabs.core.data.network.TaskDto
 import com.pambilabs.core.data.secret.SecretKind
 import com.pambilabs.core.data.secret.SecretRequest
@@ -46,6 +50,8 @@ internal class BackendChatRemote(
     private val json: Json,
     private val locations: LocationProvider,
     private val secrets: SecretRequests = SecretRequests(),
+    private val emergencies: EmergencyAlerts = EmergencyAlerts(),
+    private val healthEvents: HealthEvents = HealthEvents(),
     private val waitBeforeRetry: suspend (attempt: Int) -> Unit = { delay(backoffMillis(it)) },
 ) : ChatRemote {
     override val events: Flow<RemoteEvent> =
@@ -66,6 +72,7 @@ internal class BackendChatRemote(
                         "message" -> handleMessage(event, emit)
                         "audio" -> handleAudio(event, emit)
                         "step" -> handleStep(event, emit)
+                        "prescription" -> handlePrescription(event)
                     }
                 }
             } catch (e: CancellationException) {
@@ -101,6 +108,16 @@ internal class BackendChatRemote(
         event.id?.let { state.write(state.read().copy(lastEventId = it)) }
     }
 
+    /** A prescription photo has been read: the health screens fetch it again. Nothing about it is kept here. */
+    private suspend fun handlePrescription(event: SseEvent) {
+        runCatching { json.decodeFromString(StreamPrescriptionDto.serializer(), event.data) }
+            .getOrNull()
+            ?.id
+            ?.takeIf { it.isNotBlank() }
+            ?.let { healthEvents.onPrescriptionRead(it) }
+        event.id?.let { state.write(state.read().copy(lastEventId = it)) }
+    }
+
     override suspend fun steps(taskId: String): List<TaskStep>? =
         (api.taskSteps(taskId) as? ApiResult.Ok)?.value?.mapNotNull { it.toStep(clock) }
 
@@ -122,6 +139,11 @@ internal class BackendChatRemote(
             runCatching { json.decodeFromString(StreamMessageDto.serializer(), event.data) }.getOrNull() ?: return
         val text = message.text
         val chatId = message.chat ?: DEFAULT_CHAT_ID
+        // The field is a trigger only: the card and its numbers are the app's own. A reason the app does not know
+        // still shows the medical card, since being shown it needlessly is far better than missing one.
+        message.emergency?.let {
+            emergencies.raise(if (it.reason == "distress") EmergencyReason.Distress else EmergencyReason.Medical)
+        }
         // Only web links are opened: a link the backend sends is https (or http on a development build).
         val link =
             message.review?.takeIf { it.taskId.isNotBlank() }?.let {
