@@ -1,7 +1,6 @@
 package com.pambilabs.app
 
 import android.content.Intent
-import android.net.Uri
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -11,6 +10,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.core.net.toUri
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pambilabs.core.data.connections.ConnectionLinks
@@ -28,7 +28,12 @@ class MainActivity : AppCompatActivity() {
     /** An App Link or share waiting to be opened; cleared once the navigation has handled it. */
     private var link by mutableStateOf<AppLink?>(null)
 
-    private val webHost: String by lazy { Uri.parse(BuildConfig.WEB_BASE_URL).host.orEmpty() }
+    private val webHost: String by lazy {
+        BuildConfig.WEB_BASE_URL
+            .toUri()
+            .host
+            .orEmpty()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val splash = installSplashScreen()

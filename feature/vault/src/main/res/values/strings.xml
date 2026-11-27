@@ -125,7 +125,6 @@
     <string name="mail_detail_intro">Connect %1$s so Pambi can spot bills in your mail and remind you before they\'re due. You sign in on Google\'s own page; Pambi never sees your password.</string>
     <string name="mail_connect">Connect with Google</string>
     <string name="mail_connecting">Opening Google…</string>
-    <string name="mail_reconnect">Connect again</string>
     <string name="mail_detail_account">Account</string>
     <string name="mail_detail_reconnect_by">Reconnect by</string>
     <string name="mail_detail_reconnect_note">While Pambi is in testing, Google asks you to allow it again every 7 days. After %1$s, open this page and tap Connect with Google to keep your bills coming.</string>
