@@ -1,17 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="explore_title">Explore</string>
-    <string name="explore_subtitle">Run the things you do again and again with one tap, and see everything Pambi can do.</string>
+    <string name="explore_subtitle">Your routines, and everything Pambi can do</string>
+    <string name="explore_tab_routines">Routines</string>
+    <string name="explore_tab_discover">Discover</string>
+    <string name="explore_search_routines">Search your routines</string>
+    <string name="explore_search_catalogue">Search what Pambi can do</string>
+    <string name="explore_search_clear">Clear search</string>
+    <string name="explore_quoted">“%1$s”</string>
 
     <!-- Your routines -->
-    <string name="explore_routines_title">Your routines</string>
+    <string name="explore_group_needs_you">Needs you</string>
+    <string name="explore_group_scheduled">Scheduled</string>
+    <string name="explore_group_manual">Tap to run</string>
+    <string name="explore_group_paused">Paused</string>
+    <string name="explore_routines_no_match">No routines match. Try another word or filter.</string>
+    <string name="explore_new_routine_sub">On a schedule, or one tap to run</string>
+    <string name="explore_browse">See what Pambi can do</string>
+    <string name="explore_browse_sub">Ideas for your first routine</string>
+    <string name="explore_run_now">Run now</string>
+    <string name="explore_status_failed_line">Last run failed</string>
     <string name="explore_new_routine">New routine</string>
-    <string name="explore_run">Run</string>
-    <string name="explore_run_a11y">Run %1$s now</string>
+        <string name="explore_run_a11y">Run %1$s now</string>
     <string name="explore_review">Review</string>
     <string name="explore_review_a11y">Review %1$s in its chat</string>
-    <string name="explore_open">Open</string>
-    <string name="explore_open_a11y">Open the chat for %1$s</string>
+        <string name="explore_open_a11y">Open the chat for %1$s</string>
     <string name="explore_starting">Starting</string>
     <string name="explore_status_running">Running</string>
     <string name="explore_status_needs_you">Needs you</string>
@@ -41,20 +54,25 @@
     <string name="explore_paused">Paused</string>
 
     <!-- Suggestions -->
-    <string name="explore_suggested_title">Suggested for you</string>
-    <plurals name="explore_suggestion_times">
-        <item quantity="one">You\'ve asked for this once</item>
-        <item quantity="other">You\'ve asked for this %1$d times</item>
+    <string name="explore_suggested_title">Suggested</string>
+    <plurals name="explore_suggestion_asked">
+        <item quantity="one">You\'ve asked once</item>
+        <item quantity="other">You\'ve asked %1$d times</item>
     </plurals>
+    <string name="explore_make_routine_short">Make routine</string>
     <string name="explore_make_routine">Make it a routine</string>
     <string name="explore_dismiss_suggestion">Hide this suggestion</string>
 
     <!-- What Pambi can do -->
-    <string name="explore_catalogue_title">What Pambi can do</string>
+    <string name="explore_group_new">New</string>
+    <string name="explore_catalogue_no_match">Nothing matches “%1$s”</string>
+    <string name="explore_catalogue_no_match_body">Pambi may still manage it. Ask in a chat, in your own words.</string>
+    <string name="explore_ask_pambi">Ask Pambi: “%1$s”</string>
+    <string name="explore_workflow_what">What it does</string>
     <string name="explore_badge_new">New</string>
     <string name="explore_badge_not_yet">Not yet</string>
     <string name="explore_filter_all">All</string>
-    <string name="explore_try_now">Try now</string>
+    <string name="explore_try_it">Try it</string>
     <string name="explore_example_label">Try saying</string>
     <string name="explore_workflow_review_note">Pambi does the legwork and stops before paying or submitting. You review the final page and confirm it yourself.</string>
     <string name="explore_close">Close</string>
@@ -62,9 +80,10 @@
     <!-- The routine sheet -->
     <string name="explore_sheet_new_title">New routine</string>
     <string name="explore_sheet_edit_title">Edit routine</string>
+    <string name="explore_sheet_new_sub">Runs on your schedule, or when you tap Run</string>
     <string name="explore_field_title">Name</string>
     <string name="explore_field_title_hint">Weekly milk</string>
-    <string name="explore_field_prompt">What should Pambi do?</string>
+    <string name="explore_field_prompt">What Pambi should do</string>
     <string name="explore_field_prompt_hint">Order 2 litres of Amul Taaza toned milk</string>
     <string name="explore_field_prompt_short">Say a little more, at least 3 characters.</string>
     <string name="explore_sheet_when">When</string>

@@ -114,6 +114,12 @@ sealed interface ExploreMessage {
     ) : ExploreMessage
 }
 
+/** The two halves of the tab. */
+enum class ExploreTab { Routines, Discover }
+
+/** What the routines list is narrowed to. [All] shows every group. */
+enum class RoutineFilter { All, NeedsYou, Scheduled, Manual, Paused }
+
 data class ExploreUiState(
     val today: LocalDate = LocalDate.MIN,
     val now: Instant = Instant.EPOCH,
@@ -129,7 +135,17 @@ data class ExploreUiState(
     val starting: Set<String> = emptySet(),
     val editor: RoutineEditor? = null,
     val message: ExploreMessage? = null,
-)
+    /** The tab the user picked; null until they pick one, and [selectedTab] decides. */
+    val tab: ExploreTab? = null,
+    val routineFilter: RoutineFilter = RoutineFilter.All,
+    val routineQuery: String = "",
+    val category: WorkflowCategory? = null,
+    val catalogueQuery: String = "",
+) {
+    /** The tab on screen: the one picked, else Routines when there are some (or they are still loading), else Discover. */
+    val selectedTab: ExploreTab
+        get() = tab ?: if (loaded && routines.isEmpty()) ExploreTab.Discover else ExploreTab.Routines
+}
 
 @HiltViewModel
 class ExploreViewModel
@@ -192,6 +208,18 @@ class ExploreViewModel
         }
 
         fun onMessageShown() = _uiState.update { it.copy(message = null) }
+
+        // --- tabs, filters and search; kept for as long as the app is open ---
+
+        fun onTabSelected(tab: ExploreTab) = _uiState.update { it.copy(tab = tab) }
+
+        fun onRoutineFilter(filter: RoutineFilter) = _uiState.update { it.copy(routineFilter = filter) }
+
+        fun onRoutineQuery(text: String) = _uiState.update { it.copy(routineQuery = text.take(MAX_QUERY)) }
+
+        fun onCategory(category: WorkflowCategory?) = _uiState.update { it.copy(category = category) }
+
+        fun onCatalogueQuery(text: String) = _uiState.update { it.copy(catalogueQuery = text.take(MAX_QUERY)) }
 
         // --- one tap ---
 
@@ -397,6 +425,7 @@ class ExploreViewModel
 
         internal companion object {
             private const val TITLE_WORDS = 40
+            private const val MAX_QUERY = 100
 
             /** A short title from a request: its first words, at most 40 characters, cut at a space. */
             fun titleFrom(prompt: String): String {

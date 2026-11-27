@@ -8,7 +8,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 
 /** The groups the catalogue is filtered by. */
-internal enum class WorkflowCategory(
+enum class WorkflowCategory(
     @param:StringRes val label: Int,
 ) {
     Food(R.string.explore_cat_food),

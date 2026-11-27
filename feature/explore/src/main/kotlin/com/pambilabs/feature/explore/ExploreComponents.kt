@@ -1,262 +1,124 @@
 package com.pambilabs.feature.explore
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.pambilabs.core.data.routines.RoutineStatus
 import com.pambilabs.core.data.routines.RoutinesError
+import com.pambilabs.core.designsystem.PambiStatusColors
 
-/** An uppercase DM Mono group title, as on the Connections tab. */
+/** A quiet centred message: an icon in a circle, a title and a line, like the Connections tab's empty states. */
 @Composable
-internal fun GroupTitle(
-    text: String,
+internal fun EmptyMessage(
+    icon: ImageVector,
+    title: String,
+    body: String?,
     modifier: Modifier = Modifier,
-    trailing: (@Composable () -> Unit)? = null,
 ) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = modifier.fillMaxWidth().padding(start = 4.dp, top = 12.dp),
-    ) {
-        Text(
-            text = text.uppercase(),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f).semantics { heading() },
-        )
-        trailing?.invoke()
-    }
-}
-
-/** A rounded group with a hairline border, like a settings list. */
-@Composable
-internal fun Grouped(
-    modifier: Modifier = Modifier,
-    border: Color = MaterialTheme.colorScheme.outlineVariant,
-    content: @Composable () -> Unit,
-) {
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, border),
-        modifier = modifier.fillMaxWidth(),
-    ) {
-        Column { content() }
-    }
-}
-
-@Composable
-internal fun InfoNote(
-    text: String,
-    modifier: Modifier = Modifier,
-    icon: ImageVector = ExploreIcons.Info,
-) {
-    Row(
-        verticalAlignment = Alignment.Top,
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-    ) {
-        Icon(
-            icon,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 1.dp).size(18.dp),
-        )
-        Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = 10.dp))
-    }
-}
-
-/** A pill chip that can be selected; at least 48dp tall to touch. */
-@Composable
-internal fun ChoicePill(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    role: Role = Role.RadioButton,
-) {
-    val colors = MaterialTheme.colorScheme
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier =
-            modifier
-                .heightIn(min = 48.dp)
-                .selectable(selected = selected, role = role, onClick = onClick),
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = modifier.fillMaxWidth().padding(top = 24.dp, bottom = 8.dp),
     ) {
         Box(
             contentAlignment = Alignment.Center,
             modifier =
                 Modifier
-                    .heightIn(min = 36.dp)
+                    .size(64.dp)
                     .clip(CircleShape)
-                    .background(if (selected) colors.onSurface else Color.Transparent)
-                    .border(1.dp, if (selected) colors.onSurface else colors.outlineVariant, CircleShape)
-                    .padding(horizontal = 14.dp, vertical = 6.dp),
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
         ) {
+            Icon(
+                icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(28.dp),
+            )
+        }
+        Text(title, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+        body?.let {
             Text(
-                label,
-                style = MaterialTheme.typography.labelLarge,
-                color = if (selected) colors.surface else colors.onSurface,
+                it,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(horizontal = 16.dp),
             )
         }
     }
 }
 
-/** A small uppercase tag: "NEW" in the accent, "NOT YET" in grey. */
 @Composable
-internal fun Badge(
+internal fun Loading() {
+    val loading = stringResource(R.string.explore_loading)
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp).semantics { contentDescription = loading },
+    ) {
+        CircularProgressIndicator(modifier = Modifier.size(28.dp), strokeWidth = 2.5.dp)
+    }
+}
+
+@Composable
+internal fun LoadError(
     text: String,
-    accent: Boolean,
+    onRetry: () -> Unit,
 ) {
-    val color = if (accent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-    Text(
-        text = text.uppercase(),
-        style = MaterialTheme.typography.labelSmall,
-        color = color,
-        maxLines = 1,
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
         modifier =
             Modifier
-                .clip(RoundedCornerShape(6.dp))
-                .border(1.dp, color.copy(alpha = 0.5f), RoundedCornerShape(6.dp))
-                .padding(horizontal = 6.dp, vertical = 2.dp),
-    )
-}
-
-/** The first letter of a routine on a calm colour of its own, so the list is easy to scan. */
-@Composable
-internal fun InitialAvatar(
-    name: String,
-    size: Dp,
-    faded: Boolean = false,
-) {
-    val color = AvatarColors[Math.floorMod(name.lowercase().hashCode(), AvatarColors.size)]
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier =
-            Modifier
-                .size(size)
-                .clip(CircleShape)
-                .background(if (faded) color.copy(alpha = 0.4f) else color),
+                .fillMaxWidth()
+                .padding(vertical = 16.dp)
+                .semantics { liveRegion = LiveRegionMode.Polite },
     ) {
-        Text(
-            text = name.trim().take(1).uppercase(),
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-            color = Color.White,
-        )
-    }
-}
-
-private val AvatarColors =
-    listOf(0xFF3F5E8C, 0xFF6B4F9B, 0xFF2D7D7A, 0xFF8C5A3C, 0xFF5B6B2E, 0xFF8C3F5E).map { Color(it) }
-
-/** An icon on a soft tile, for workflows. */
-@Composable
-internal fun IconTile(
-    icon: ImageVector,
-    size: Dp = 40.dp,
-    accent: Boolean = false,
-    faded: Boolean = false,
-) {
-    val colors = MaterialTheme.colorScheme
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier =
-            Modifier
-                .size(size)
-                .clip(RoundedCornerShape(12.dp))
-                .background(if (accent) colors.primary.copy(alpha = 0.14f) else colors.surfaceContainerHigh),
-    ) {
-        Icon(
-            icon,
-            contentDescription = null,
-            tint =
-                when {
-                    faded -> colors.onSurfaceVariant.copy(alpha = 0.6f)
-                    accent -> colors.primary
-                    else -> colors.onSurface
-                },
-            modifier = Modifier.size(size * 0.5f),
-        )
-    }
-}
-
-/** How the last run went, as a dot and a word. "Needs you" is the one in orange. */
-@Composable
-internal fun StatusChip(status: RoutineStatus) {
-    val label = status.labelRes() ?: return
-    val colors = MaterialTheme.colorScheme
-    val (dot, fill, text) =
-        when (status) {
-            RoutineStatus.NeedsYou -> Triple(colors.primary, colors.primary.copy(alpha = 0.14f), colors.primary)
-            RoutineStatus.Running -> Triple(RunningBlue, colors.surfaceContainerHigh, colors.onSurface)
-            RoutineStatus.Done -> Triple(DoneGreen, colors.surfaceContainerHigh, colors.onSurface)
-            RoutineStatus.Failed -> Triple(colors.error, colors.surfaceContainerHigh, colors.onSurface)
-            else -> Triple(colors.onSurfaceVariant, colors.surfaceContainerHigh, colors.onSurfaceVariant)
+        Text(text, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
+        OutlinedButton(onClick = onRetry, shape = CircleShape, modifier = Modifier.heightIn(min = 48.dp)) {
+            Text(stringResource(R.string.explore_retry))
         }
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        modifier =
-            Modifier
-                .clip(CircleShape)
-                .background(fill)
-                .padding(horizontal = 10.dp, vertical = 4.dp),
-    ) {
-        Box(
-            Modifier
-                .size(7.dp)
-                .clip(CircleShape)
-                .background(dot),
-        )
-        Text(
-            stringResource(label),
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.Medium,
-            color = text,
-            maxLines = 1,
-        )
     }
 }
+
+/** The colour of a routine's status dot: needs-you orange, running blue, failed red, done green. */
+@Composable
+internal fun RoutineStatus.dotColor(): Color? =
+    when (this) {
+        RoutineStatus.NeedsYou -> MaterialTheme.colorScheme.primary
+        RoutineStatus.Running -> PambiStatusColors.Active
+        RoutineStatus.Done -> PambiStatusColors.Ok
+        RoutineStatus.Failed -> MaterialTheme.colorScheme.error
+        RoutineStatus.Skipped -> MaterialTheme.colorScheme.outline
+        RoutineStatus.Unknown -> null
+    }
 
 @StringRes
-private fun RoutineStatus.labelRes(): Int? =
+internal fun RoutineStatus.labelRes(): Int? =
     when (this) {
         RoutineStatus.Running -> R.string.explore_status_running
         RoutineStatus.NeedsYou -> R.string.explore_status_needs_you
@@ -264,14 +126,6 @@ private fun RoutineStatus.labelRes(): Int? =
         RoutineStatus.Failed -> R.string.explore_status_failed
         RoutineStatus.Skipped -> R.string.explore_status_skipped
         RoutineStatus.Unknown -> null
-    }
-
-private val DoneGreen = Color(0xFF2FB36B)
-private val RunningBlue = Color(0xFF4A8CF0)
-
-internal fun Modifier.mirrorInRtl(): Modifier =
-    composed {
-        if (LocalLayoutDirection.current == LayoutDirection.Rtl) scale(scaleX = -1f, scaleY = 1f) else this
     }
 
 @StringRes

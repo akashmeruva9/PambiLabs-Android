@@ -9,10 +9,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
-import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.unit.LayoutDirection
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import com.pambilabs.core.data.routines.Routine
@@ -71,42 +68,19 @@ class ExploreScreenshotTest {
         capture("routines_light")
     }
 
-    @Test fun empty_dark() {
-        show(dark = true, sample().copy(routines = emptyList(), suggestions = emptyList()))
-        capture("empty_dark")
+    @Test fun routines_needs_you_dark() {
+        show(dark = true, sample().copy(routineFilter = RoutineFilter.NeedsYou))
+        capture("routines_needs_you_dark")
     }
 
-    @Test fun routine_sheet_weekly_dark() {
-        val editor =
-            RoutineEditor(
-                id = "r1",
-                chatId = "c1",
-                title = "Weekly milk & eggs",
-                prompt = "Order 2 litres of Amul Taaza toned milk and a dozen eggs from the cheapest app",
-                kind = ScheduleKind.Weekly,
-                days = setOf(DayOfWeek.MONDAY, DayOfWeek.THURSDAY),
-                time = LocalTime.of(8, 0),
-                date = TODAY.plusDays(1),
-            )
-        show(dark = true, sample().copy(editor = editor))
-        compose.waitForIdle()
-        capture("routine_sheet_weekly_dark")
+    @Test fun routines_search_dark() {
+        show(dark = true, sample().copy(routineQuery = "milk"))
+        capture("routines_search_dark")
     }
 
-    @Test fun catalogue_travel_light() {
-        show(dark = false)
-        compose.onNodeWithTag(EXPLORE_LIST_TAG).performScrollToKey("catalogue-title")
-        compose.onNodeWithText("Travel").performClick()
-        compose.waitForIdle()
-        capture("catalogue_travel_light")
-    }
-
-    @Test fun workflow_sheet_dark() {
-        show(dark = true)
-        compose.onNodeWithTag(EXPLORE_LIST_TAG).performScrollToKey("catalogue-title")
-        compose.onAllNodesWithText("Compare prices across apps").onFirst().performClick()
-        compose.waitForIdle()
-        capture("workflow_sheet_dark")
+    @Test fun routines_empty_dark() {
+        show(dark = true, sample().copy(routines = emptyList(), tab = ExploreTab.Routines))
+        capture("routines_empty_dark")
     }
 
     @Test fun routines_rtl() {
@@ -120,12 +94,64 @@ class ExploreScreenshotTest {
         capture("routines_large_font")
     }
 
-    @Test fun catalogue_large_font() {
-        RuntimeEnvironment.setFontScale(2f)
-        show(dark = true)
-        compose.onNodeWithTag(EXPLORE_LIST_TAG).performScrollToKey("catalogue-filters")
+    @Test fun routine_sheet_dark() {
+        val editor =
+            RoutineEditor(
+                id = "r1",
+                chatId = "c1",
+                title = "Weekly milk & eggs",
+                prompt = "Order 2 litres of Amul Taaza toned milk and a dozen eggs from the cheapest app",
+                kind = ScheduleKind.Weekly,
+                days = setOf(DayOfWeek.MONDAY, DayOfWeek.THURSDAY),
+                time = LocalTime.of(8, 0),
+                date = TODAY.plusDays(1),
+            )
+        show(dark = true, sample().copy(editor = editor))
         compose.waitForIdle()
-        capture("catalogue_large_font")
+        capture("routine_sheet_dark")
+    }
+
+    @Test fun discover_dark() {
+        show(dark = true, sample().copy(tab = ExploreTab.Discover))
+        capture("discover_dark")
+    }
+
+    @Test fun discover_light() {
+        show(dark = false, sample().copy(tab = ExploreTab.Discover))
+        capture("discover_light")
+    }
+
+    @Test fun discover_travel_light() {
+        show(dark = false, sample().copy(tab = ExploreTab.Discover, category = WorkflowCategory.Travel))
+        capture("discover_travel_light")
+    }
+
+    @Test fun discover_search_dark() {
+        show(dark = true, sample().copy(tab = ExploreTab.Discover, catalogueQuery = "ticket"))
+        capture("discover_search_dark")
+    }
+
+    @Test fun discover_no_match_dark() {
+        show(dark = true, sample().copy(tab = ExploreTab.Discover, catalogueQuery = "astrologer"))
+        capture("discover_no_match_dark")
+    }
+
+    @Test fun discover_rtl() {
+        show(dark = true, sample().copy(tab = ExploreTab.Discover), direction = LayoutDirection.Rtl)
+        capture("discover_rtl")
+    }
+
+    @Test fun discover_large_font() {
+        RuntimeEnvironment.setFontScale(2f)
+        show(dark = true, sample().copy(tab = ExploreTab.Discover))
+        capture("discover_large_font")
+    }
+
+    @Test fun workflow_sheet_dark() {
+        show(dark = true, sample().copy(tab = ExploreTab.Discover))
+        compose.onAllNodesWithText("Compare prices across apps").onFirst().performClick()
+        compose.waitForIdle()
+        capture("workflow_sheet_dark")
     }
 }
 
@@ -215,6 +241,7 @@ internal fun sample(): ExploreUiState {
                     null,
                     RoutineSchedule.Weekly(setOf(DayOfWeek.FRIDAY), LocalTime.of(20, 0)),
                 ),
+                RoutineSuggestion("Check my PNR status", 2, null, null),
             ),
     )
 }
@@ -222,6 +249,11 @@ internal fun sample(): ExploreUiState {
 internal fun noActions() =
     ExploreActions(
         onRefresh = {},
+        onTab = {},
+        onRoutineFilter = {},
+        onRoutineQuery = {},
+        onCategory = {},
+        onCatalogueQuery = {},
         onRun = {},
         onOpenRoutine = {},
         onNewRoutine = { _, _, _ -> },

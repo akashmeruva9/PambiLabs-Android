@@ -1,5 +1,6 @@
 package com.pambilabs.feature.explore
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -31,12 +32,12 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -60,20 +61,37 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.pambilabs.core.data.routines.Routine
 import com.pambilabs.core.data.routines.RoutineLimits
+import com.pambilabs.core.data.routines.RoutineStatus
+import com.pambilabs.core.designsystem.PambiActionRow
+import com.pambilabs.core.designsystem.PambiBrandAvatar
+import com.pambilabs.core.designsystem.PambiFilterPill
+import com.pambilabs.core.designsystem.PambiGroupedCard
+import com.pambilabs.core.designsystem.PambiIconAvatar
+import com.pambilabs.core.designsystem.PambiInfoNote
+import com.pambilabs.core.designsystem.PambiSectionHeader
+import com.pambilabs.core.designsystem.PambiStatusDot
+import com.pambilabs.core.designsystem.mirrorInRtl
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneOffset
 
-/** Making or changing a routine: its name, what Pambi should do, when, and whether it is active. */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+/**
+ * Making or changing a routine, styled like the Connections details sheet: a header with its status, its name
+ * and request, when it runs, whether it is active, then Run now, Open chat and Delete.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun RoutineSheet(
     editor: RoutineEditor,
+    routine: Routine?,
     today: LocalDate,
+    now: Instant,
     formatter: ScheduleFormatter,
     actions: ExploreActions,
 ) {
@@ -91,49 +109,40 @@ internal fun RoutineSheet(
                     .imePadding()
                     .padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
         ) {
-            Text(
-                stringResource(
-                    if (editor.isNew) R.string.explore_sheet_new_title else R.string.explore_sheet_edit_title,
-                ),
-                style = MaterialTheme.typography.headlineSmall,
-            )
-            OutlinedTextField(
-                value = editor.title,
-                onValueChange = actions.onTitle,
-                label = { Text(stringResource(R.string.explore_field_title)) },
-                placeholder = { Text(stringResource(R.string.explore_field_title_hint)) },
-                singleLine = true,
-                keyboardOptions =
-                    KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            OutlinedTextField(
-                value = editor.prompt,
-                onValueChange = actions.onPrompt,
-                label = { Text(stringResource(R.string.explore_field_prompt)) },
-                placeholder = { Text(stringResource(R.string.explore_field_prompt_hint)) },
-                minLines = 2,
-                maxLines = 5,
-                isError = editor.prompt.isNotBlank() && !editor.promptOk,
-                supportingText =
-                    if (editor.prompt.isNotBlank() && !editor.promptOk) {
-                        { Text(stringResource(R.string.explore_field_prompt_short)) }
-                    } else {
-                        null
-                    },
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                modifier = Modifier.fillMaxWidth(),
-            )
+            SheetHeader(editor, routine, now, formatter)
+            PambiGroupedCard {
+                SheetField(
+                    value = editor.title,
+                    onChange = actions.onTitle,
+                    label = R.string.explore_field_title,
+                    hint = R.string.explore_field_title_hint,
+                    singleLine = true,
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                SheetField(
+                    value = editor.prompt,
+                    onChange = actions.onPrompt,
+                    label = R.string.explore_field_prompt,
+                    hint = R.string.explore_field_prompt_hint,
+                    singleLine = false,
+                    error =
+                        if (editor.prompt.isNotBlank() && !editor.promptOk) {
+                            R.string.explore_field_prompt_short
+                        } else {
+                            null
+                        },
+                )
+            }
 
-            GroupTitle(stringResource(R.string.explore_sheet_when), modifier = Modifier.padding(top = 4.dp))
+            PambiSectionHeader(stringResource(R.string.explore_sheet_when))
             if (editor.customKind != null) {
-                InfoNote(stringResource(R.string.explore_custom_schedule_note))
+                PambiInfoNote(stringResource(R.string.explore_custom_schedule_note))
             } else {
                 ScheduleEditor(editor, formatter, onPick = { picking = it }, actions = actions)
             }
 
             ActiveSwitch(editor.enabled, actions.onEnabled)
-            InfoNote(stringResource(R.string.explore_sheet_review_note))
+            PambiInfoNote(stringResource(R.string.explore_sheet_review_note))
 
             editor.error?.let {
                 Text(
@@ -155,34 +164,37 @@ internal fun RoutineSheet(
                 Text(stringResource(if (editor.isNew) R.string.explore_save else R.string.explore_save_changes))
             }
             if (!editor.isNew) {
-                if (editor.chatId.isNotEmpty()) {
-                    OutlinedButton(
-                        onClick = {
-                            actions.onEditorDismissed()
-                            actions.onOpenChat(editor.chatId)
-                        },
-                        shape = CircleShape,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                    ) {
-                        Icon(ExploreIcons.Chat, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Text(stringResource(R.string.explore_open_chat), modifier = Modifier.padding(start = 8.dp))
+                val busy = editor.isDeleting || editor.isSaving
+                PambiGroupedCard {
+                    if (routine != null) {
+                        PambiActionRow(
+                            icon = ExploreIcons.Play,
+                            label = stringResource(R.string.explore_run_now),
+                            enabled = !busy,
+                            onClick = {
+                                actions.onEditorDismissed()
+                                actions.onRun(routine)
+                            },
+                        )
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     }
-                }
-                TextButton(
-                    onClick = actions.onDelete,
-                    enabled = !editor.isDeleting && !editor.isSaving,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                ) {
-                    Icon(
-                        ExploreIcons.Delete,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Text(
-                        stringResource(R.string.explore_delete),
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.padding(start = 8.dp),
+                    if (editor.chatId.isNotEmpty()) {
+                        PambiActionRow(
+                            icon = ExploreIcons.Chat,
+                            label = stringResource(R.string.explore_open_chat),
+                            onClick = {
+                                actions.onEditorDismissed()
+                                actions.onOpenChat(editor.chatId)
+                            },
+                        )
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    }
+                    PambiActionRow(
+                        icon = ExploreIcons.Delete,
+                        label = stringResource(R.string.explore_delete),
+                        enabled = !busy,
+                        danger = true,
+                        onClick = actions.onDelete,
                     )
                 }
             }
@@ -214,6 +226,95 @@ internal fun RoutineSheet(
     }
 }
 
+/** An avatar, the routine's name and one status line; for a new routine, what a routine is. */
+@Composable
+private fun SheetHeader(
+    editor: RoutineEditor,
+    routine: Routine?,
+    now: Instant,
+    formatter: ScheduleFormatter,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        if (routine == null) {
+            PambiIconAvatar(ExploreIcons.Repeat, size = 52.dp, accent = true)
+        } else {
+            PambiBrandAvatar(routine.title, size = 52.dp, faded = !routine.enabled)
+        }
+        Column(modifier = Modifier.weight(1f).padding(start = 14.dp)) {
+            Text(
+                text =
+                    when {
+                        routine != null -> routine.title
+                        editor.isNew -> stringResource(R.string.explore_sheet_new_title)
+                        else -> stringResource(R.string.explore_sheet_edit_title)
+                    },
+                style = MaterialTheme.typography.headlineSmall,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            val status = routine?.lastStatus?.takeIf { it != RoutineStatus.Unknown }
+            val line =
+                if (routine == null) {
+                    stringResource(R.string.explore_sheet_new_sub)
+                } else {
+                    listOfNotNull(
+                        status?.labelRes()?.let { stringResource(it) },
+                        formatter.nextRun(routine, now) ?: formatter.schedule(routine.schedule),
+                    ).joinToString(" · ")
+                }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                status?.dotColor()?.let { PambiStatusDot(it, modifier = Modifier.padding(end = 6.dp)) }
+                Text(
+                    line,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+/** A borderless text field inside a group, with its label above. */
+@Composable
+private fun SheetField(
+    value: String,
+    onChange: (String) -> Unit,
+    @StringRes label: Int,
+    @StringRes hint: Int,
+    singleLine: Boolean,
+    @StringRes error: Int? = null,
+) {
+    val colors = MaterialTheme.colorScheme
+    TextField(
+        value = value,
+        onValueChange = onChange,
+        label = { Text(stringResource(label)) },
+        placeholder = { Text(stringResource(hint)) },
+        singleLine = singleLine,
+        minLines = if (singleLine) 1 else 2,
+        maxLines = if (singleLine) 1 else 5,
+        isError = error != null,
+        supportingText = error?.let { { Text(stringResource(it)) } },
+        keyboardOptions =
+            KeyboardOptions(
+                capitalization = KeyboardCapitalization.Sentences,
+                imeAction = if (singleLine) ImeAction.Next else ImeAction.Default,
+            ),
+        colors =
+            TextFieldDefaults.colors(
+                focusedContainerColor = Color.Transparent,
+                unfocusedContainerColor = Color.Transparent,
+                errorContainerColor = Color.Transparent,
+                focusedIndicatorColor = Color.Transparent,
+                unfocusedIndicatorColor = Color.Transparent,
+                errorIndicatorColor = Color.Transparent,
+                focusedLabelColor = colors.primary,
+                unfocusedLabelColor = colors.onSurfaceVariant,
+            ),
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
+
 private enum class Picker { None, Time, Date, DayOfMonth }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -229,7 +330,12 @@ private fun ScheduleEditor(
         modifier = Modifier.fillMaxWidth().selectableGroup(),
     ) {
         ScheduleKind.entries.forEach { kind ->
-            ChoicePill(stringResource(kind.labelRes()), editor.kind == kind, onClick = { actions.onKind(kind) })
+            PambiFilterPill(
+                stringResource(kind.labelRes()),
+                editor.kind == kind,
+                onClick = { actions.onKind(kind) },
+                role = Role.RadioButton,
+            )
         }
     }
     if (editor.kind == ScheduleKind.Manual) {
@@ -255,7 +361,7 @@ private fun ScheduleEditor(
             )
         }
     }
-    Grouped {
+    PambiGroupedCard {
         if (editor.kind == ScheduleKind.Once) {
             PickerRow(ExploreIcons.Clock, R.string.explore_pick_date, formatter.date(editor.date)) {
                 onPick(Picker.Date)
@@ -344,7 +450,7 @@ private fun PickerRow(
                 .fillMaxWidth()
                 .heightIn(min = 56.dp)
                 .clickable(role = Role.Button, onClick = onClick)
-                .padding(horizontal = 16.dp, vertical = 8.dp),
+                .padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
     ) {
         Icon(
             icon,
@@ -357,7 +463,13 @@ private fun PickerRow(
             style = MaterialTheme.typography.bodyLarge,
             modifier = Modifier.weight(1f).padding(horizontal = 14.dp),
         )
-        Text(value, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary)
+        Text(value, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Icon(
+            ExploreIcons.Chevron,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 4.dp).size(20.dp).mirrorInRtl(),
+        )
     }
 }
 
@@ -366,7 +478,7 @@ private fun ActiveSwitch(
     enabled: Boolean,
     onChange: (Boolean) -> Unit,
 ) {
-    Grouped {
+    PambiGroupedCard {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier =
@@ -377,7 +489,7 @@ private fun ActiveSwitch(
                     .padding(horizontal = 16.dp, vertical = 10.dp),
         ) {
             Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-                Text(stringResource(R.string.explore_enabled), style = MaterialTheme.typography.bodyLarge)
+                Text(stringResource(R.string.explore_enabled), style = MaterialTheme.typography.titleSmall)
                 Text(
                     stringResource(if (enabled) R.string.explore_enabled_on else R.string.explore_enabled_off),
                     style = MaterialTheme.typography.bodySmall,

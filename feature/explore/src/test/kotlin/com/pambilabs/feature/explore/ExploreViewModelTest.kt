@@ -353,4 +353,47 @@ class ExploreViewModelTest {
         )
         assertEquals("Order milk", ExploreViewModel.titleFrom("  Order   milk "))
     }
+
+    @Test
+    fun `the tab is Routines while loading or when there are routines, else Discover, until the user picks one`() {
+        val vm = ExploreViewModel(repository, network, clock)
+        assertEquals(ExploreTab.Routines, vm.uiState.value.selectedTab)
+
+        vm.refresh()
+        assertEquals(ExploreTab.Routines, vm.uiState.value.selectedTab)
+
+        coEvery { repository.routines() } returns RoutinesResult.Success(emptyList())
+        vm.refresh()
+        assertEquals(ExploreTab.Discover, vm.uiState.value.selectedTab)
+
+        vm.onTabSelected(ExploreTab.Routines)
+        assertEquals(ExploreTab.Routines, vm.uiState.value.selectedTab)
+        coEvery { repository.routines() } returns RoutinesResult.Success(listOf(milk))
+        vm.onTabSelected(ExploreTab.Discover)
+        vm.refresh()
+        assertEquals(ExploreTab.Discover, vm.uiState.value.selectedTab)
+    }
+
+    @Test
+    fun `filters, searches and the category are kept across refreshes`() {
+        val vm = loaded()
+        vm.onRoutineFilter(RoutineFilter.Scheduled)
+        vm.onRoutineQuery("milk")
+        vm.onCategory(WorkflowCategory.Travel)
+        vm.onCatalogueQuery("bus")
+        vm.refresh()
+
+        val state = vm.uiState.value
+        assertEquals(RoutineFilter.Scheduled, state.routineFilter)
+        assertEquals("milk", state.routineQuery)
+        assertEquals(WorkflowCategory.Travel, state.category)
+        assertEquals("bus", state.catalogueQuery)
+    }
+
+    @Test
+    fun `a very long search is cut short`() {
+        val vm = loaded()
+        vm.onCatalogueQuery("x".repeat(500))
+        assertEquals(100, vm.uiState.value.catalogueQuery.length)
+    }
 }
