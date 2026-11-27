@@ -65,6 +65,7 @@ dependencies {
     implementation(project(":feature:task"))
     implementation(project(":feature:approval"))
     implementation(project(":feature:explore"))
+    implementation(project(":feature:scam"))
     implementation(project(":feature:vault"))
     implementation(project(":feature:settings"))
 

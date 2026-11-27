@@ -19,6 +19,7 @@ internal object ExploreIcons {
             "M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z",
         )
     val Play = icon("play", "M8 5v14l11-7z")
+    val Shield = icon("shield", "M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4z")
     val Chevron = icon("chevron", "M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z")
     val Delete =
         icon("delete", "M16 9v10H8V9h8m-1.5-6h-5l-1 1H5v2h14V4h-3.5l-1-1zM18 7H6v12c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7z")

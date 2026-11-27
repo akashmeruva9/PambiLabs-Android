@@ -76,6 +76,7 @@ PambiLabs-Android/
 │   ├── profile/                  # addresses, people (passengers/family), preferences
 │   ├── activity/                 # audit log
 │   ├── settings/                 # language, notifications, privacy (export/delete), linked channels
+│   ├── scam/                     # Scam Shield: share-sheet "Is this a scam?", verdict card read aloud
 │   └── help/
 └── benchmark/                    # macrobenchmarks, baseline profile generator
 ```
@@ -113,6 +114,7 @@ Feature modules never depend on each other. They communicate through navigation 
    - People (family members and passengers, with age, gender and berth preference) so train and bus bookings are one shot.
 9. **Activity log.** Everything the agent did, filterable, with receipts.
 10. **Settings.** Language, notifications, linked channels (connect WhatsApp), data export, delete account, and a sign-out-all-devices option.
+11. **Scam Shield ("Is this a scam?").** Entry points: the Android share sheet (`ScamShareActivity`, `ACTION_SEND` with `text/plain` or `image/*`, checked at once) and a "Stay safe" row at the top of Explore > Discover. A described call goes through the chat, by voice. The screen calls `POST /v1/scam/check` (backend `docs/app-api.md`, `docs/scam.md`) and shows a full-screen verdict card: colour plus icon plus words (never a green "safe"), the scam type, reasons, the spoken summary (played once when spoken replies are on, with a Listen again button), and the actions from the server's fixed list: call 1930 opens the dialler with `ACTION_DIAL` (the user presses call), Sanchar Saathi (Chakshu) and cybercrime.gov.in open in the browser, and "How to block this number" is an in-app guide. The app re-checks every number and link against the same list. `FLAG_SECURE` is on (the content may show an OTP). No SMS, call log, notification-listener or media permissions: Pambi sees only what the user shares; a picked or shared screenshot is downscaled to 1,600 px and re-encoded (no EXIF) before it is sent, and nothing is stored.
 
 ## 5. Security
 

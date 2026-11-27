@@ -254,4 +254,8 @@
     <string name="wf_bike_taxi_title">Bike taxis and autos</string>
     <string name="wf_bike_taxi_summary">Rapido and Namma Yatri: app only.</string>
     <string name="wf_bike_taxi_details">Rapido and Namma Yatri book only inside their apps, so Pambi can\'t use them yet. It can compare cabs on Uber and Ola.</string>
+    <!-- Scam Shield, at the top of Discover. -->
+    <string name="explore_group_safety">Stay safe</string>
+    <string name="explore_scam_title">Is this a scam?</string>
+    <string name="explore_scam_subtitle">Check an SMS, link or screenshot before you click or pay.</string>
 </resources>

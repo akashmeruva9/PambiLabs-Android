@@ -52,6 +52,8 @@ import com.pambilabs.feature.onboarding.OtpDestination
 import com.pambilabs.feature.onboarding.OtpRoute
 import com.pambilabs.feature.onboarding.PhoneDestination
 import com.pambilabs.feature.onboarding.PhoneRoute
+import com.pambilabs.feature.scam.ScamDestination
+import com.pambilabs.feature.scam.ScamRoute
 import com.pambilabs.feature.settings.SavedAddressesDestination
 import com.pambilabs.feature.settings.SavedAddressesRoute
 import com.pambilabs.feature.settings.SettingsDestination
@@ -188,6 +190,14 @@ fun PambiNavHost(
                         onTry = { prompt -> openChat(newChatId(), prompt) },
                         // A routine's runs and replies live in its own chat.
                         onOpenChat = { chatId -> openChat(chatId, null) },
+                        onCheckScam = { navController.navigate(ScamDestination) },
+                    )
+                }
+                composable<ScamDestination> {
+                    ScamRoute(
+                        onBack = { navController.popBackStack() },
+                        // A call is described in a new chat, by voice or text; the agent checks it there.
+                        onOpenChat = { openChat(newChatId(), null) },
                     )
                 }
                 composable<VaultDestination> { VaultRoute() }
