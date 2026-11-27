@@ -155,6 +155,7 @@
     <string name="bills_mark_paid">Mark paid</string>
     <string name="bills_dismiss">Dismiss</string>
     <string name="bills_mark_paid_named">Mark %1$s bill paid</string>
+    <string name="bills_more_named">More for the %1$s bill</string>
     <string name="bills_dismiss_named">Dismiss %1$s bill</string>
     <string name="bills_due_today">Due today</string>
     <string name="bills_due_tomorrow">Due tomorrow</string>

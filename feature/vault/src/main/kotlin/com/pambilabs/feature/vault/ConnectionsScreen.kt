@@ -108,6 +108,7 @@ import com.pambilabs.core.designsystem.PambiSectionHeader
 import com.pambilabs.core.designsystem.PambiSegmentedTabs
 import com.pambilabs.core.designsystem.PambiStatusColors
 import com.pambilabs.core.designsystem.PambiTag
+import com.pambilabs.core.designsystem.mirrorInRtl
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -1227,9 +1228,18 @@ private fun ConfirmRemoval(
                 )
             }
         }
+    // Disconnecting Gmail deletes every bill found in it, so its dialog leads with a calm danger icon and keeps
+    // Cancel neutral; the other removals keep the list's own style.
+    val mail = pending is PendingRemoval.Mail
     AlertDialog(
         onDismissRequest = actions.onRemoveDismissed,
         properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn),
+        icon =
+            if (mail) {
+                { DangerIcon(ConnectionsIcons.Logout) }
+            } else {
+                null
+            },
         title = { Text(title) },
         text = { Text(body) },
         confirmButton = {
@@ -1239,10 +1249,24 @@ private fun ConfirmRemoval(
         },
         dismissButton = {
             TextButton(onClick = actions.onRemoveDismissed, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text(stringResource(R.string.connections_cancel))
+                Text(
+                    stringResource(R.string.connections_cancel),
+                    color = if (mail) MaterialTheme.colorScheme.onSurface else Color.Unspecified,
+                )
             }
         },
     )
+}
+
+@Composable
+private fun DangerIcon(icon: ImageVector) {
+    val red = MaterialTheme.colorScheme.error
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier.size(48.dp).clip(CircleShape).background(red.copy(alpha = 0.14f)),
+    ) {
+        Icon(icon, contentDescription = null, tint = red, modifier = Modifier.size(24.dp).mirrorInRtl())
+    }
 }
 
 /** Every error says what happened and what to do next. */

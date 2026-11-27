@@ -7,6 +7,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.LayoutDirection
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import com.pambilabs.core.data.bills.Bill
@@ -58,6 +60,13 @@ class BillsScreenshotTest {
     @Test fun list_light() {
         show(dark = false)
         capture("list_light")
+    }
+
+    @Test fun list_menu_open_light() {
+        show(dark = false)
+        compose.onNodeWithTag("$BILL_MENU_TAG-b2").performClick()
+        compose.waitForIdle()
+        capture("list_menu_open_light")
     }
 
     @Test fun list_rtl() {
