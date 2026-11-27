@@ -11,6 +11,7 @@ android {
 
 dependencies {
     implementation(project(":core:data"))
+    implementation(project(":core:emergency"))
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.webkit)
@@ -28,4 +29,9 @@ dependencies {
 
 tasks.withType<Test>().configureEach {
     systemProperty("roborazzi.test.record", providers.gradleProperty("roborazzi.record").getOrElse("false"))
+    // MockK attaches its agent to the test JVM, which can time out while the same JVM is busy rendering
+    // Robolectric screenshots. A fresh JVM per test class, with room to work, avoids that.
+    forkEvery = 1
+    maxHeapSize = "2g"
+    jvmArgs("-XX:+EnableDynamicAgentLoading")
 }

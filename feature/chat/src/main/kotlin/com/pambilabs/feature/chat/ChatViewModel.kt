@@ -10,6 +10,7 @@ import com.pambilabs.core.data.chat.DEFAULT_CHAT
 import com.pambilabs.core.data.chat.SendResult
 import com.pambilabs.core.data.location.LocationExplained
 import com.pambilabs.core.data.voice.VoiceRecorder
+import com.pambilabs.core.emergency.EmergencyCheck
 import com.pambilabs.feature.chat.activity.ActivityPhase
 import com.pambilabs.feature.chat.activity.ChatItem
 import com.pambilabs.feature.chat.activity.TaskActivity
@@ -78,6 +79,7 @@ class ChatViewModel
         private val chat: ChatRepository,
         private val recorder: VoiceRecorder,
         private val location: LocationExplained,
+        private val emergency: EmergencyCheck,
     ) : ViewModel() {
         /** Which chat this screen is: part of the route, so it survives the process being recreated. */
         private val chatId: String = savedStateHandle.get<String>("chatId") ?: DEFAULT_CHAT
@@ -156,6 +158,14 @@ class ChatViewModel
         fun onInputChanged(text: String) {
             notice.value = null
             input.update { text }
+        }
+
+        /**
+         * Checks what the user is about to send for emergency words, on the phone, before anything else (even the
+         * location question): the emergency card shows at once, with no network. The message is still sent.
+         */
+        fun onSendRequested() {
+            emergency.check(input.value)
         }
 
         fun onSend() {

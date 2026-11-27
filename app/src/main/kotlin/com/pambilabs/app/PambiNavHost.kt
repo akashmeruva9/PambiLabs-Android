@@ -32,6 +32,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.pambilabs.core.designsystem.PambiNavItem
 import com.pambilabs.core.designsystem.PambiNavigationBar
+import com.pambilabs.core.emergency.EmergencyHost
 import com.pambilabs.feature.approval.ApprovalDestination
 import com.pambilabs.feature.approval.ApprovalRoute
 import com.pambilabs.feature.chat.ChatDestination
@@ -42,6 +43,13 @@ import com.pambilabs.feature.chat.ReviewRoute
 import com.pambilabs.feature.chat.SecretBoxHost
 import com.pambilabs.feature.explore.ExploreDestination
 import com.pambilabs.feature.explore.ExploreRoute
+import com.pambilabs.feature.health.HealthDestination
+import com.pambilabs.feature.health.HealthEntry
+import com.pambilabs.feature.health.HealthHomeRoute
+import com.pambilabs.feature.health.MedicineScheduleDestination
+import com.pambilabs.feature.health.MedicineScheduleRoute
+import com.pambilabs.feature.health.PrescriptionDestination
+import com.pambilabs.feature.health.PrescriptionRoute
 import com.pambilabs.feature.onboarding.ConsentDestination
 import com.pambilabs.feature.onboarding.ConsentRoute
 import com.pambilabs.feature.onboarding.LanguageDestination
@@ -113,6 +121,10 @@ fun PambiNavHost(
                     onOpenChat = {
                         scope.launch { drawerState.close() }
                         openChat(it, null)
+                    },
+                    onOpenHealth = {
+                        scope.launch { drawerState.close() }
+                        navController.navigate(HealthDestination()) { launchSingleTop = true }
                     },
                 )
             }
@@ -188,8 +200,10 @@ fun PambiNavHost(
                         onTry = { prompt -> openChat(newChatId(), prompt) },
                         // A routine's runs and replies live in its own chat.
                         onOpenChat = { chatId -> openChat(chatId, null) },
+                        onOpenHealth = { entry -> navController.navigate(HealthDestination(entry)) },
                     )
                 }
+                healthGraph(navController, openChat)
                 composable<VaultDestination> { VaultRoute() }
                 composable<SettingsDestination> {
                     SettingsRoute(onOpenAddresses = { navController.navigate(SavedAddressesDestination) })
@@ -202,6 +216,8 @@ fun PambiNavHost(
     }
     // A code or login a task waits for is entered in a secure box over whatever screen is open.
     SecretBoxHost()
+    // The emergency card shows over everything, raised on the phone (typed words, the Health page) or by a reply.
+    EmergencyHost()
 }
 
 private fun NavHostController.navigateToTab(tab: TopLevelDestination) {
@@ -210,6 +226,36 @@ private fun NavHostController.navigateToTab(tab: TopLevelDestination) {
         popUpTo<ChatDestination> { saveState = true }
         launchSingleTop = true
         restoreState = true
+    }
+}
+
+/** Prescriptions, medicine reminders and the emergency card. Reached from Explore and the chat menu. */
+private fun androidx.navigation.NavGraphBuilder.healthGraph(
+    navController: NavHostController,
+    openChat: (String, String?) -> Unit,
+) {
+    composable<HealthDestination> {
+        HealthHomeRoute(
+            onBack = { navController.popBackStack() },
+            onOpenPrescription = { navController.navigate(PrescriptionDestination(it)) },
+            onOpenSchedule = { navController.navigate(MedicineScheduleDestination()) },
+        )
+    }
+    composable<PrescriptionDestination> {
+        PrescriptionRoute(
+            onBack = { navController.popBackStack() },
+            onRetake = {
+                navController.navigate(HealthDestination(HealthEntry.CAMERA)) {
+                    popUpTo<HealthDestination> { inclusive = true }
+                }
+            },
+            onSetReminders = { navController.navigate(MedicineScheduleDestination(it)) },
+            // The reorder request was sent in a new chat: show it there.
+            onOpenChat = { chatId -> openChat(chatId, null) },
+        )
+    }
+    composable<MedicineScheduleDestination> {
+        MedicineScheduleRoute(onBack = { navController.popBackStack() })
     }
 }
 

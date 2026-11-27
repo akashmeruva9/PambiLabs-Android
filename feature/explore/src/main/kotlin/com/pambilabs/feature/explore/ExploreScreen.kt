@@ -58,12 +58,13 @@ fun ExploreRoute(
     onTry: (prompt: String) -> Unit,
     onOpenChat: (chatId: String) -> Unit,
     modifier: Modifier = Modifier,
+    onOpenHealth: (entry: String) -> Unit = {},
     viewModel: ExploreViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     // Read the routines each time the tab is shown or the app comes back to it: runs change their status.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
-    val actions = remember(viewModel) { ExploreActions.from(viewModel, onTry, onOpenChat) }
+    val actions = remember(viewModel) { ExploreActions.from(viewModel, onTry, onOpenChat, onOpenHealth) }
     ExploreScreen(state = state, actions = actions, modifier = modifier)
 }
 
@@ -96,12 +97,15 @@ internal data class ExploreActions(
     val onDeleteConfirmed: () -> Unit,
     val onDeleteDismissed: () -> Unit,
     val onMessageShown: () -> Unit,
+    /** Opens one of the app's health screens (a workflow's [Workflow.opens]). */
+    val onOpenHealth: (String) -> Unit = {},
 ) {
     companion object {
         fun from(
             vm: ExploreViewModel,
             onTry: (String) -> Unit,
             onOpenChat: (String) -> Unit,
+            onOpenHealth: (String) -> Unit = {},
         ) = ExploreActions(
             onRefresh = vm::refresh,
             onTab = vm::onTabSelected,
@@ -130,6 +134,7 @@ internal data class ExploreActions(
             onDeleteConfirmed = vm::onDeleteConfirmed,
             onDeleteDismissed = vm::onDeleteDismissed,
             onMessageShown = vm::onMessageShown,
+            onOpenHealth = onOpenHealth,
         )
     }
 }
@@ -198,8 +203,16 @@ internal fun ExploreScreen(
                     }
                 }
                 when (tab) {
-                    ExploreTab.Routines -> routinesTab(state, formatter, actions)
-                    ExploreTab.Discover -> discoverTab(state, actions, onOpen = { openWorkflow = it.id })
+                    ExploreTab.Routines -> {
+                        routinesTab(state, formatter, actions)
+                    }
+
+                    ExploreTab.Discover -> {
+                        discoverTab(state, actions, onOpen = { w ->
+                            w.opens?.let(actions.onOpenHealth)
+                                ?: run { openWorkflow = w.id }
+                        })
+                    }
                 }
             }
         }

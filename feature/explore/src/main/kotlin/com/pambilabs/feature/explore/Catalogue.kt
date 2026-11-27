@@ -16,6 +16,7 @@ enum class WorkflowCategory(
     Travel(R.string.explore_cat_travel),
     Shopping(R.string.explore_cat_shopping),
     Medicines(R.string.explore_cat_medicines),
+    Health(R.string.explore_cat_health),
     Bills(R.string.explore_cat_bills),
     Government(R.string.explore_cat_government),
     Tickets(R.string.explore_cat_tickets),
@@ -42,6 +43,11 @@ internal data class Workflow(
     val available: Boolean = true,
     /** The schedule a routine made from it starts with. */
     val routineHint: RoutineSchedule? = null,
+    /**
+     * Opens one of the app's own health screens instead of a chat (the health feature's entry name, passed to the
+     * app's navigation). Health is handled on the phone first: consent, checking every line, the emergency card.
+     */
+    val opens: String? = null,
 ) {
     fun isNew(today: LocalDate): Boolean = !addedOn.isAfter(today) && addedOn.isAfter(today.minusDays(NEW_FOR_DAYS))
 
@@ -57,6 +63,7 @@ internal data class Workflow(
 private val LAUNCH: LocalDate = LocalDate.of(2026, 9, 1)
 private val EIGHT_AM: LocalTime = LocalTime.of(8, 0)
 private val NINE_AM: LocalTime = LocalTime.of(9, 0)
+private val HEALTH_ADDED: LocalDate = LocalDate.of(2026, 11, 27)
 
 /** Everything Pambi can do, in the order shown. New ones are also shown first, in the "New" strip. */
 internal val CATALOGUE: List<Workflow> =
@@ -173,6 +180,50 @@ internal val CATALOGUE: List<Workflow> =
             R.string.wf_medicines_example,
             LAUNCH,
             routineHint = RoutineSchedule.Monthly(1, NINE_AM),
+        ),
+        Workflow(
+            "read_prescription",
+            WorkflowCategory.Health,
+            ExploreIcons.Document,
+            R.string.wf_read_prescription_title,
+            R.string.wf_read_prescription_summary,
+            R.string.wf_read_prescription_details,
+            null,
+            HEALTH_ADDED,
+            opens = "add",
+        ),
+        Workflow(
+            "medicine_reminders",
+            WorkflowCategory.Health,
+            ExploreIcons.Repeat,
+            R.string.wf_medicine_reminders_title,
+            R.string.wf_medicine_reminders_summary,
+            R.string.wf_medicine_reminders_details,
+            null,
+            HEALTH_ADDED,
+            opens = "schedule",
+        ),
+        Workflow(
+            "reorder_medicines",
+            WorkflowCategory.Health,
+            ExploreIcons.Pharmacy,
+            R.string.wf_reorder_medicines_title,
+            R.string.wf_reorder_medicines_summary,
+            R.string.wf_reorder_medicines_details,
+            null,
+            HEALTH_ADDED,
+            opens = "reorder",
+        ),
+        Workflow(
+            "emergency_help",
+            WorkflowCategory.Health,
+            ExploreIcons.Phone,
+            R.string.wf_emergency_title,
+            R.string.wf_emergency_summary,
+            R.string.wf_emergency_details,
+            null,
+            HEALTH_ADDED,
+            opens = "emergency",
         ),
         Workflow(
             "recharge",

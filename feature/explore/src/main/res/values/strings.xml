@@ -254,4 +254,19 @@
     <string name="wf_bike_taxi_title">Bike taxis and autos</string>
     <string name="wf_bike_taxi_summary">Rapido and Namma Yatri: app only.</string>
     <string name="wf_bike_taxi_details">Rapido and Namma Yatri book only inside their apps, so Pambi can\'t use them yet. It can compare cabs on Uber and Ola.</string>
+
+    <!-- Health: these open the app's own health screens -->
+    <string name="explore_cat_health">Health</string>
+    <string name="wf_read_prescription_title">Read my prescription</string>
+    <string name="wf_read_prescription_summary">Photo in, every line checked by you, read aloud</string>
+    <string name="wf_read_prescription_details">Take a photo of a prescription. Pambi reads each line, you check and confirm it, and Pambi can read it aloud in your language. Pambi is not a doctor and never says what a medicine is for.</string>
+    <string name="wf_medicine_reminders_title">Medicine reminders</string>
+    <string name="wf_medicine_reminders_summary">Reminders that ring on time, even offline</string>
+    <string name="wf_medicine_reminders_details">From a checked prescription, Pambi suggests reminder times. You change them and turn them on; they ring on your phone with no internet.</string>
+    <string name="wf_reorder_medicines_title">Reorder medicines</string>
+    <string name="wf_reorder_medicines_summary">The exact same medicines, at the best price</string>
+    <string name="wf_reorder_medicines_details">Open a checked prescription and tap Order these medicines. Pambi compares pharmacies for the exact same products and stops before payment for you to check.</string>
+    <string name="wf_emergency_title">Emergency help</string>
+    <string name="wf_emergency_summary">112, 108 and the nearest hospital, one tap away</string>
+    <string name="wf_emergency_details">Opens your phone\'s dialler with 112 or 108 filled in, or your maps app for the nearest hospital. Works with no internet.</string>
 </resources>

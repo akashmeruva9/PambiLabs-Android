@@ -67,6 +67,8 @@ dependencies {
     implementation(project(":feature:explore"))
     implementation(project(":feature:vault"))
     implementation(project(":feature:settings"))
+    implementation(project(":feature:health"))
+    implementation(project(":core:emergency"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)
