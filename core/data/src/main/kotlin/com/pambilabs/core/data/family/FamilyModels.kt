@@ -368,4 +368,7 @@ object FamilyLimits {
 
     /** Versions of the texts each side agrees to. Change them with the wording (and the backend). */
     const val HELPER_TERMS_VERSION = "fh-1"
+
+    /** The owner's consent text, signed with every widening after the link is made (the redeem answer names it then). */
+    const val OWNER_CONSENT_VERSION = "fo-1"
 }
