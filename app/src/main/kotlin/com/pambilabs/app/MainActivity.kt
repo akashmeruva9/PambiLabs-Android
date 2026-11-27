@@ -13,9 +13,13 @@ import androidx.compose.runtime.setValue
 import androidx.core.net.toUri
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import com.pambilabs.core.data.connections.ConnectionLinks
+import com.pambilabs.core.data.screen.AppIntents
 import com.pambilabs.core.designsystem.PambiTheme
+import com.pambilabs.feature.bubble.BubbleController
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 // AppCompatActivity (not ComponentActivity) so per-app language works below API 33.
@@ -35,6 +39,11 @@ class MainActivity : AppCompatActivity() {
             .orEmpty()
     }
 
+    @Inject lateinit var bubble: BubbleController
+
+    /** A chat another part of the app asked to open ("Do this for me" from the bubble). */
+    private var chatToOpen by mutableStateOf<String?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         val splash = installSplashScreen()
         enableEdgeToEdge()
@@ -43,6 +52,10 @@ class MainActivity : AppCompatActivity() {
         splash.setKeepOnScreenCondition { viewModel.start.value == StartState.Loading }
         // A recreated activity already handled the intent it was started with.
         if (savedInstanceState == null) receive(intent)
+        chatToOpen = intent.getStringExtra(AppIntents.EXTRA_OPEN_CHAT)
+        // The screen-help bubble comes back if the user left it on (after a restart or an update). Started here,
+        // with the app in front, because Android does not let a foreground service start from the background.
+        lifecycleScope.launch { bubble.resumeIfEnabled() }
         setContent {
             PambiTheme {
                 Surface {
@@ -52,6 +65,8 @@ class MainActivity : AppCompatActivity() {
                             startsOnboarded = start == StartState.Home,
                             link = link,
                             onLinkHandled = { link = null },
+                            requestedChatId = chatToOpen,
+                            onChatOpened = { chatToOpen = null },
                         )
                     }
                 }
@@ -59,11 +74,13 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    // singleTask: an App Link back from Google's sign-in, or a share, reaches the running app here.
+    // singleTask: an App Link back from Google's sign-in, a share, or the bubble's "Do this for me" reaches the
+    // running app here.
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
         receive(intent)
+        intent.getStringExtra(AppIntents.EXTRA_OPEN_CHAT)?.let { chatToOpen = it }
     }
 
     private fun receive(intent: Intent?) {

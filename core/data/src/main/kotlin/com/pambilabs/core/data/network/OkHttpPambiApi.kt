@@ -20,6 +20,7 @@ import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.HttpUrl
 import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody
@@ -47,7 +48,8 @@ internal class OkHttpPambiApi(
 ) : PambiApi,
     ConnectionsApi,
     BillsApi,
-    RoutinesApi {
+    RoutinesApi,
+    ScreenApi {
     private val refreshLock = Mutex()
 
     override suspend fun requestOtp(phoneE164: String): ApiResult<Unit> =
@@ -411,6 +413,43 @@ internal class OkHttpPambiApi(
         signedIn { token -> get("v1/me/routines/suggestions", token) }
             .parse(RoutineSuggestionsDto.serializer())
             .map { it.suggestions }
+
+    // --- screen help (docs/app-api.md, "Screen help (Pambi Bubble)") ---
+
+    override suspend fun askScreen(
+        idempotencyKey: String,
+        meta: ScreenMetaBody,
+        image: ByteArray,
+        imageMime: String,
+        audio: ByteArray?,
+        audioMime: String?,
+    ): ApiResult<ScreenAnswerDto> =
+        signedIn { token ->
+            // The picture and the recording live only in this request body: nothing is written to disk.
+            val body =
+                MultipartBody
+                    .Builder()
+                    .setType(MultipartBody.FORM)
+                    .addFormDataPart("meta", null, json.encode(ScreenMetaBody.serializer(), meta))
+                    .addFormDataPart("image", "screen", image.toRequestBody(imageMime.toMediaType()))
+                    .apply {
+                        if (audio != null && audioMime != null) {
+                            addFormDataPart("audio", "question", audio.toRequestBody(audioMime.toMediaType()))
+                        }
+                    }.build()
+            authorized(urlOf("v1", "screen", "ask"), token)
+                .header("Idempotency-Key", idempotencyKey)
+                .post(body)
+                .build()
+        }.parse(ScreenAnswerDto.serializer())
+
+    override suspend fun endScreenSession(id: String): ApiResult<Unit> =
+        signedIn { token -> authorized(urlOf("v1", "screen", "sessions", id), token).delete().build() }.discard()
+
+    override suspend fun withdrawConsents(types: List<String>): ApiResult<Unit> =
+        signedIn { token ->
+            post("v1/me/consents/withdraw", json.encode(WithdrawBody.serializer(), WithdrawBody(types)), token)
+        }.discard()
 
     override fun stream(lastEventId: String?): Flow<SseEvent> =
         flow {

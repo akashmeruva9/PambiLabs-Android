@@ -54,6 +54,7 @@ import com.pambilabs.core.i18n.SupportedLanguage
 @Composable
 fun SettingsRoute(
     onOpenAddresses: () -> Unit,
+    onOpenBubble: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
@@ -77,6 +78,7 @@ fun SettingsRoute(
         state = state,
         onNameClick = viewModel::onNameRowClicked,
         onAddressesClick = onOpenAddresses,
+        onBubbleClick = onOpenBubble,
         onLocationClick = {
             if (state.locationOn) {
                 openPhoneSettings()
@@ -114,6 +116,7 @@ internal fun SettingsScreen(
     state: SettingsUiState,
     onNameClick: () -> Unit,
     onAddressesClick: () -> Unit,
+    onBubbleClick: () -> Unit,
     onLocationClick: () -> Unit,
     onSpeakRepliesChange: (Boolean) -> Unit,
     onLanguageClick: () -> Unit,
@@ -145,6 +148,11 @@ internal fun SettingsScreen(
             description = R.string.settings_speak_replies_hint,
             checked = state.speakReplies,
             onCheckedChange = onSpeakRepliesChange,
+        )
+        SettingsRow(
+            title = R.string.settings_bubble,
+            value = stringResource(if (state.bubbleOn) R.string.settings_bubble_on else R.string.settings_bubble_off),
+            onClick = onBubbleClick,
         )
         HorizontalDivider()
         SettingsRow(

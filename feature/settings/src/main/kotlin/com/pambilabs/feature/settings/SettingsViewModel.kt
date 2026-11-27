@@ -7,6 +7,7 @@ import com.pambilabs.core.data.auth.AuthError
 import com.pambilabs.core.data.auth.AuthResult
 import com.pambilabs.core.data.config.AppConfig
 import com.pambilabs.core.data.location.LocationProvider
+import com.pambilabs.core.data.screen.BubblePrefs
 import com.pambilabs.core.data.voice.SpeakReplies
 import com.pambilabs.core.i18n.LocaleManager
 import com.pambilabs.core.i18n.SupportedLanguage
@@ -27,6 +28,8 @@ data class SettingsUiState(
     val nameError: AuthError? = null,
     /** Whether Pambi speaks its replies when the user spoke to it. */
     val speakReplies: Boolean = true,
+    /** Whether the screen-help bubble is switched on (it is set up in its own page). */
+    val bubbleOn: Boolean = false,
     /** Whether the app may read the phone's location right now. */
     val locationOn: Boolean = false,
     val language: SupportedLanguage?,
@@ -46,6 +49,7 @@ class SettingsViewModel
         private val account: AccountRepository,
         private val location: LocationProvider,
         private val speech: SpeakReplies,
+        bubble: BubblePrefs,
         config: AppConfig,
     ) : ViewModel() {
         private val _uiState =
@@ -64,6 +68,7 @@ class SettingsViewModel
         init {
             refresh()
             viewModelScope.launch { speech.enabled.collect { on -> _uiState.update { it.copy(speakReplies = on) } } }
+            viewModelScope.launch { bubble.enabled.collect { on -> _uiState.update { it.copy(bubbleOn = on) } } }
         }
 
         fun onSpeakRepliesChanged(on: Boolean) {

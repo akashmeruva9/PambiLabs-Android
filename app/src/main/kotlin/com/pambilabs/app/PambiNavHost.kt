@@ -34,6 +34,8 @@ import com.pambilabs.core.designsystem.PambiNavItem
 import com.pambilabs.core.designsystem.PambiNavigationBar
 import com.pambilabs.feature.approval.ApprovalDestination
 import com.pambilabs.feature.approval.ApprovalRoute
+import com.pambilabs.feature.bubble.settings.BubbleSettingsDestination
+import com.pambilabs.feature.bubble.settings.BubbleSettingsRoute
 import com.pambilabs.feature.chat.ChatDestination
 import com.pambilabs.feature.chat.ChatHistoryDrawer
 import com.pambilabs.feature.chat.ChatRoute
@@ -70,6 +72,8 @@ fun PambiNavHost(
     startsOnboarded: Boolean,
     link: AppLink? = null,
     onLinkHandled: () -> Unit = {},
+    requestedChatId: String? = null,
+    onChatOpened: () -> Unit = {},
     navBarViewModel: NavBarViewModel = hiltViewModel(),
     shareViewModel: ShareViewModel = hiltViewModel(),
 ) {
@@ -129,6 +133,13 @@ fun PambiNavHost(
         if (sharePrompt != null) {
             openChat(newChatId(), sharePrompt)
             shareViewModel.onPromptOpened()
+        }
+    }
+    // A chat opened from outside the main screen: the bubble's "Do this for me" started work there.
+    LaunchedEffect(requestedChatId, startsOnboarded) {
+        if (requestedChatId != null && startsOnboarded && valid(requestedChatId)) {
+            openChat(requestedChatId, null)
+            onChatOpened()
         }
     }
 
@@ -231,7 +242,13 @@ fun PambiNavHost(
                     BillsRoute(onBack = { navController.popBackStack() })
                 }
                 composable<SettingsDestination> {
-                    SettingsRoute(onOpenAddresses = { navController.navigate(SavedAddressesDestination) })
+                    SettingsRoute(
+                        onOpenAddresses = { navController.navigate(SavedAddressesDestination) },
+                        onOpenBubble = { navController.navigate(BubbleSettingsDestination) },
+                    )
+                }
+                composable<BubbleSettingsDestination> {
+                    BubbleSettingsRoute(onBack = { navController.popBackStack() })
                 }
                 composable<SavedAddressesDestination> {
                     SavedAddressesRoute(onBack = { navController.popBackStack() })
@@ -300,3 +317,6 @@ private fun newChatId(): String =
     java.util.UUID
         .randomUUID()
         .toString()
+
+/** A chat id from outside is used only if it has the shape the app gives its own ids. */
+private fun valid(chatId: String): Boolean = chatId.length in 1..40 && chatId.all { it.isLetterOrDigit() || it == '-' }

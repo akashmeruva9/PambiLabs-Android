@@ -18,6 +18,9 @@
     <string name="settings_addresses">Saved addresses</string>
     <string name="settings_speak_replies">Speak replies</string>
     <string name="settings_speak_replies_hint">When you talk to Pambi, it talks back. The text always shows too.</string>
+    <string name="settings_bubble">Screen help bubble</string>
+    <string name="settings_bubble_on">On</string>
+    <string name="settings_bubble_off">Off</string>
     <string name="settings_location">Location</string>
     <string name="settings_location_on">On while using the app</string>
     <string name="settings_location_off">Off. Tap to turn on</string>
