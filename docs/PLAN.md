@@ -76,6 +76,7 @@ PambiLabs-Android/
 │   ├── profile/                  # addresses, people (passengers/family), preferences
 │   ├── activity/                 # audit log
 │   ├── settings/                 # language, notifications, privacy (export/delete), linked channels
+│   ├── family/                   # family mode: simple home, link setup (QR/code + consent), who helps me, helper side
 │   └── help/
 └── benchmark/                    # macrobenchmarks, baseline profile generator
 ```
@@ -113,6 +114,10 @@ Feature modules never depend on each other. They communicate through navigation 
    - People (family members and passengers, with age, gender and berth preference) so train and bus bookings are one shot.
 9. **Activity log.** Everything the agent did, filterable, with receipts.
 10. **Settings.** Language, notifications, linked channels (connect WhatsApp), data export, delete account, and a sign-out-all-devices option.
+11. **Family mode** (built 27 Nov 2026; backend `docs/family.md`). An older person (owner) links with people they trust (helpers).
+    - **Simple mode** (Settings → Simple mode, saved on the account): a home with one big microphone, Repeat, and four tiles (Needs you, Call, Ask family, Help/SOS), with a permanent "Riya helps you" line. Text size up to 200%.
+    - **Owner:** scan the helper's QR in the app (CameraX + ZXing core, nothing leaves the phone to decode) or type the 8-digit code after a scam warning and an in-call check; a spoken consent screen with a switch per scope; accept with biometrics and the device signature. "Who helps me" lists helpers, what each sees (widening is signed), what they looked at, and Remove (quiet by default). Suggestions from family are read aloud with Yes / No. The big approval screen reads the card aloud; Pay is biometric plus signature, "Don't pay" stops the task, "Ask Riya" sends a help request. Voice never pays.
+    - **Helper** (Settings → Family): a card per parent with a state chip and an unseen-alerts dot, Add a parent (rotating QR and code), and the parent's page (today's digest worded on the phone, alerts, help requests with text or voice replies, suggest a job, routines they suggested, what is shared and "Ask for more", digest time, Stop helping). A help task is a read-only card: only the parent can approve.
 
 ## 5. Security
 
