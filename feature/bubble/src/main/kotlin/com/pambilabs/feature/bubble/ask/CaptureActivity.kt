@@ -108,6 +108,7 @@ class CaptureActivity : AppCompatActivity() {
                     actions =
                         AskActions(
                             onClose = viewModel::onClose,
+                            onMinimise = ::onMinimise,
                             onMic = ::onMic,
                             onQuickAction = viewModel::onQuickAction,
                             onDoThisForMe = viewModel::onDoThisForMe,
@@ -142,6 +143,12 @@ class CaptureActivity : AppCompatActivity() {
         } else {
             mpm.createScreenCaptureIntent()
         }
+    }
+
+    /** The panel's "–": close it like Close does, and leave only a slim tab on the edge. */
+    private fun onMinimise() {
+        bus.minimise(true)
+        viewModel.onClose()
     }
 
     private fun micGranted() =

@@ -54,7 +54,14 @@ class CaptureService : Service() {
     private var projection: MediaProjection? = null
     private var display: VirtualDisplay? = null
     private var reader: ImageReader? = null
+    private var stopWatch: MediaProjection.Callback? = null
+    private val ui: Context by lazy { Screens.overlayContext(this) }
+
+    /** Set once the outcome is delivered. */
     private var done = false
+
+    /** Set once the frame is in hand: from then on, the projection stopping is ours, not the user's. */
+    private var captured = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -81,16 +88,18 @@ class CaptureService : Service() {
         val mpm = getSystemService(MediaProjectionManager::class.java)
         val p = mpm.getMediaProjection(code, data) ?: error("no projection")
         projection = p
-        // Required before createVirtualDisplay on Android 14+; also tells us if the user stops sharing.
-        p.registerCallback(
+        // Required before createVirtualDisplay on Android 14+; also tells us if the user stops sharing before the
+        // frame came. Our own stop after the frame (in release()) also lands here, a moment later on the main thread,
+        // while the picture is still being prepared; that one must not turn a good picture into a failure.
+        val watch =
             object : MediaProjection.Callback() {
                 override fun onStop() {
-                    if (!done) finish(CaptureOutcome.Failed)
+                    if (!done && !captured) finish(CaptureOutcome.Failed)
                 }
-            },
-            main,
-        )
-        val screen = Screens.geometry(this)
+            }
+        stopWatch = watch
+        p.registerCallback(watch, main)
+        val screen = Screens.geometry(ui)
         val r = ImageReader.newInstance(screen.widthPx, screen.heightPx, PixelFormat.RGBA_8888, 2)
         reader = r
         display =
@@ -98,7 +107,7 @@ class CaptureService : Service() {
                 "pambi-one-picture",
                 screen.widthPx,
                 screen.heightPx,
-                Screens.densityDpi(this),
+                Screens.densityDpi(ui),
                 DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
                 r.surface,
                 null,
@@ -136,9 +145,13 @@ class CaptureService : Service() {
         }
         image.close()
         // The picture is in hand: stop capturing before doing anything else with it.
+        captured = true
         release()
         val capturedAt = System.currentTimeMillis()
-        scope.launch { finish(process(full, screen, capturedAt)) }
+        scope.launch {
+            val outcome = runCatching { process(full, screen, capturedAt) }.getOrDefault(CaptureOutcome.Failed)
+            finish(outcome)
+        }
     }
 
     private fun process(
@@ -190,6 +203,8 @@ class CaptureService : Service() {
     }
 
     private fun release() {
+        stopWatch?.let { w -> runCatching { projection?.unregisterCallback(w) } }
+        stopWatch = null
         runCatching { display?.release() }
         runCatching { reader?.close() }
         runCatching { projection?.stop() }

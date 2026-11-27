@@ -53,6 +53,10 @@ import com.pambilabs.feature.bubble.ask.AskPhase
 import com.pambilabs.feature.bubble.ask.AskProblem
 import com.pambilabs.feature.bubble.ask.AskUiState
 import com.pambilabs.feature.bubble.capture.PxRect
+import com.pambilabs.feature.bubble.service.BubbleView
+import com.pambilabs.feature.bubble.service.DismissTargetView
+import com.pambilabs.feature.bubble.service.Edge
+import com.pambilabs.feature.bubble.service.EdgeTabView
 import com.pambilabs.feature.bubble.service.GuideLayerView
 import com.pambilabs.feature.bubble.service.GuidePillView
 import com.pambilabs.feature.bubble.settings.BubbleSettingsActions
@@ -268,6 +272,95 @@ class BubbleScreenshotTest {
             }
         }
         capture("guide_overlay")
+    }
+
+    // --- the bubble itself over the pretend app: shown, docked, minimised, and dragged onto the "×" ---
+
+    @Test fun bubble_states() {
+        themed(dark = false) {
+            Box(Modifier.fillMaxSize()) {
+                FakeBillApp()
+                AndroidView(
+                    factory = { context ->
+                        FrameLayout(context).apply {
+                            val d = context.resources.displayMetrics.density
+                            val size = (BubbleView.WINDOW_DP * d).toInt()
+                            val noop =
+                                object : BubbleView.Listener {
+                                    override fun onTouchStart() = Unit
+
+                                    override fun onTap() = Unit
+
+                                    override fun onLongPress() = Unit
+
+                                    override fun onDragStart() = Unit
+
+                                    override fun onDrag(
+                                        dx: Int,
+                                        dy: Int,
+                                    ) = Unit
+
+                                    override fun onDragEnd() = Unit
+
+                                    override fun onMinimise() = Unit
+
+                                    override fun onTurnOff() = Unit
+                                }
+
+                            fun place(
+                                v: View,
+                                w: Int,
+                                h: Int,
+                                gravity: Int,
+                                top: Int,
+                            ) = addView(
+                                v,
+                                FrameLayout.LayoutParams(w, h).apply {
+                                    this.gravity = gravity
+                                    topMargin = top
+                                },
+                            )
+                            val end = android.view.Gravity.TOP or android.view.Gravity.END
+                            val start = android.view.Gravity.TOP or android.view.Gravity.START
+                            place(BubbleView(context, noop), size, size, end, (120 * d).toInt())
+                            val docked = BubbleView(context, noop)
+                            docked.dock(animate = false)
+                            place(docked, size, size, end, (220 * d).toInt())
+                            val tab = EdgeTabView(context, {}, {}).apply { edge = Edge.Left }
+                            place(
+                                tab,
+                                (EdgeTabView.WINDOW_WIDTH_DP * d).toInt(),
+                                (EdgeTabView.WINDOW_HEIGHT_DP * d).toInt(),
+                                start,
+                                (220 * d).toInt(),
+                            )
+                            val target = DismissTargetView(context).apply { hot = true }
+                            val t = (DismissTargetView.WINDOW_DP * d).toInt()
+                            place(
+                                target,
+                                t,
+                                t,
+                                android.view.Gravity.TOP or android.view.Gravity.CENTER_HORIZONTAL,
+                                (
+                                    560 *
+                                        d
+                                ).toInt(),
+                            )
+                            val dragged = BubbleView(context, noop)
+                            place(
+                                dragged,
+                                size,
+                                size,
+                                android.view.Gravity.TOP or android.view.Gravity.CENTER_HORIZONTAL,
+                                (560 * d).toInt() + (t - size) / 2 - (24 * d).toInt(),
+                            )
+                        }
+                    },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
+        capture("bubble_states")
     }
 
     private companion object {

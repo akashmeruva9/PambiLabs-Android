@@ -49,6 +49,11 @@ class BubbleBus
         /** True while the panel or the guide is up, so the bubble is not in the picture or in the way. */
         val bubbleHidden: StateFlow<Boolean> = _bubbleHidden.asStateFlow()
 
+        private val _minimised = MutableStateFlow(false)
+
+        /** True while the user has tucked the bubble into a slim tab on the screen edge. */
+        val minimised: StateFlow<Boolean> = _minimised.asStateFlow()
+
         private val _capture = MutableStateFlow<CaptureOutcome?>(null)
         val capture: StateFlow<CaptureOutcome?> = _capture.asStateFlow()
 
@@ -62,6 +67,10 @@ class BubbleBus
 
         fun hideBubble(hidden: Boolean) {
             _bubbleHidden.value = hidden
+        }
+
+        fun minimise(minimised: Boolean) {
+            _minimised.value = minimised
         }
 
         fun clearCapture() {

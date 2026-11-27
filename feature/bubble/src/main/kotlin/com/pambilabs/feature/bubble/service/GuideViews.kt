@@ -9,6 +9,7 @@ import android.graphics.RectF
 import android.graphics.drawable.GradientDrawable
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.widget.Button
 import android.widget.LinearLayout
@@ -156,6 +157,17 @@ internal class GuidePillView(
     val text: TextView
     val secondary: Button
     val primary: Button
+
+    /** A touch outside the pill (its window watches for them): close a menu, keep the bubble. */
+    var onOutsideTouch: (() -> Unit)? = null
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_OUTSIDE) {
+            onOutsideTouch?.invoke()
+            return false
+        }
+        return super.dispatchTouchEvent(event)
+    }
 
     init {
         orientation = VERTICAL

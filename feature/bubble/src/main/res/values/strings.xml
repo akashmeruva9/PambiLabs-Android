@@ -23,7 +23,7 @@
     <string name="bubble_step_xiaomi_button">Open permissions</string>
     <string name="bubble_show_bubble">Show the bubble</string>
     <string name="bubble_status_on_title">The bubble is on</string>
-    <string name="bubble_status_on_body">Tap the Pambi bubble on any screen and ask about it. Long-press the bubble to turn it off.</string>
+    <string name="bubble_status_on_body">Tap the Pambi bubble on any screen and ask about it. Long-press it to minimise or turn it off, or drag it to the × at the bottom.</string>
     <string name="bubble_switch">Pambi bubble</string>
     <string name="bubble_turn_off_note">Turning it off also takes back your permission for screen help. You can turn it on again any time.</string>
     <string name="bubble_error_network">No connection. Check your internet and try again.</string>
@@ -31,6 +31,12 @@
     <!-- The bubble, its notification and the guide over other apps. -->
     <string name="bubble_content_description">Ask Pambi about this screen</string>
     <string name="bubble_action_turn_off">Turn off the bubble</string>
+    <string name="bubble_action_open">Open</string>
+    <string name="bubble_action_minimise">Minimise</string>
+    <string name="bubble_action_restore">Show the bubble</string>
+    <string name="bubble_tab_content_description">Pambi bubble, minimised</string>
+    <string name="bubble_dismiss_target">Drop here to turn off the bubble</string>
+    <string name="bubble_menu_title">Move the bubble out of the way, or turn it off?</string>
     <string name="bubble_channel_name">Pambi bubble</string>
     <string name="bubble_channel_description">Shows while the Pambi bubble is on, with a button to turn it off.</string>
     <string name="bubble_notification_title">Pambi bubble is on</string>
@@ -51,6 +57,7 @@
     <!-- The panel that answers. -->
     <string name="ask_brand" translatable="false">Pambi</string>
     <string name="ask_close">Close</string>
+    <string name="ask_minimise">Minimise the bubble</string>
     <string name="ask_prompt">Ask me about this screen</string>
     <string name="ask_prompt_hint">Tap the mic and speak in your own language, or pick one below.</string>
     <string name="ask_listening">Listening… speak now</string>

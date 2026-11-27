@@ -87,6 +87,7 @@ class BubbleController
          */
         fun turnOff() {
             system.stopBubble()
+            bus.minimise(false)
             bus.showGuide(null)
             bus.forgetSession()
             scope.launch {

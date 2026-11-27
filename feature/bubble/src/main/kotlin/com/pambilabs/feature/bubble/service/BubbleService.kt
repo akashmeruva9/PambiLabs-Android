@@ -60,8 +60,19 @@ class BubbleService : Service() {
     private val main = Handler(Looper.getMainLooper())
     private lateinit var wm: WindowManager
 
+    private val ui: Context by lazy { Screens.overlayContext(this) }
+
     private var bubble: BubbleView? = null
     private var bubbleParams: WindowManager.LayoutParams? = null
+    private var tab: EdgeTabView? = null
+    private var tabParams: WindowManager.LayoutParams? = null
+    private var dismiss: DismissTargetView? = null
+    private var hiddenNow = false
+    private var minimisedNow = false
+    private var menuOpen = false
+
+    /** What a touch outside the pill does (close the menu, keep the bubble); null for the guide's pill. */
+    private var pillOutside: (() -> Unit)? = null
     private var layer: GuideLayerView? = null
     private var pill: GuidePillView? = null
     private var pillParams: WindowManager.LayoutParams? = null
@@ -74,14 +85,18 @@ class BubbleService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        wm = getSystemService(WindowManager::class.java)
+        wm = ui.getSystemService(WindowManager::class.java)
         startInForeground()
         scope.launch {
-            combine(bus.bubbleHidden, bus.guide) { hidden, g -> hidden to g }.collect { (hidden, g) ->
-                guide = g
-                if (g != null) renderGuide() else removeGuide()
-                setBubbleVisible(!hidden && g == null && !confirmingOff)
-            }
+            combine(bus.bubbleHidden, bus.guide, bus.minimised) { hidden, g, min -> Triple(hidden, g, min) }
+                .collect { (hidden, g, min) ->
+                    guide = g
+                    hiddenNow = hidden
+                    if (minimisedNow && !min) restoreFromTab()
+                    minimisedNow = min
+                    if (g != null) renderGuide() else removeGuide()
+                    renderBubble()
+                }
         }
     }
 
@@ -105,6 +120,7 @@ class BubbleService : Service() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         bubbleParams?.let { snapToEdge(it, animate = false) }
+        placeTab()
         if (guide != null) renderGuide()
     }
 
@@ -112,8 +128,11 @@ class BubbleService : Service() {
         scope.cancel()
         main.removeCallbacksAndMessages(null)
         snap?.cancel()
+        main.removeCallbacks(dockLater)
         removeGuide()
         removePill()
+        removeDismissTarget()
+        removeTab()
         bubble?.let { runCatching { wm.removeView(it) } }
         bubble = null
         super.onDestroy()
@@ -164,27 +183,46 @@ class BubbleService : Service() {
 
     // --- the bubble ---
 
-    private fun setBubbleVisible(visible: Boolean) {
-        if (visible && bubble == null) addBubble()
-        bubble?.visibility = if (visible) View.VISIBLE else View.GONE
+    private fun renderBubble() {
+        val show = !hiddenNow && guide == null && !confirmingOff && !menuOpen
+        if (minimisedNow) {
+            bubble?.visibility = View.GONE
+            if (show && tab == null) addTab()
+            tab?.visibility = if (show) View.VISIBLE else View.GONE
+        } else {
+            tab?.visibility = View.GONE
+            if (show && bubble == null) addBubble()
+            val wasShown = bubble?.visibility == View.VISIBLE
+            bubble?.visibility = if (show) View.VISIBLE else View.GONE
+            if (show && !wasShown) {
+                bubble?.undock()
+                scheduleDock()
+            }
+        }
     }
 
+    private fun dp(v: Float): Int = (v * resources.displayMetrics.density).toInt()
+
     private fun addBubble() {
-        val size = (BUBBLE_DP * resources.displayMetrics.density).toInt()
-        val screen = Screens.geometry(this)
+        val size = dp(BubbleView.WINDOW_DP)
+        val screen = Screens.geometry(ui)
         val params =
             overlayParams(size, size, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE).apply {
                 gravity = Gravity.TOP or Gravity.START
-                x = screen.widthPx - size
+                x = BubbleLayout.edgeX(Edge.Right, size, screen.widthPx)
                 y = (screen.heightPx * START_HEIGHT).toInt()
             }
         val view =
             BubbleView(
-                this,
+                ui,
                 object : BubbleView.Listener {
+                    override fun onTouchStart() = main.removeCallbacks(dockLater)
+
                     override fun onTap() = openPanel(followUp = false)
 
-                    override fun onLongPress() = confirmTurnOff()
+                    override fun onLongPress() = showMenu()
+
+                    override fun onDragStart() = showDismissTarget()
 
                     override fun onDrag(
                         dx: Int,
@@ -194,28 +232,49 @@ class BubbleService : Service() {
                         params.x += dx
                         params.y += dy
                         bubble?.let { runCatching { wm.updateViewLayout(it, params) } }
+                        dismiss?.hot = overDismissTarget(params)
                     }
 
-                    override fun onDragEnd() = snapToEdge(params, animate = true)
+                    override fun onDragEnd() {
+                        val drop = overDismissTarget(params)
+                        removeDismissTarget()
+                        if (drop) controller.turnOff() else snapToEdge(params, animate = true)
+                    }
+
+                    override fun onMinimise() = bus.minimise(true)
+
+                    override fun onTurnOff() = confirmTurnOff()
                 },
             )
         runCatching { wm.addView(view, params) }.onSuccess {
             bubble = view
             bubbleParams = params
+            scheduleDock()
         }
     }
+
+    /** Docks the bubble a few seconds after it was last touched or moved. */
+    private fun scheduleDock() {
+        main.removeCallbacks(dockLater)
+        main.postDelayed(dockLater, DOCK_AFTER_MILLIS)
+    }
+
+    private val dockLater = Runnable { bubble?.dock() }
 
     private fun snapToEdge(
         params: WindowManager.LayoutParams,
         animate: Boolean,
     ) {
-        val screen = Screens.geometry(this)
-        val target = if (params.x + params.width / 2 < screen.widthPx / 2) 0 else screen.widthPx - params.width
-        params.y = params.y.coerceIn(0, (screen.heightPx - params.height).coerceAtLeast(0))
+        val screen = Screens.geometry(ui)
+        val edge = BubbleLayout.nearestEdge(params.x, params.width, screen.widthPx)
+        val target = BubbleLayout.edgeX(edge, params.width, screen.widthPx)
+        params.y = BubbleLayout.clampY(params.y, params.height, screen.heightPx)
+        bubble?.edge = edge
         snap?.cancel()
         if (!animate) {
             params.x = target
             bubble?.let { runCatching { wm.updateViewLayout(it, params) } }
+            scheduleDock()
             return
         }
         snap =
@@ -227,6 +286,91 @@ class BubbleService : Service() {
                 }
                 start()
             }
+        scheduleDock()
+    }
+
+    // --- drag to the "×" to turn off ---
+
+    private fun showDismissTarget() {
+        if (dismiss != null) return
+        val size = dp(DismissTargetView.WINDOW_DP)
+        val params =
+            overlayParams(
+                size,
+                size,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
+            ).apply {
+                gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+                y = dp(DismissTargetView.BOTTOM_MARGIN_DP) - size / 2
+            }
+        val v = DismissTargetView(ui)
+        runCatching { wm.addView(v, params) }.onSuccess {
+            dismiss = v
+            v.announceForAccessibility(v.contentDescription)
+        }
+    }
+
+    private fun overDismissTarget(params: WindowManager.LayoutParams): Boolean {
+        if (dismiss == null) return false
+        val screen = Screens.geometry(ui)
+        val (tx, ty) =
+            BubbleLayout.dismissCenter(
+                screen.widthPx,
+                screen.heightPx,
+                dp(DismissTargetView.BOTTOM_MARGIN_DP),
+            )
+        return BubbleLayout.inDismissZone(
+            params.x + params.width / 2,
+            params.y + params.height / 2,
+            tx,
+            ty,
+            dp(DismissTargetView.CATCH_RADIUS_DP),
+        )
+    }
+
+    private fun removeDismissTarget() {
+        dismiss?.let { runCatching { wm.removeView(it) } }
+        dismiss = null
+    }
+
+    // --- minimised: a slim tab on the edge ---
+
+    private fun addTab() {
+        val screen = Screens.geometry(ui)
+        val w = dp(EdgeTabView.WINDOW_WIDTH_DP)
+        val h = dp(EdgeTabView.WINDOW_HEIGHT_DP)
+        val from = bubbleParams
+        val edge =
+            if (from != null) BubbleLayout.nearestEdge(from.x, from.width, screen.widthPx) else Edge.Right
+        val params =
+            overlayParams(w, h, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE).apply {
+                gravity = Gravity.TOP or Gravity.START
+                x = BubbleLayout.edgeX(edge, w, screen.widthPx)
+                val centreY = from?.let { it.y + it.height / 2 } ?: (screen.heightPx * START_HEIGHT).toInt()
+                y = BubbleLayout.clampY(centreY - h / 2, h, screen.heightPx)
+            }
+        val v = EdgeTabView(ui, onRestore = { bus.minimise(false) }, onTurnOff = { confirmTurnOff() })
+        v.edge = edge
+        runCatching { wm.addView(v, params) }.onSuccess {
+            tab = v
+            tabParams = params
+        }
+    }
+
+    private fun removeTab() {
+        tab?.let { runCatching { wm.removeView(it) } }
+        tab = null
+        tabParams = null
+    }
+
+    private fun placeTab() {
+        val v = tab ?: return
+        val params = tabParams ?: return
+        val screen = Screens.geometry(ui)
+        val edge = BubbleLayout.nearestEdge(params.x, params.width, screen.widthPx)
+        params.x = BubbleLayout.edgeX(edge, params.width, screen.widthPx)
+        params.y = BubbleLayout.clampY(params.y, params.height, screen.heightPx)
+        runCatching { wm.updateViewLayout(v, params) }
     }
 
     private fun openPanel(followUp: Boolean) {
@@ -268,20 +412,67 @@ class BubbleService : Service() {
         runCatching { getSystemService(NotificationManager::class.java).notify(HINT_ID, n) }
     }
 
+    /** Long press: tuck the bubble away (Minimise) or turn it off. A touch anywhere else keeps it as it is. */
+    private fun showMenu() {
+        menuOpen = true
+        renderBubble()
+        val p = ensurePill()
+        p.counter.visibility = View.GONE
+        p.text.text = getString(R.string.bubble_menu_title)
+        p.secondary.text = getString(R.string.bubble_notification_turn_off)
+        p.primary.text = getString(R.string.bubble_action_minimise)
+        pillOutside = { closeMenu() }
+        p.secondary.setOnClickListener {
+            menuOpen = false
+            confirmTurnOff()
+        }
+        p.primary.setOnClickListener {
+            closeMenu()
+            bus.minimise(true)
+        }
+        placePill(atTop = false)
+        p.announceForAccessibility(p.text.text)
+    }
+
+    private fun closeMenu() {
+        menuOpen = false
+        pillOutside = null
+        removePill()
+        renderBubble()
+    }
+
+    /** Back from the tab: the bubble comes back where the tab was. */
+    private fun restoreFromTab() {
+        val from = tabParams
+        val to = bubbleParams
+        if (from != null && to != null) {
+            to.y = from.y + from.height / 2 - to.height / 2
+            to.x = from.x
+            bubble?.let { snapToEdge(to, animate = false) }
+        }
+        removeTab()
+    }
+
     private fun confirmTurnOff() {
         confirmingOff = true
-        setBubbleVisible(false)
+        menuOpen = false
+        renderBubble()
         val p = ensurePill()
+        p.counter.visibility = View.GONE
         p.text.text = getString(R.string.bubble_confirm_off)
         p.secondary.text = getString(R.string.bubble_confirm_keep)
         p.primary.text = getString(R.string.bubble_notification_turn_off)
-        p.secondary.setOnClickListener {
+        val keep = {
             confirmingOff = false
+            pillOutside = null
             removePill()
-            setBubbleVisible(!bus.bubbleHidden.value && guide == null)
+            renderBubble()
         }
+        pillOutside = keep
+        p.secondary.setOnClickListener { keep() }
         p.primary.setOnClickListener {
             confirmingOff = false
+            pillOutside = null
             removePill()
             controller.turnOff()
         }
@@ -295,7 +486,7 @@ class BubbleService : Service() {
         val g = guide ?: return
         val step = g.steps.getOrNull(g.index) ?: return
         val l =
-            layer ?: GuideLayerView(this).also { v ->
+            layer ?: GuideLayerView(ui).also { v ->
                 val params =
                     overlayParams(
                         WindowManager.LayoutParams.MATCH_PARENT,
@@ -319,11 +510,13 @@ class BubbleService : Service() {
                 layer = v
                 v.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> mapTarget() }
             }
-        val now = Screens.geometry(this)
+        val now = Screens.geometry(ui)
         val stale = GuideFreshness.isStale(g.capturedAtMillis, System.currentTimeMillis(), g.captured, now)
         mapTarget()
         val last = g.index == g.steps.lastIndex
         val p = ensurePill()
+        p.counter.visibility = View.VISIBLE
+        pillOutside = null
         val words = if (stale) getString(R.string.guide_stale) else step.say
         p.text.text = words
         p.counter.text = getString(R.string.guide_step_count, g.index + 1, g.steps.size)
@@ -368,7 +561,7 @@ class BubbleService : Service() {
         val g = guide ?: return
         val l = layer ?: return
         val step = g.steps.getOrNull(g.index)
-        val now = Screens.geometry(this)
+        val now = Screens.geometry(ui)
         val stale = GuideFreshness.isStale(g.capturedAtMillis, System.currentTimeMillis(), g.captured, now)
         val origin = IntArray(2)
         l.getLocationOnScreen(origin)
@@ -397,7 +590,7 @@ class BubbleService : Service() {
         main.removeCallbacksAndMessages(STALE_TOKEN)
         layer?.let { runCatching { wm.removeView(it) } }
         layer = null
-        if (!confirmingOff) removePill()
+        if (!confirmingOff && !menuOpen) removePill()
         speaker?.shutdown()
         speaker = null
     }
@@ -408,13 +601,14 @@ class BubbleService : Service() {
 
     private fun ensurePill(): GuidePillView {
         pill?.let { return it }
-        val v = GuidePillView(this)
+        val v = GuidePillView(ui)
         val params =
             overlayParams(
                 pillWidth(),
                 WindowManager.LayoutParams.WRAP_CONTENT,
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH,
             ).apply { gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL }
+        v.onOutsideTouch = { pillOutside?.invoke() }
         runCatching { wm.addView(v, params) }
         pill = v
         pillParams = params
@@ -434,7 +628,7 @@ class BubbleService : Service() {
     /** The screen's width less a 12dp margin each side, at most 560dp, so the pill reads as a card. */
     private fun pillWidth(): Int {
         val d = resources.displayMetrics.density
-        val screen = Screens.geometry(this).widthPx
+        val screen = Screens.geometry(ui).widthPx
         return minOf(screen - (24 * d).toInt(), (PILL_MAX_DP * d).toInt())
     }
 
@@ -461,9 +655,9 @@ class BubbleService : Service() {
         private const val NOTIFICATION_ID = 4101
         private const val HINT_ID = 4102
         private const val ACTION_TURN_OFF = "com.pambilabs.feature.bubble.TURN_OFF"
-        private const val BUBBLE_DP = 64f
         private const val START_HEIGHT = 0.6
         private const val SNAP_MILLIS = 180L
+        private const val DOCK_AFTER_MILLIS = 3000L
         private const val LAUNCH_WATCH_MILLIS = 1500L
         private const val PILL_TOP_DP = 56f
         private const val PILL_BOTTOM_DP = 64f

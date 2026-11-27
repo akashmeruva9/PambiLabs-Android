@@ -22,13 +22,19 @@
     <string name="bubble_step_xiaomi_button">अनुमतियाँ खोलें</string>
     <string name="bubble_show_bubble">बबल दिखाएँ</string>
     <string name="bubble_status_on_title">बबल चालू है</string>
-    <string name="bubble_status_on_body">किसी भी स्क्रीन पर Pambi बबल दबाकर उसके बारे में पूछिए। बंद करने के लिए बबल को देर तक दबाइए।</string>
+    <string name="bubble_status_on_body">किसी भी स्क्रीन पर Pambi बबल दबाकर उसके बारे में पूछिए। छोटा या बंद करने के लिए उसे देर तक दबाइए, या नीचे × पर खींच लाइए।</string>
     <string name="bubble_switch">Pambi बबल</string>
     <string name="bubble_turn_off_note">इसे बंद करने से स्क्रीन मदद की आपकी अनुमति भी वापस हो जाती है। आप इसे कभी भी फिर चालू कर सकते हैं।</string>
     <string name="bubble_error_network">इंटरनेट नहीं है। कनेक्शन जाँचकर फिर कोशिश कीजिए।</string>
 
     <string name="bubble_content_description">इस स्क्रीन के बारे में Pambi से पूछें</string>
     <string name="bubble_action_turn_off">बबल बंद करें</string>
+    <string name="bubble_action_open">खोलें</string>
+    <string name="bubble_action_minimise">छोटा करें</string>
+    <string name="bubble_action_restore">बबल दिखाएं</string>
+    <string name="bubble_tab_content_description">Pambi बबल, छोटा किया गया</string>
+    <string name="bubble_dismiss_target">बबल बंद करने के लिए यहां छोड़ें</string>
+    <string name="bubble_menu_title">बबल को किनारे करें या बंद करें?</string>
     <string name="bubble_channel_name">Pambi बबल</string>
     <string name="bubble_channel_description">Pambi बबल चालू रहने पर दिखती है, बंद करने के बटन के साथ।</string>
     <string name="bubble_notification_title">Pambi बबल चालू है</string>
@@ -47,6 +53,7 @@
     <string name="guide_stale">स्क्रीन बदल गई है। \"फिर से देखें\" दबाइए।</string>
 
     <string name="ask_close">बंद करें</string>
+    <string name="ask_minimise">बबल छोटा करें</string>
     <string name="ask_prompt">इस स्क्रीन के बारे में पूछिए</string>
     <string name="ask_prompt_hint">माइक दबाकर अपनी भाषा में बोलिए, या नीचे से कुछ चुनिए।</string>
     <string name="ask_listening">सुन रहा हूँ… बोलिए</string>

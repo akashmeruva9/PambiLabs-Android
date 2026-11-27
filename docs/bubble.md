@@ -20,7 +20,8 @@ that tap, after Android's own consent dialog), the user asks in their own words,
 **The toggle:** Settings tab → **Screen help bubble** (shows On/Off) → the bubble's own page. Off: the notice with
 "Turn on". Agreed: two quick steps (Display over other apps; on Xiaomi/Redmi/POCO also "Display pop-up windows while
 running in the background"). On: a switch to turn it off. The bubble can also be turned off from its notification
-("Turn off") and by long-pressing it ("Turn off the bubble?" → Turn off). **Every way of turning it off also
+("Turn off"), by dragging it onto the "×" that appears at the bottom centre while it is dragged, and by long-pressing
+it (Minimise / Turn off → "Turn off the bubble?" → Turn off). **Every way of turning it off also
 withdraws the `screen_help` consent** (`POST /v1/me/consents/withdraw`), so turning it on again shows the notice again.
 
 ## Flow
@@ -30,7 +31,10 @@ withdraws the `screen_help` consent** (`POST /v1/me/consents/withdraw`), so turn
    so it offers only "entire screen" (no app picker). Cancel → nothing happens.
 3. Start → the activity (visible, so background-start rules don't bite) starts `CaptureService`
    (`foregroundServiceType="mediaProjection"`), which gets the projection, makes a `VirtualDisplay` + `ImageReader`
-   at the real screen size, reads **one** frame after 250 ms, and releases all three at once.
+   at the real screen size, reads **one** frame after 250 ms, and releases all three at once. Its own stop after the frame is not a failure:
+the projection's stop callback is unregistered first (and ignored once the frame is in hand). Before this fix, that
+callback reached the main thread while the picture was still being scaled and compressed, and turned every good
+capture into "I couldn't take a picture".
 4. On the phone: scaled to longest side 1280, checked for a black frame (FLAG_SECURE apps come out black; the middle
    band is checked so the status/nav bars don't count). Black → "This app hides its screen", **nothing uploaded**.
    Otherwise JPEG quality 70 (lowered if over 1 MiB), **in memory only**.
@@ -49,7 +53,19 @@ withdraws the `screen_help` consent** (`POST /v1/me/consents/withdraw`), so turn
    own review-then-confirm rules apply from there.
 9. Close / Stop ends the server session (`DELETE /v1/screen/sessions/{id}`).
 
-Idle cost: one 64dp window and a foreground service that does nothing (no polling, no timers, no capture). The
+**The bubble's look and moves:** a 48dp ink disc with Pambi's mark and a soft shadow, in a 56dp window (the touch
+target). Three seconds after it was last touched it docks: the disc slides half past the edge and fades to 70%; a touch
+brings it back. Drag: it snaps to the nearer edge. **Minimise** (long-press menu, the panel's "–", or TalkBack's
+Minimise action) tucks it into a slim orange tab on the edge (48×64dp touch target); tap the tab to bring the bubble
+back. Close and system Back on the panel both close it and bring the bubble back. TalkBack actions on the bubble:
+Open, Minimise, Turn off the bubble; on the tab: Show the bubble, Turn off the bubble. Placement maths (edge snap,
+docking, the "×" hit test) is in `service/BubbleLayout.kt`.
+
+**Window context:** services are not visual contexts, so `BubbleService` and `CaptureService` use
+`Screens.overlayContext()` (a `TYPE_APPLICATION_OVERLAY` window context on the default display) for their windows and
+for the screen size. Asking a Service for the WindowManager is flagged on Android 11+ and can give wrong metrics.
+
+Idle cost: one 56dp window and a foreground service that does nothing (no polling, no timers, no capture). The
 bubble is a plain `View`, not Compose, to keep its memory small; the panel's Compose UI loads only on tap.
 
 ## Manifest (feature/bubble)
@@ -81,6 +97,9 @@ bubble is a plain `View`, not Compose, to keep its memory small; the panel's Com
 
 ## Known limits
 
+- Android hides other apps' overlays over its own Settings screens (and some system dialogs), so the bubble is not
+  shown there; use another app to test.
+
 - The panel is an `AppCompatActivity`, so the per-app language applies below API 33 too.
 - Keyboard-open staleness is not detected from the overlay (rotation, resize and age are).
 - Xiaomi: a failed launch (panel didn't open within 1.5 s) brings the bubble back and posts a notification that opens
@@ -110,8 +129,10 @@ bubble is a plain `View`, not Compose, to keep its memory small; the panel's Com
 6. Is this a scam? on a fake "KYC expired" SMS → verdict card; "Call 1930" opens the dialler (does not call).
 7. Do this for me → edit the goal → Start → the app opens on a new chat with that message; nothing is paid or submitted
    without the normal review.
-8. TalkBack on: the bubble reads "Ask Pambi about this screen", has a "Turn off the bubble" action; steps are
+8. TalkBack on: the bubble reads "Ask Pambi about this screen", has Open, Minimise and "Turn off the bubble" actions; steps are
    announced; all buttons are at least 48dp; 200% font scale works.
-9. Long-press the bubble → "Turn off the bubble?" → Turn off: bubble and notification go; Settings shows Off; turning on
+9. Long-press the bubble → Turn off → "Turn off the bubble?" → Turn off (or drag it onto the "×"): bubble and notification go; Settings shows Off; turning on
    again shows the notice.
-10. Kill the app from recents with the bubble on, reopen the app: the bubble comes back.
+10. Long-press → Minimise: a slim tab stays on the edge; tap it: the bubble comes back. Same from the panel's "–".
+    Leave the bubble alone for 3 s: it docks half past the edge at 70%; touch it: it comes back.
+11. Kill the app from recents with the bubble on, reopen the app: the bubble comes back.

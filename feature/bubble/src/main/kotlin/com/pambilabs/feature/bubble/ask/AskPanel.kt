@@ -100,6 +100,8 @@ import com.pambilabs.feature.bubble.ui.toneColors
 /** What the panel can be asked to do. Each is one function call on the view model. */
 class AskActions(
     val onClose: () -> Unit = {},
+    /** Close the panel and tuck the bubble into a slim tab on the screen edge. */
+    val onMinimise: () -> Unit = {},
     val onMic: () -> Unit = {},
     val onQuickAction: (ScreenAction) -> Unit = {},
     val onDoThisForMe: () -> Unit = {},
@@ -153,7 +155,11 @@ fun AskPanel(
                         .animateContentSize(tween(MOTION_MEDIUM)),
             ) {
                 val showHeard = state.phase == AskPhase.Thinking || state.phase == AskPhase.Answer
-                Header(heard = state.heard?.takeIf { showHeard }, onClose = actions.onClose)
+                Header(
+                    heard = state.heard?.takeIf { showHeard },
+                    onMinimise = actions.onMinimise,
+                    onClose = actions.onClose,
+                )
                 AnimatedContent(
                     targetState = state.phase,
                     transitionSpec = {
@@ -266,6 +272,7 @@ private val FADE = 24.dp
 @Composable
 private fun Header(
     heard: String?,
+    onMinimise: () -> Unit,
     onClose: () -> Unit,
 ) {
     Row(
@@ -286,6 +293,13 @@ private fun Header(
                     modifier = Modifier.semantics { contentDescription = spoken },
                 )
             }
+        }
+        IconButton(onClick = onMinimise, modifier = Modifier.size(48.dp)) {
+            Icon(
+                BubbleIcons.Minimise,
+                contentDescription = stringResource(R.string.ask_minimise),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
         IconButton(onClick = onClose, modifier = Modifier.size(48.dp)) {
             Icon(
