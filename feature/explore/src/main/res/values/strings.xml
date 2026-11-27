@@ -148,7 +148,7 @@
     <string name="explore_cat_shopping">Shopping</string>
     <string name="explore_cat_medicines">Medicines</string>
     <string name="explore_cat_bills">Bills &amp; recharges</string>
-    <string name="explore_cat_government">Government forms</string>
+    <string name="explore_cat_government">Government services</string>
     <string name="explore_cat_tickets">Tickets</string>
     <string name="explore_cat_everyday">Everyday help</string>
 
@@ -227,6 +227,21 @@
     <string name="wf_status_summary">Passport, PAN and other applications.</string>
     <string name="wf_status_details">Pambi looks up the status on the official site and tells you where it stands. Make it a routine to hear when it changes.</string>
     <string name="wf_status_example">Check the status of my PAN card application</string>
+
+    <string name="wf_grievance_title">File a grievance (CPGRAMS)</string>
+    <string name="wf_grievance_summary">Complain to a government department, in your words.</string>
+    <string name="wf_grievance_details">Tell Pambi what happened. It drafts the grievance, fills it in on CPGRAMS (pgportal.gov.in), and stops before Submit so you can read it and submit it yourself.</string>
+    <string name="wf_grievance_example">Help me file a grievance on CPGRAMS (pgportal.gov.in). Ask me what happened, draft it, and stop before Submit.</string>
+
+    <string name="wf_pan_aadhaar_title">Check PAN–Aadhaar link</string>
+    <string name="wf_pan_aadhaar_summary">See if your PAN is linked, on the Income Tax site.</string>
+    <string name="wf_pan_aadhaar_details">Pambi opens the Income Tax site\'s link-status check and fills in your PAN. You type your Aadhaar number yourself: Pambi never stores it.</string>
+    <string name="wf_pan_aadhaar_example">Check whether my PAN is linked to Aadhaar on the Income Tax site. I\'ll type my Aadhaar number myself.</string>
+
+    <string name="wf_passport_title">Passport appointment</string>
+    <string name="wf_passport_summary">Find a slot on Passport Seva.</string>
+    <string name="wf_passport_details">Pambi finds an appointment slot near you on Passport Seva (passportindia.gov.in) and fills in the form. It stops before Pay and Book, so you check the slot and pay yourself.</string>
+    <string name="wf_passport_example">Help me get a passport appointment on Passport Seva (passportindia.gov.in). Stop before Pay and Book.</string>
 
     <string name="wf_movies_title">Book movie tickets</string>
     <string name="wf_movies_summary">BookMyShow and District.</string>

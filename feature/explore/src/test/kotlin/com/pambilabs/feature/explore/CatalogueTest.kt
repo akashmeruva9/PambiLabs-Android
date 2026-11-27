@@ -26,7 +26,10 @@ class CatalogueTest {
         val today = LocalDate.of(2026, 11, 27)
         val fresh = CATALOGUE.filter { it.isNew(today) }.map { it.id }.toSet()
 
-        assertEquals(setOf("compare_prices", "restaurant_site", "forms", "routines"), fresh)
+        assertEquals(
+            setOf("compare_prices", "restaurant_site", "forms", "routines", "grievance", "pan_aadhaar", "passport"),
+            fresh,
+        )
     }
 
     @Test
@@ -36,5 +39,17 @@ class CatalogueTest {
             if (it.available) assertNotNull(it.example, it.id) else assertNull(it.example, it.id)
         }
         assertTrue(WorkflowCategory.entries.all { c -> CATALOGUE.any { it.category == c } })
+    }
+
+    @Test
+    fun `the civic workflows are government services that stop before the final step`() {
+        val civic = CATALOGUE.filter { it.id in setOf("grievance", "pan_aadhaar", "passport") }
+
+        assertEquals(3, civic.size)
+        civic.forEach {
+            assertEquals(WorkflowCategory.Government, it.category, it.id)
+            assertTrue(it.available, it.id)
+            assertNotNull(it.example, it.id)
+        }
     }
 }

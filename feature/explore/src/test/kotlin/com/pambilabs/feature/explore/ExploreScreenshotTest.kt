@@ -126,6 +126,31 @@ class ExploreScreenshotTest {
         capture("discover_travel_light")
     }
 
+    @Test fun discover_civic_dark() {
+        show(dark = true, sample().copy(tab = ExploreTab.Discover, category = WorkflowCategory.Government))
+        capture("discover_civic_dark")
+    }
+
+    @Test fun discover_civic_light() {
+        show(dark = false, sample().copy(tab = ExploreTab.Discover, category = WorkflowCategory.Government))
+        capture("discover_civic_light")
+    }
+
+    @Test fun discover_civic_rtl() {
+        show(
+            dark = true,
+            sample().copy(tab = ExploreTab.Discover, category = WorkflowCategory.Government),
+            direction = LayoutDirection.Rtl,
+        )
+        capture("discover_civic_rtl")
+    }
+
+    @Test fun discover_civic_large_font() {
+        RuntimeEnvironment.setFontScale(2f)
+        show(dark = false, sample().copy(tab = ExploreTab.Discover, category = WorkflowCategory.Government))
+        capture("discover_civic_large_font")
+    }
+
     @Test fun discover_search_dark() {
         show(dark = true, sample().copy(tab = ExploreTab.Discover, catalogueQuery = "ticket"))
         capture("discover_search_dark")

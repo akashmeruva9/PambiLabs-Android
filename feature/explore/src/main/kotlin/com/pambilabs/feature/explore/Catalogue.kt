@@ -57,6 +57,7 @@ internal data class Workflow(
 private val LAUNCH: LocalDate = LocalDate.of(2026, 9, 1)
 private val EIGHT_AM: LocalTime = LocalTime.of(8, 0)
 private val NINE_AM: LocalTime = LocalTime.of(9, 0)
+private val CIVIC: LocalDate = LocalDate.of(2026, 11, 27)
 
 /** Everything Pambi can do, in the order shown. New ones are also shown first, in the "New" strip. */
 internal val CATALOGUE: List<Workflow> =
@@ -216,6 +217,37 @@ internal val CATALOGUE: List<Workflow> =
             R.string.wf_status_example,
             LAUNCH,
             routineHint = RoutineSchedule.Weekly(setOf(DayOfWeek.MONDAY), NINE_AM),
+        ),
+        // Civic services: Pambi drafts and fills, the user submits, pays or types their own Aadhaar number.
+        Workflow(
+            "grievance",
+            WorkflowCategory.Government,
+            ExploreIcons.Feedback,
+            R.string.wf_grievance_title,
+            R.string.wf_grievance_summary,
+            R.string.wf_grievance_details,
+            R.string.wf_grievance_example,
+            CIVIC,
+        ),
+        Workflow(
+            "pan_aadhaar",
+            WorkflowCategory.Government,
+            ExploreIcons.Link,
+            R.string.wf_pan_aadhaar_title,
+            R.string.wf_pan_aadhaar_summary,
+            R.string.wf_pan_aadhaar_details,
+            R.string.wf_pan_aadhaar_example,
+            CIVIC,
+        ),
+        Workflow(
+            "passport",
+            WorkflowCategory.Government,
+            ExploreIcons.Flight,
+            R.string.wf_passport_title,
+            R.string.wf_passport_summary,
+            R.string.wf_passport_details,
+            R.string.wf_passport_example,
+            CIVIC,
         ),
         Workflow(
             "movies",
