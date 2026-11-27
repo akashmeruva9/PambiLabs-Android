@@ -4,7 +4,7 @@ import android.content.res.Resources
 import androidx.annotation.PluralsRes
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 
 /**
  * Words a screen will show, decided in plain Kotlin (so it can be unit-tested) and turned into text from the app's
@@ -48,4 +48,4 @@ fun plural(
 ): UiText = UiText.Plural(id, count, args.toList())
 
 @Composable
-fun UiText.asString(): String = resolve(LocalContext.current.resources)
+fun UiText.asString(): String = resolve(LocalResources.current)
