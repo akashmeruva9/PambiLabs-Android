@@ -326,6 +326,7 @@ class BubbleService : Service() {
         val p = ensurePill()
         val words = if (stale) getString(R.string.guide_stale) else step.say
         p.text.text = words
+        p.counter.text = getString(R.string.guide_step_count, g.index + 1, g.steps.size)
         p.secondary.text = getString(R.string.guide_stop)
         p.secondary.setOnClickListener { stopGuide() }
         when {

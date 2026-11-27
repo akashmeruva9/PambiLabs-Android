@@ -1,6 +1,6 @@
 package com.pambilabs.feature.chat.activity
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -8,14 +8,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -31,29 +31,15 @@ internal fun Comparison(
     rows: List<OptionRow>,
     modifier: Modifier = Modifier,
 ) {
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = modifier.fillMaxWidth(),
-    ) {
-        Column {
-            Text(
-                text = stringResource(R.string.compare_title),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 4.dp),
-            )
-            rows.forEachIndexed { index, row ->
-                if (index > 0) {
-                    HorizontalDivider(
-                        color = MaterialTheme.colorScheme.outlineVariant,
-                        modifier = Modifier.padding(start = 58.dp),
-                    )
-                }
-                OptionLine(row)
-            }
-        }
+    // No box of its own: a label and plain rows on the block's surface. The picked place is softly tinted.
+    Column(modifier.fillMaxWidth()) {
+        Text(
+            text = stringResource(R.string.compare_title),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 4.dp).semantics { heading() },
+        )
+        rows.forEach { OptionLine(it) }
     }
 }
 
@@ -68,7 +54,9 @@ private fun OptionLine(row: OptionRow) {
             Modifier
                 .fillMaxWidth()
                 .heightIn(min = 56.dp)
-                .padding(horizontal = 12.dp, vertical = 8.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .then(if (row.picked) Modifier.background(success.copy(alpha = PICKED_TINT)) else Modifier)
+                .padding(horizontal = 8.dp, vertical = 8.dp)
                 .semantics(mergeDescendants = true) {},
     ) {
         BrandAvatar(name, 34.dp, faded = skipped)
@@ -85,15 +73,12 @@ private fun OptionLine(row: OptionRow) {
                 overflow = TextOverflow.Ellipsis,
             )
             if (row.picked) {
-                Surface(shape = RoundedCornerShape(6.dp), color = success.copy(alpha = 0.16f)) {
-                    Text(
-                        text = ruleText(row.rule),
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = success,
-                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-                    )
-                }
+                Text(
+                    text = ruleText(row.rule),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = success,
+                )
             } else if (skipped) {
                 Text(
                     text = skipLabel(row.skipped),
@@ -123,3 +108,5 @@ private fun OptionLine(row: OptionRow) {
         }
     }
 }
+
+private const val PICKED_TINT = 0.10f

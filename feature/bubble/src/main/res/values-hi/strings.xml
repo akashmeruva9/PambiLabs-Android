@@ -68,7 +68,6 @@
     <string name="ask_stop_speaking">बोलना रोकें</string>
     <string name="ask_steps">कदम</string>
     <string name="ask_step_number">कदम %1$d</string>
-    <string name="ask_final_button">आखिरी बटन</string>
     <string name="ask_show_me">स्क्रीन पर दिखाओ</string>
     <string name="ask_ask_again">कुछ और पूछें</string>
     <string name="ask_caution_final">दबाने से पहले</string>
@@ -76,12 +75,12 @@
     <string name="ask_caution_scam">सावधान रहें</string>
     <string name="ask_caution_unsure">Pambi पक्का नहीं है</string>
     <string name="ask_caution_other">ध्यान दें</string>
-    <string name="ask_scam_likely">यह धोखा लगता है</string>
-    <string name="ask_scam_suspicious">कुछ गड़बड़ लगती है</string>
-    <string name="ask_scam_no_signs">धोखे के कोई निशान नहीं मिले</string>
+    <string name="ask_scam_likely">शायद धोखा है</string>
+    <string name="ask_scam_suspicious">सावधान रहें</string>
+    <string name="ask_scam_no_signs">धोखे के निशान नहीं मिले</string>
     <string name="ask_scam_no_signs_note">इसका मतलब यह नहीं कि यह सुरक्षित है। शक हो तो किसी भरोसेमंद से पूछिए, या 1930 पर कॉल कीजिए।</string>
     <string name="ask_scam_first_look">यह सिर्फ़ पहली नज़र है। Pambi की पूरी धोखा-जाँच अभी उपलब्ध नहीं है।</string>
-    <string name="ask_scam_why">क्यों</string>
+    <string name="ask_scam_why">हमें ऐसा क्यों लगता है</string>
     <string name="ask_scam_what_to_do">क्या करें</string>
     <string name="ask_secure_title">यह ऐप अपनी स्क्रीन छिपाता है</string>
     <string name="ask_secure_body">बैंक और पेमेंट ऐप आपकी सुरक्षा के लिए अपनी स्क्रीन छिपाते हैं, इसलिए Pambi इसे नहीं देख सकता। कुछ नहीं भेजा गया। आप ऐप में Pambi को शब्द पढ़कर सुना सकते हैं, वह समझा देगा।</string>
@@ -103,4 +102,9 @@
     <string name="ask_handoff_start">शुरू करें</string>
     <string name="ask_handoff_back">वापस</string>
     <string name="ask_nothing_kept">आपकी स्क्रीन की तस्वीर रखी नहीं जाती।</string>
+    <string name="ask_quote">“%1$s”</string>
+    <string name="ask_you_press">यह बटन आप दबाएँ</string>
+    <string name="ask_section_shown">खुला है</string>
+    <string name="ask_section_hidden">बंद है</string>
+    <string name="guide_step_count">कदम %1$d / %2$d</string>
 </resources>

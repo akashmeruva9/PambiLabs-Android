@@ -142,6 +142,17 @@ class BubbleScreenshotTest {
         state: AskUiState,
         dark: Boolean = true,
         direction: LayoutDirection = LayoutDirection.Ltr,
+        hindi: Boolean = true,
+    ) {
+        // The sample answers are in Hindi, and so is the app then: the whole panel speaks one language.
+        if (hindi) RuntimeEnvironment.setQualifiers("+hi")
+        panelContent(state, dark, direction)
+    }
+
+    private fun panelContent(
+        state: AskUiState,
+        dark: Boolean,
+        direction: LayoutDirection,
     ) = themed(dark, direction) {
         Box(Modifier.fillMaxSize()) {
             FakeBillApp()
@@ -150,7 +161,7 @@ class BubbleScreenshotTest {
     }
 
     @Test fun ask_ready_dark() {
-        panel(AskUiState(phase = AskPhase.Ready))
+        panel(AskUiState(phase = AskPhase.Ready), hindi = false)
         capture("ask_ready_dark")
     }
 
@@ -196,12 +207,12 @@ class BubbleScreenshotTest {
     }
 
     @Test fun ask_error_dark() {
-        panel(AskUiState(phase = AskPhase.Error, problem = AskProblem.Network))
+        panel(AskUiState(phase = AskPhase.Error, problem = AskProblem.Network), hindi = false)
         capture("ask_error_dark")
     }
 
     @Test fun ask_secure_dark() {
-        panel(AskUiState(phase = AskPhase.Secure))
+        panel(AskUiState(phase = AskPhase.Secure), hindi = false)
         capture("ask_secure_dark")
     }
 
@@ -213,6 +224,7 @@ class BubbleScreenshotTest {
     // --- the guide over the pretend app (the real overlay Views) ---
 
     @Test fun guide_overlay() {
+        RuntimeEnvironment.setQualifiers("+hi")
         themed(dark = false) {
             Box(Modifier.fillMaxSize()) {
                 FakeBillApp()
@@ -236,6 +248,7 @@ class BubbleScreenshotTest {
                             }
                             val pill = GuidePillView(context)
                             pill.text.text = T6
+                            pill.counter.text = context.getString(R.string.guide_step_count, 1, 2)
                             pill.secondary.text = context.getString(R.string.guide_stop)
                             pill.primary.text = context.getString(R.string.guide_next)
                             val d = context.resources.displayMetrics.density
