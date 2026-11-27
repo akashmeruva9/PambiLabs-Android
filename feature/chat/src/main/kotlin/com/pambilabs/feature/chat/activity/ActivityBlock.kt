@@ -6,7 +6,6 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -24,7 +23,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -70,6 +68,18 @@ private val BlockShape = RoundedCornerShape(18.dp)
 private val IconColumn = 24.dp
 private val BlockPadding = 14.dp
 
+/**
+ * The block's one soft surface: a step off the chat canvas, with no border. The timeline's icons sit on the same
+ * colour so they mask the line behind them.
+ */
+@Composable
+internal fun blockColor(): Color =
+    if (MaterialTheme.colorScheme.background.luminance() < 0.5f) {
+        MaterialTheme.colorScheme.surfaceContainerHigh
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerLow
+    }
+
 /** Green for "done" and for the picked place: readable on both themes. */
 @Composable
 internal fun successColor(): Color =
@@ -91,8 +101,7 @@ internal fun ActivityBlock(
     val activity = item.activity
     Surface(
         shape = BlockShape,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        color = blockColor(),
         modifier = modifier.fillMaxWidth(),
     ) {
         Column {
@@ -108,7 +117,6 @@ internal fun ActivityBlock(
                 exit = shrinkVertically() + fadeOut(),
             ) {
                 Column {
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     Timeline(activity)
                     if (item.ownerId != null && activity.phase.isOver) {
                         TextButton(
@@ -121,7 +129,7 @@ internal fun ActivityBlock(
             if (activity.comparison.isNotEmpty()) {
                 Comparison(
                     activity.comparison,
-                    modifier = Modifier.padding(start = 10.dp, end = 10.dp, bottom = 10.dp),
+                    modifier = Modifier.padding(start = 6.dp, end = 6.dp, bottom = 8.dp),
                 )
             }
         }
@@ -313,7 +321,7 @@ private fun Timeline(activity: TaskActivity) {
         modifier =
             Modifier
                 .fillMaxWidth()
-                .padding(start = BlockPadding, end = BlockPadding, top = 10.dp, bottom = 8.dp)
+                .padding(start = BlockPadding, end = BlockPadding, top = 2.dp, bottom = 8.dp)
                 .drawBehind {
                     val x =
                         if (layoutDirection ==
@@ -381,7 +389,7 @@ private fun ThoughtsRow(entry: TimelineEntry.Thoughts) {
     ) {
         Disc(
             R.drawable.ic_step_thinking,
-            MaterialTheme.colorScheme.surfaceContainerLow,
+            blockColor(),
             MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
             size = IconColumn,
             iconSize = 13.dp,
@@ -427,7 +435,7 @@ private fun CurrentRow(
                 Modifier
                     .size(IconColumn)
                     .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceContainerLow),
+                    .background(blockColor()),
         ) {
             if (waiting) {
                 Icon(
