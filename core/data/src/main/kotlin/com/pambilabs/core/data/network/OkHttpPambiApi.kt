@@ -46,7 +46,8 @@ internal class OkHttpPambiApi(
     private val onSignedOut: suspend () -> Unit,
 ) : PambiApi,
     ConnectionsApi,
-    RoutinesApi {
+    RoutinesApi,
+    ScamApi {
     private val refreshLock = Mutex()
 
     override suspend fun requestOtp(phoneE164: String): ApiResult<Unit> =
@@ -365,6 +366,14 @@ internal class OkHttpPambiApi(
         signedIn { token -> get("v1/me/routines/suggestions", token) }
             .parse(RoutineSuggestionsDto.serializer())
             .map { it.suggestions }
+
+    override suspend fun checkScam(
+        idempotencyKey: String,
+        body: ScamCheckBody,
+    ): ApiResult<ScamCheckDto> =
+        signedIn { token ->
+            post("v1/scam/check", json.encode(ScamCheckBody.serializer(), body), token, idempotencyKey)
+        }.parse(ScamCheckDto.serializer())
 
     override fun stream(lastEventId: String?): Flow<SseEvent> =
         flow {
