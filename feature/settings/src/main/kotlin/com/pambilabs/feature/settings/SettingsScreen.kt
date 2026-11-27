@@ -54,7 +54,10 @@ import com.pambilabs.core.i18n.SupportedLanguage
 @Composable
 fun SettingsRoute(
     onOpenAddresses: () -> Unit,
+    onOpenFamily: () -> Unit,
     modifier: Modifier = Modifier,
+    /** In simple mode Settings has a plain Back button (there is no tab bar). */
+    onBack: (() -> Unit)? = null,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -89,8 +92,19 @@ fun SettingsRoute(
         onSpeakRepliesChange = viewModel::onSpeakRepliesChanged,
         onLanguageClick = viewModel::onLanguageRowClicked,
         onOpenLink = uriHandler::openUri,
+        onOpenFamily = onOpenFamily,
+        onSimpleModeChange = viewModel::onSimpleModeChanged,
+        onTextSizeClick = viewModel::onTextSizeRowClicked,
+        onBack = onBack,
         modifier = modifier,
     )
+    if (state.isTextSizeDialogOpen) {
+        TextSizeDialog(
+            selected = state.textScale,
+            onSelected = viewModel::onTextSizeSelected,
+            onDismiss = viewModel::onTextSizeDismissed,
+        )
+    }
     if (state.isNameDialogOpen) {
         NameDialog(
             state = state,
@@ -119,8 +133,17 @@ internal fun SettingsScreen(
     onLanguageClick: () -> Unit,
     onOpenLink: (String) -> Unit,
     modifier: Modifier = Modifier,
+    onOpenFamily: () -> Unit = {},
+    onSimpleModeChange: (Boolean) -> Unit = {},
+    onTextSizeClick: () -> Unit = {},
+    onBack: (() -> Unit)? = null,
 ) {
     Column(modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        if (onBack != null) {
+            TextButton(onClick = onBack, modifier = Modifier.heightIn(min = 56.dp).padding(horizontal = 8.dp)) {
+                Text(stringResource(R.string.settings_back), style = MaterialTheme.typography.titleMedium)
+            }
+        }
         Text(
             text = stringResource(R.string.settings_title),
             style = MaterialTheme.typography.titleLarge,
@@ -140,6 +163,32 @@ internal fun SettingsScreen(
                 ),
             onClick = onLocationClick,
         )
+        SettingsRow(
+            R.string.settings_family,
+            value = stringResource(R.string.settings_family_hint),
+            onClick = onOpenFamily,
+        )
+        SwitchRow(
+            title = R.string.settings_simple_mode,
+            description = R.string.settings_simple_mode_hint,
+            checked = state.simpleMode,
+            onCheckedChange = onSimpleModeChange,
+        )
+        if (state.simpleMode) {
+            SettingsRow(
+                title = R.string.settings_text_size,
+                value = stringResource(textSizeLabel(state.textScale)),
+                onClick = onTextSizeClick,
+            )
+        }
+        if (state.uiError) {
+            Text(
+                text = stringResource(R.string.settings_error_network),
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            )
+        }
         SwitchRow(
             title = R.string.settings_speak_replies,
             description = R.string.settings_speak_replies_hint,
@@ -229,6 +278,58 @@ private fun LanguageDialog(
                                     language.nativeName,
                                     SpanStyle(localeList = LocaleList(language.tag)),
                                 ),
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.padding(start = 16.dp),
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(stringResource(R.string.settings_close))
+            }
+        },
+    )
+}
+
+@StringRes
+private fun textSizeLabel(scale: Float): Int =
+    when {
+        scale >= 1.9f -> R.string.settings_text_size_largest
+        scale >= 1.5f -> R.string.settings_text_size_larger
+        scale >= 1.2f -> R.string.settings_text_size_large
+        else -> R.string.settings_text_size_normal
+    }
+
+@Composable
+private fun TextSizeDialog(
+    selected: Float,
+    onSelected: (Float) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.settings_text_size)) },
+        text = {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                SettingsViewModel.TEXT_SCALES.forEach { scale ->
+                    val isSelected = textSizeLabel(scale) == textSizeLabel(selected)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .selectable(
+                                    selected = isSelected,
+                                    role = Role.RadioButton,
+                                    onClick = { onSelected(scale) },
+                                ),
+                    ) {
+                        RadioButton(selected = isSelected, onClick = null)
+                        Text(
+                            text = stringResource(textSizeLabel(scale)),
                             style = MaterialTheme.typography.bodyLarge,
                             modifier = Modifier.padding(start = 16.dp),
                         )

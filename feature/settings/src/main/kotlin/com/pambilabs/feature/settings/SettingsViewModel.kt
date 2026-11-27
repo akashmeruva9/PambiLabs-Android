@@ -6,6 +6,9 @@ import com.pambilabs.core.data.account.AccountRepository
 import com.pambilabs.core.data.auth.AuthError
 import com.pambilabs.core.data.auth.AuthResult
 import com.pambilabs.core.data.config.AppConfig
+import com.pambilabs.core.data.family.FamilyResult
+import com.pambilabs.core.data.family.UiMode
+import com.pambilabs.core.data.family.UiPrefsRepository
 import com.pambilabs.core.data.location.LocationProvider
 import com.pambilabs.core.data.voice.SpeakReplies
 import com.pambilabs.core.i18n.LocaleManager
@@ -32,6 +35,13 @@ data class SettingsUiState(
     val language: SupportedLanguage?,
     val languages: List<SupportedLanguage>,
     val isLanguageDialogOpen: Boolean = false,
+    /** Simple mode: big text, one microphone, four tiles. Saved on the account (PUT /v1/me/ui). */
+    val simpleMode: Boolean = false,
+    /** Text size in simple mode, 1.0 to 2.0. */
+    val textScale: Float = 1f,
+    val isTextSizeDialogOpen: Boolean = false,
+    /** A simple-mode or text-size change could not be saved. */
+    val uiError: Boolean = false,
     val privacyUrl: String,
     val termsUrl: String,
     val supportMailto: String,
@@ -47,6 +57,7 @@ class SettingsViewModel
         private val location: LocationProvider,
         private val speech: SpeakReplies,
         config: AppConfig,
+        private val uiPrefs: UiPrefsRepository,
     ) : ViewModel() {
         private val _uiState =
             MutableStateFlow(
@@ -64,6 +75,12 @@ class SettingsViewModel
         init {
             refresh()
             viewModelScope.launch { speech.enabled.collect { on -> _uiState.update { it.copy(speakReplies = on) } } }
+            viewModelScope.launch {
+                uiPrefs.prefs.collect { p ->
+                    _uiState.update { it.copy(simpleMode = p.mode == UiMode.Simple, textScale = p.textScale) }
+                }
+            }
+            viewModelScope.launch { uiPrefs.refresh() }
         }
 
         fun onSpeakRepliesChanged(on: Boolean) {
@@ -103,6 +120,26 @@ class SettingsViewModel
             }
         }
 
+        /** Saved on the account first; the app switches home only once the backend has it. */
+        fun onSimpleModeChanged(on: Boolean) {
+            _uiState.update { it.copy(uiError = false) }
+            viewModelScope.launch {
+                val r = uiPrefs.setMode(if (on) UiMode.Simple else UiMode.Standard)
+                if (r is FamilyResult.Failure) _uiState.update { it.copy(uiError = true) }
+            }
+        }
+
+        fun onTextSizeRowClicked() = _uiState.update { it.copy(isTextSizeDialogOpen = true) }
+
+        fun onTextSizeDismissed() = _uiState.update { it.copy(isTextSizeDialogOpen = false) }
+
+        fun onTextSizeSelected(scale: Float) {
+            _uiState.update { it.copy(isTextSizeDialogOpen = false, uiError = false) }
+            viewModelScope.launch {
+                if (uiPrefs.setTextScale(scale) is FamilyResult.Failure) _uiState.update { it.copy(uiError = true) }
+            }
+        }
+
         fun onLanguageRowClicked() = _uiState.update { it.copy(isLanguageDialogOpen = true) }
 
         fun onLanguageDialogDismissed() = _uiState.update { it.copy(isLanguageDialogOpen = false) }
@@ -116,5 +153,8 @@ class SettingsViewModel
         companion object {
             const val MIN_NAME = 2
             const val MAX_NAME = 60
+
+            /** The text sizes offered: normal, large, larger, largest. */
+            val TEXT_SCALES = listOf(1f, 1.3f, 1.6f, 2f)
         }
     }
