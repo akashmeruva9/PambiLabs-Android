@@ -46,7 +46,8 @@ internal class OkHttpPambiApi(
     private val onSignedOut: suspend () -> Unit,
 ) : PambiApi,
     ConnectionsApi,
-    RoutinesApi {
+    RoutinesApi,
+    FamilyApi {
     private val refreshLock = Mutex()
 
     override suspend fun requestOtp(phoneE164: String): ApiResult<Unit> =
@@ -366,6 +367,284 @@ internal class OkHttpPambiApi(
             .parse(RoutineSuggestionsDto.serializer())
             .map { it.suggestions }
 
+    // --- family (docs/family.md) ---
+
+    override suspend fun createInvite(
+        idempotencyKey: String,
+        termsVersion: String,
+    ): ApiResult<InviteDto> =
+        postJson(idempotencyKey, json.encode(InviteBody.serializer(), InviteBody(termsVersion)), "family", "invites")
+            .parse(InviteDto.serializer())
+
+    override suspend fun rotateInvite(
+        idempotencyKey: String,
+        id: String,
+    ): ApiResult<InviteDto> =
+        postJson(idempotencyKey, EMPTY_BODY, "family", "invites", id, "rotate").parse(InviteDto.serializer())
+
+    override suspend fun deleteInvite(id: String): ApiResult<Unit> =
+        signedIn { token -> authorized(urlOf("v1", "family", "invites", id), token).delete().build() }.discard()
+
+    override suspend fun redeemInvite(
+        idempotencyKey: String,
+        body: RedeemBody,
+    ): ApiResult<RedeemDto> =
+        postJson(idempotencyKey, json.encode(RedeemBody.serializer(), body), "family", "invites", "redeem")
+            .parse(RedeemDto.serializer())
+
+    override suspend fun acceptLink(
+        idempotencyKey: String,
+        id: String,
+        body: SignedScopesBody,
+    ): ApiResult<LinkDto> =
+        postJson(idempotencyKey, json.encode(SignedScopesBody.serializer(), body), "family", "links", id, "accept")
+            .parse(LinkDto.serializer())
+
+    override suspend fun confirmLink(
+        idempotencyKey: String,
+        id: String,
+        body: SignedScopesBody,
+    ): ApiResult<LinkDto> =
+        postJson(idempotencyKey, json.encode(SignedScopesBody.serializer(), body), "family", "links", id, "confirm")
+            .parse(LinkDto.serializer())
+
+    override suspend fun declineLink(
+        idempotencyKey: String,
+        id: String,
+    ): ApiResult<LinkDto> =
+        postJson(idempotencyKey, EMPTY_BODY, "family", "links", id, "decline").parse(LinkDto.serializer())
+
+    override suspend fun keepLink(
+        idempotencyKey: String,
+        id: String,
+    ): ApiResult<LinkDto> =
+        postJson(idempotencyKey, EMPTY_BODY, "family", "links", id, "keep").parse(LinkDto.serializer())
+
+    override suspend fun reconsent(
+        idempotencyKey: String,
+        id: String,
+        keep: Boolean,
+    ): ApiResult<LinkDto> =
+        postJson(
+            idempotencyKey,
+            json.encode(ReconsentBody.serializer(), ReconsentBody(keep)),
+            "family",
+            "links",
+            id,
+            "reconsent",
+        ).parse(LinkDto.serializer())
+
+    override suspend fun links(): ApiResult<List<LinkDto>> =
+        getJson("family", "links").parse(LinksDto.serializer()).map { it.links }
+
+    override suspend fun link(id: String): ApiResult<LinkDto> =
+        getJson("family", "links", id).parse(LinkDto.serializer())
+
+    override suspend fun updateLink(
+        id: String,
+        body: LinkChangesBody,
+    ): ApiResult<LinkDto> =
+        signedIn { token ->
+            authorized(urlOf("v1", "family", "links", id), token)
+                .put(json.encode(LinkChangesBody.serializer(), body))
+                .build()
+        }.parse(LinkDto.serializer())
+
+    override suspend fun endLink(
+        id: String,
+        tellHelper: Boolean,
+    ): ApiResult<Unit> =
+        signedIn { token ->
+            authorized(urlOf("v1", "family", "links", id), token)
+                .apply {
+                    if (tellHelper) delete(json.encode(EndLinkBody.serializer(), EndLinkBody(true))) else delete()
+                }.build()
+        }.discard()
+
+    override suspend fun requestScope(
+        idempotencyKey: String,
+        id: String,
+        scope: String,
+    ): ApiResult<Unit> =
+        postJson(
+            idempotencyKey,
+            json.encode(ScopeRequestBody.serializer(), ScopeRequestBody(scope)),
+            "family",
+            "links",
+            id,
+            "request-scope",
+        ).discard()
+
+    override suspend fun accessLog(limit: Int): ApiResult<List<AccessEntryDto>> =
+        getJson("me", "family", "access-log", query = mapOf("limit" to limit.toString()))
+            .parse(AccessLogDto.serializer())
+            .map { it.entries }
+
+    override suspend fun createProposal(
+        idempotencyKey: String,
+        linkId: String,
+        body: ProposalBody,
+    ): ApiResult<ProposalDto> =
+        postJson(idempotencyKey, json.encode(ProposalBody.serializer(), body), "family", "links", linkId, "proposals")
+            .parse(ProposalDto.serializer())
+
+    override suspend fun linkProposals(linkId: String): ApiResult<List<ProposalDto>> =
+        getJson("family", "links", linkId, "proposals").parse(ProposalsDto.serializer()).map { it.proposals }
+
+    override suspend fun withdrawProposal(id: String): ApiResult<Unit> =
+        signedIn { token -> authorized(urlOf("v1", "family", "proposals", id), token).delete().build() }.discard()
+
+    override suspend fun ownerProposals(): ApiResult<List<ProposalDto>> =
+        getJson("family", "proposals").parse(ProposalsDto.serializer()).map { it.proposals }
+
+    override suspend fun acceptProposal(
+        idempotencyKey: String,
+        id: String,
+    ): ApiResult<AcceptedProposalDto> =
+        postJson(
+            idempotencyKey,
+            EMPTY_BODY,
+            "family",
+            "proposals",
+            id,
+            "accept",
+        ).parse(AcceptedProposalDto.serializer())
+
+    override suspend fun declineProposal(
+        idempotencyKey: String,
+        id: String,
+    ): ApiResult<Unit> = postJson(idempotencyKey, EMPTY_BODY, "family", "proposals", id, "decline").discard()
+
+    override suspend fun helperRoutines(linkId: String): ApiResult<List<RoutineDto>> =
+        getJson("family", "links", linkId, "routines").parse(RoutinesDto.serializer()).map { it.routines }
+
+    override suspend fun setHelperRoutineEnabled(
+        linkId: String,
+        routineId: String,
+        enabled: Boolean,
+    ): ApiResult<RoutineDto> =
+        signedIn { token ->
+            authorized(urlOf("v1", "family", "links", linkId, "routines", routineId), token)
+                .put(json.encode(EnabledOnlyBody.serializer(), EnabledOnlyBody(enabled)))
+                .build()
+        }.parse(RoutineDto.serializer())
+
+    override suspend fun digestToday(linkId: String): ApiResult<DigestDto> =
+        getJson("family", "links", linkId, "digests", "today").parse(DigestDto.serializer())
+
+    override suspend fun digests(
+        linkId: String,
+        limit: Int,
+    ): ApiResult<List<DigestDto>> =
+        getJson("family", "links", linkId, "digests", query = mapOf("limit" to limit.toString()))
+            .parse(DigestsDto.serializer())
+            .map { it.digests }
+
+    override suspend fun alerts(
+        linkId: String?,
+        limit: Int,
+    ): ApiResult<List<AlertDto>> {
+        val query =
+            buildMap {
+                if (linkId != null) put("link_id", linkId)
+                put("limit", limit.toString())
+            }
+        return getJson("family", "alerts", query = query).parse(AlertsDto.serializer()).map { it.alerts }
+    }
+
+    override suspend fun markAlertSeen(
+        idempotencyKey: String,
+        id: String,
+    ): ApiResult<Unit> = postJson(idempotencyKey, EMPTY_BODY, "family", "alerts", id, "seen").discard()
+
+    override suspend fun helperTask(
+        linkId: String,
+        taskId: String,
+    ): ApiResult<HelperTaskDto> = getJson("family", "links", linkId, "tasks", taskId).parse(HelperTaskDto.serializer())
+
+    override suspend fun askHelp(
+        idempotencyKey: String,
+        body: AskHelpBody,
+    ): ApiResult<HelpSentDto> =
+        postJson(
+            idempotencyKey,
+            json.encode(AskHelpBody.serializer(), body),
+            "me",
+            "help",
+        ).parse(HelpSentDto.serializer())
+
+    override suspend fun myHelp(): ApiResult<List<HelpDto>> =
+        getJson("me", "help").parse(HelpListDto.serializer()).map { it.help }
+
+    override suspend fun closeHelp(
+        idempotencyKey: String,
+        id: String,
+    ): ApiResult<Unit> = postJson(idempotencyKey, EMPTY_BODY, "me", "help", id, "close").discard()
+
+    override suspend fun helperHelp(includeClosed: Boolean): ApiResult<List<HelpDto>> =
+        getJson("family", "help", query = mapOf("state" to if (includeClosed) "all" else "open"))
+            .parse(HelpListDto.serializer())
+            .map { it.help }
+
+    override suspend fun replyHelp(
+        idempotencyKey: String,
+        id: String,
+        text: String,
+    ): ApiResult<HelpReplySentDto> =
+        postJson(
+            idempotencyKey,
+            json.encode(HelpReplyBody.serializer(), HelpReplyBody(text)),
+            "family",
+            "help",
+            id,
+            "reply",
+        ).parse(HelpReplySentDto.serializer())
+
+    override suspend fun replyHelpVoice(
+        idempotencyKey: String,
+        id: String,
+        audio: ByteArray,
+        mimeType: String,
+    ): ApiResult<HelpReplySentDto> =
+        postJson(idempotencyKey, audio.toRequestBody(mimeType.toMediaType()), "family", "help", id, "reply-voice")
+            .parse(HelpReplySentDto.serializer())
+
+    override suspend fun sos(idempotencyKey: String): ApiResult<SosDto> =
+        postJson(idempotencyKey, EMPTY_BODY, "me", "sos").parse(SosDto.serializer())
+
+    override suspend fun meUi(): ApiResult<MeUiDto> = getJson("me").parse(MeUiDto.serializer())
+
+    override suspend fun setMeUi(body: MeUiBody): ApiResult<MeUiDto> =
+        signedIn { token ->
+            authorized(urlOf("v1", "me", "ui"), token).put(json.encode(MeUiBody.serializer(), body)).build()
+        }.parse(MeUiDto.serializer())
+
+    /** A signed-in POST under /v1 with its Idempotency-Key. Each path segment is encoded on its own. */
+    private suspend fun postJson(
+        idempotencyKey: String,
+        body: RequestBody,
+        vararg segments: String,
+    ): ApiResult<Response> =
+        signedIn { token ->
+            authorized(urlOf("v1", *segments), token)
+                .header("Idempotency-Key", idempotencyKey)
+                .post(body)
+                .build()
+        }
+
+    private suspend fun getJson(
+        vararg segments: String,
+        query: Map<String, String> = emptyMap(),
+    ): ApiResult<Response> =
+        signedIn { token ->
+            val url =
+                urlOf("v1", *segments)
+                    .newBuilder()
+                    .apply { query.forEach { (k, v) -> addQueryParameter(k, v) } }
+                    .build()
+            authorized(url, token).get().build()
+        }
+
     override fun stream(lastEventId: String?): Flow<SseEvent> =
         flow {
             val job = currentCoroutineContext().job
@@ -478,10 +757,19 @@ internal class OkHttpPambiApi(
         if (response.isSuccessful) return ApiResult.Ok(response)
         val code =
             response.use { r ->
-                runCatching { json.decodeFromString(ProblemDto.serializer(), r.body.string()).code }
+                runCatching { json.decodeFromString(ProblemDto.serializer(), r.body.string()) }
                     .getOrNull()
+                    // Some routes still answer {"detail": "<code>"}: take the detail only when it is a bare code,
+                    // never a sentence (which could carry user data).
+                    ?.let { it.code ?: it.detail?.takeIf { d -> PROBLEM_CODE.matches(d) } }
             }
-        return ApiResult.Failure(response.code, code)
+        val retryAfter =
+            response
+                .header("Retry-After")
+                ?.trim()
+                ?.toLongOrNull()
+                ?.takeIf { it >= 0 }
+        return ApiResult.Failure(response.code, code, retryAfter)
     }
 
     /** A signed-in call: adds the token, and on a 401 refreshes the session once and repeats the call. */
@@ -615,6 +903,7 @@ internal class OkHttpPambiApi(
         val EMPTY_BODY = "{}".toRequestBody(JSON)
         const val UNAUTHORIZED = 401
         const val NOT_FOUND = 404
+        val PROBLEM_CODE = Regex("^[a-z][a-z0-9_]{1,48}$")
     }
 }
 

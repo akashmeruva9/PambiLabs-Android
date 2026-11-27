@@ -20,6 +20,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -95,6 +97,29 @@ internal class OfflineFirstChatRepository(
 
     @Volatile
     private var activeChat: String? = null
+
+    private val speakingNow = MutableStateFlow(false)
+    override val speaking: Flow<Boolean> = speakingNow.asStateFlow()
+
+    /** The last reply said out loud in the chat on screen, kept in memory only, so "Repeat" can say it again. */
+    @Volatile
+    private var lastSpoken: Pair<String, RemoteEvent.Spoken>? = null
+
+    override suspend fun repeatLastSpoken(): Boolean {
+        val (chat, spoken) = lastSpoken ?: return false
+        if (chat != activeChat) return false
+        say(spoken)
+        return true
+    }
+
+    private suspend fun say(spoken: RemoteEvent.Spoken) {
+        speakingNow.value = true
+        try {
+            player.play(spoken.audio, spoken.mimeType)
+        } finally {
+            speakingNow.value = false
+        }
+    }
 
     override fun chats(): Flow<List<ChatSummary>> =
         dao.observeChats().map { rows ->
@@ -247,6 +272,29 @@ internal class OfflineFirstChatRepository(
                 }
             }
 
+            is RemoteEvent.HelperReply -> {
+                dao.insertChatIfMissing(
+                    ChatEntity(
+                        event.chatId,
+                        title = "",
+                        createdAtMillis = event.atMillis,
+                        updatedAtMillis = event.atMillis,
+                    ),
+                )
+                dao.touchChat(event.chatId, event.atMillis)
+                dao.upsert(
+                    ChatMessageEntity(
+                        id = event.id,
+                        sender = SenderValue.HELPER,
+                        text = event.text,
+                        sendState = SendStateValue.SENT,
+                        createdAtMillis = event.atMillis,
+                        chatId = event.chatId,
+                        senderName = event.name,
+                    ),
+                )
+            }
+
             is RemoteEvent.Step -> {
                 activityDao.upsert(listOf(event.step.toEntity()))
             }
@@ -254,7 +302,10 @@ internal class OfflineFirstChatRepository(
             is RemoteEvent.Spoken -> {
                 // The text is already on screen. Say it as well, unless the user turned that off, and only
                 // for the chat the user is looking at: another chat's reply is for later.
-                if (event.chatId == activeChat && speakReplies.isEnabled()) player.play(event.audio, event.mimeType)
+                if (event.chatId == activeChat && speakReplies.isEnabled()) {
+                    lastSpoken = event.chatId to event
+                    say(event)
+                }
             }
 
             is RemoteEvent.TaskProgress -> {

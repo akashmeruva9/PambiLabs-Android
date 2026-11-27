@@ -16,4 +16,7 @@ internal abstract class VoiceModule {
 
     @Binds
     abstract fun bindSpeakReplies(impl: DataStoreSpeakReplies): SpeakReplies
+
+    @Binds
+    abstract fun bindLocalSpeaker(impl: AndroidLocalSpeaker): LocalSpeaker
 }

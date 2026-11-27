@@ -31,6 +31,18 @@ sealed interface RemoteEvent {
         val taskRef: String? = null,
     ) : RemoteEvent
 
+    /**
+     * A family helper's reply to the user's request for help. It is the helper's words, shown with their name; it is
+     * not Pambi's and never goes to the model.
+     */
+    data class HelperReply(
+        val id: String,
+        val text: String,
+        val name: String,
+        val atMillis: Long,
+        val chatId: String = DEFAULT_CHAT_ID,
+    ) : RemoteEvent
+
     /** A step of a task. The same (task, seq) arriving again replaces the earlier one. */
     data class Step(
         val step: TaskStep,

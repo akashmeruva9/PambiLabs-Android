@@ -43,6 +43,12 @@ interface ChatRepository {
     /** Stops a spoken reply that is still playing, for example when the user starts to speak. */
     fun stopSpeaking()
 
+    /** True while a spoken reply is playing, so a screen can say "Pambi is speaking". */
+    val speaking: Flow<Boolean>
+
+    /** Says the last spoken reply of the chat on screen again. False when there is none to repeat. */
+    suspend fun repeatLastSpoken(): Boolean
+
     /** Puts a failed message back in the outbox. */
     suspend fun retry(messageId: String)
 }

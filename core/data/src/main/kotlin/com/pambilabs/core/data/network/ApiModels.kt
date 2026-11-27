@@ -132,6 +132,9 @@ internal data class StreamMessageDto(
     val review: StreamReviewDto? = null,
     /** The task the reply is part of; absent from older backends and on replies outside a task. */
     @SerialName("task_id") val taskId: String? = null,
+    /** Set when the words are not Pambi's: a family helper's reply to a help request. */
+    val from: MessageFromDto? = null,
+    @SerialName("help_id") val helpId: String? = null,
 )
 
 /**

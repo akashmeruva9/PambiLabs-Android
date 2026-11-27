@@ -8,7 +8,13 @@ import com.pambilabs.core.database.TaskStatusValue
 internal fun ChatMessageEntity.toModel() =
     ChatMessage(
         id = id,
-        sender = if (sender == SenderValue.USER) Sender.User else Sender.Pambi,
+        sender =
+            when (sender) {
+                SenderValue.USER -> Sender.User
+                SenderValue.HELPER -> Sender.Helper
+                else -> Sender.Pambi
+            },
+        senderName = senderName,
         text = text,
         sendState =
             when (sendState) {
