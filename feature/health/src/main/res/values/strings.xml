@@ -20,6 +20,20 @@
     <!-- Home -->
     <string name="health_emergency">Emergency help</string>
     <string name="health_emergency_sub">112, 108 and the nearest hospital</string>
+    <!-- The short label on the red pill in the header. -->
+    <string name="health_emergency_short">Emergency</string>
+    <string name="health_next_label">Next medicine</string>
+    <string name="health_next_today">Today</string>
+    <string name="health_next_tomorrow">Tomorrow</string>
+    <string name="health_next_none">Check a prescription, then pick reminder times.</string>
+    <plurals name="health_next_more">
+        <item quantity="one">and %d more medicine at this time</item>
+        <item quantity="other">and %d more medicines at this time</item>
+    </plurals>
+    <string name="health_chip_checked">Checked</string>
+    <string name="health_chip_check">Check now</string>
+    <string name="health_chip_reading">Reading…</string>
+    <string name="health_chip_failed">Couldn\'t read</string>
     <string name="health_section_prescriptions">Prescriptions</string>
     <string name="health_add_prescription">Add a prescription</string>
     <string name="health_add_sheet_title">Add your prescription</string>
@@ -109,6 +123,25 @@
     <string name="health_remove_line">Remove medicine %1$d</string>
     <string name="health_add_line">Add a medicine</string>
     <string name="health_confirm">Confirm, these are right</string>
+    <plurals name="health_confirm_count">
+        <item quantity="one">Confirm %d medicine</item>
+        <item quantity="other">Confirm %d medicines</item>
+    </plurals>
+    <plurals name="health_still_marked">
+        <item quantity="one">%d line is still marked. Check it against your paper before you confirm.</item>
+        <item quantity="other">%d lines are still marked. Check them against your paper before you confirm.</item>
+    </plurals>
+    <string name="health_chip_unclear">Check this line</string>
+    <string name="health_chip_restricted">Not for reorder</string>
+    <string name="health_name_unclear">Name not clear</string>
+    <string name="health_name_missing">Add the medicine name</string>
+    <string name="health_edit_line">Edit medicine %1$d</string>
+    <string name="health_edit_done">Done</string>
+    <string name="health_freq_morning">Morning</string>
+    <string name="health_freq_afternoon">Afternoon</string>
+    <string name="health_freq_night">Night</string>
+    <string name="health_freq_list_sep">", "</string>
+    <string name="health_line_summary_sep">" · "</string>
     <string name="health_saving">Saving…</string>
     <string name="health_need_medicine">Every line needs a medicine name. Type it, or remove the line.</string>
     <string name="health_confirmed_on">You checked these lines on %1$s.</string>
@@ -126,6 +159,8 @@
     <string name="health_read_aloud">Read aloud</string>
     <string name="health_read_preface">Here is what your prescription says. Please check it with your doctor or pharmacist if anything looks different.</string>
     <string name="health_reading_aloud">Reading aloud…</string>
+    <string name="health_read_aloud_sub">Hear every medicine in your language.</string>
+    <string name="health_speaking_now">Now reading</string>
     <string name="health_replay">Replay</string>
     <string name="health_stop">Stop</string>
 
@@ -153,6 +188,13 @@
     <string name="health_skipped_unclear">The times for medicine %1$s couldn\'t be read, so it has no reminder. Check it with your pharmacist or doctor.</string>
     <string name="health_skipped_other">Medicine %1$s has no reminder.</string>
     <string name="health_turn_on">Turn on reminders</string>
+    <string name="health_your_day">Your day</string>
+    <string name="health_today">Today</string>
+    <string name="health_part_morning">Morning</string>
+    <string name="health_part_afternoon">Afternoon</string>
+    <string name="health_part_night">Evening and night</string>
+    <string name="health_medicines_section">Medicines</string>
+    <string name="health_day_empty">Nothing is set to ring today.</string>
     <string name="health_reminders_set">Reminders are on. They ring even with no internet.</string>
     <string name="health_courses_title">Your reminders</string>
     <string name="health_courses_empty">No reminders yet. Open a checked prescription and tap Set medicine reminders.</string>

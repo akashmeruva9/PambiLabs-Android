@@ -33,6 +33,7 @@ import org.robolectric.annotation.GraphicsMode
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.ZonedDateTime
 
 /** Record with `./gradlew :feature:health:testDebugUnitTest -Proborazzi.record=true`. */
 @RunWith(RobolectricTestRunner::class)
@@ -133,6 +134,40 @@ class HealthScreenshotTest {
     @Test fun check_rtl() {
         show(direction = LayoutDirection.Rtl) { PrescriptionScreen(checking(), RxActions()) }
         capture("check_rtl")
+    }
+
+    /** Tapping a line opens it in a sheet; the unclear name starts empty and is marked amber. */
+    @Test fun check_sheet_light() {
+        show(dark = false) { PrescriptionScreen(checking().copy(editing = 2L, photoPath = null), RxActions()) }
+        capture("check_sheet_light")
+    }
+
+    @Test fun check_sheet_dark() {
+        show { PrescriptionScreen(checking().copy(editing = 2L, photoPath = null), RxActions()) }
+        capture("check_sheet_dark")
+    }
+
+    @Test fun home_light() {
+        show(dark = false) { HealthHomeScreen(home(), HomeActions()) }
+        capture("home_light")
+    }
+
+    @Test fun home_empty_light() {
+        show(dark = false) {
+            HealthHomeScreen(home().copy(prescriptions = emptyList(), courseCount = 0, nextDose = null), HomeActions())
+        }
+        capture("home_empty_light")
+    }
+
+    @Test fun home_large_font() {
+        RuntimeEnvironment.setFontScale(2f)
+        show { HealthHomeScreen(home(), HomeActions()) }
+        capture("home_large_font")
+    }
+
+    @Test fun confirmed_light() {
+        show(dark = false) { PrescriptionScreen(confirmed(), RxActions()) }
+        capture("confirmed_light")
     }
 
     @Test fun confirmed_dark() {
@@ -269,6 +304,18 @@ class HealthScreenshotTest {
                         PrescriptionSummary("rx-3", ReadStatus.Reading, null, 0, confirmed = false, createdAt = null),
                     ),
                 courseCount = 2,
+                nextDose =
+                    NextDose(
+                        "Pantocid",
+                        "40 mg",
+                        "1 tablet",
+                        ZonedDateTime
+                            .now()
+                            .plusDays(1)
+                            .withHour(8)
+                            .withMinute(0),
+                        alsoDue = 1,
+                    ),
             )
 
         fun checking() =

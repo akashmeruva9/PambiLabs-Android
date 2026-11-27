@@ -5,14 +5,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -22,6 +22,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -44,10 +45,11 @@ internal fun HealthTopBar(
     title: String,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    trailing: @Composable RowScope.() -> Unit = {},
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = modifier.fillMaxWidth().padding(start = 4.dp, end = 16.dp, top = 4.dp),
+        modifier = modifier.fillMaxWidth().padding(top = 4.dp, bottom = 4.dp),
     ) {
         IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
             Icon(
@@ -61,27 +63,33 @@ internal fun HealthTopBar(
             style = MaterialTheme.typography.headlineSmall,
             modifier = Modifier.weight(1f).padding(start = 4.dp).semantics { heading() },
         )
+        trailing()
     }
 }
 
-/** Never a silent spinner: what is happening, in words, read out by TalkBack. */
+/**
+ * Never a silent spinner: a softly pulsing icon and what is happening, in words, read out by TalkBack. With
+ * [skeleton], shimmer lines hint at what is coming.
+ */
 @Composable
 internal fun WorkingState(
     text: String,
     modifier: Modifier = Modifier,
     detail: String? = null,
+    icon: ImageVector = HealthIcons.Document,
+    skeleton: Boolean = false,
 ) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = modifier.fillMaxWidth().padding(24.dp),
+        modifier = modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 24.dp),
     ) {
-        CircularProgressIndicator()
+        SoftIcon(icon, tone = Tone.Accent, size = 56.dp, modifier = Modifier.alpha(pulseAlpha()))
         Text(
             text,
             style = MaterialTheme.typography.titleMedium,
             textAlign = TextAlign.Center,
-            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            modifier = Modifier.padding(top = 4.dp).semantics { liveRegion = LiveRegionMode.Polite },
         )
         if (detail != null) {
             Text(
@@ -91,10 +99,32 @@ internal fun WorkingState(
                 textAlign = TextAlign.Center,
             )
         }
+        if (skeleton) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.fillMaxWidth().padding(top = 20.dp),
+            ) {
+                SKELETON_WIDTHS.forEach { w ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        ShimmerBar(Modifier.size(36.dp), height = 36.dp)
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.weight(1f).padding(start = 14.dp),
+                        ) {
+                            ShimmerBar(Modifier.fillMaxWidth(w))
+                            ShimmerBar(Modifier.fillMaxWidth(w * SKELETON_SUB), height = 10.dp)
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
-/** What went wrong and the one thing to do about it. */
+private val SKELETON_WIDTHS = listOf(0.62f, 0.48f, 0.7f)
+private const val SKELETON_SUB = 0.8f
+
+/** What went wrong, in one sentence, and the one thing to do about it. */
 @Composable
 internal fun ErrorState(
     error: HealthError,
@@ -104,15 +134,16 @@ internal fun ErrorState(
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(16.dp),
-        modifier = modifier.fillMaxWidth().padding(24.dp),
+        modifier = modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 32.dp),
     ) {
+        SoftIcon(HealthIcons.Warning, tone = Tone.Check, size = 56.dp)
         Text(
             stringResource(error.messageRes()),
             style = MaterialTheme.typography.titleMedium,
             textAlign = TextAlign.Center,
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
         )
-        Button(onClick = onRetry, shape = CircleShape, modifier = Modifier.heightIn(min = 48.dp)) {
+        FilledTonalButton(onClick = onRetry, shape = CircleShape, modifier = Modifier.heightIn(min = 48.dp)) {
             Text(stringResource(R.string.health_retry))
         }
     }
@@ -187,6 +218,29 @@ internal object HealthIcons {
     val Lock =
         icon(
             "M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z",
+        )
+
+    val Info =
+        icon(
+            "M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z",
+        )
+    val Edit =
+        icon(
+            "M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a.996.996 0 0 0 0-1.41l-2.34-2.34a.996.996 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z",
+        )
+    val Chevron = icon("M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z")
+    val Play = icon("M8 5v14l11-7z")
+    val Sunrise =
+        icon(
+            "M3 18h18v2H3v-2zm9-10a6 6 0 0 0-6 6v2h12v-2a6 6 0 0 0-6-6zM11 2h2v4h-2V2zM3.93 6.34l1.41-1.41 2.12 2.12-1.41 1.41-2.12-2.12zm12.61.71 2.12-2.12 1.41 1.41-2.12 2.12-1.41-1.41z",
+        )
+    val Sun =
+        icon(
+            "M6.76 4.84l-1.8-1.79-1.41 1.41 1.79 1.79 1.42-1.41zM4 10.5H1v2h3v-2zm9-9.95h-2V3.5h2V.55zm7.45 3.91l-1.41-1.41-1.79 1.79 1.41 1.41 1.79-1.79zm-3.21 13.7l1.79 1.8 1.41-1.41-1.8-1.79-1.4 1.4zM20 10.5v2h3v-2h-3zm-8-5c-3.31 0-6 2.69-6 6s2.69 6 6 6 6-2.69 6-6-2.69-6-6-6zm-1 16.95h2V19.5h-2v2.95zm-7.45-3.91l1.41 1.41 1.79-1.8-1.41-1.41-1.79 1.8z",
+        )
+    val Moon =
+        icon(
+            "M15.5 22c1.05 0 2.05-.16 3-.46-4.06-1.27-7-5.06-7-9.54s2.94-8.27 7-9.54C17.55 2.16 16.55 2 15.5 2c-5.52 0-10 4.48-10 10s4.48 10 10 10z",
         )
 
     private fun icon(path: String): ImageVector =

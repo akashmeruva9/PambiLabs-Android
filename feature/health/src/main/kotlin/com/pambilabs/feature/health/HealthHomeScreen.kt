@@ -5,10 +5,15 @@ import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -23,6 +28,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -34,6 +40,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -44,13 +51,22 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
@@ -60,13 +76,8 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pambilabs.core.data.health.PrescriptionSummary
 import com.pambilabs.core.data.health.ReadStatus
-import com.pambilabs.core.designsystem.PambiActionRow
-import com.pambilabs.core.designsystem.PambiGroupedCard
-import com.pambilabs.core.designsystem.PambiIconAvatar
-import com.pambilabs.core.designsystem.PambiInfoNote
-import com.pambilabs.core.designsystem.PambiListRow
-import com.pambilabs.core.designsystem.PambiSectionHeader
-import com.pambilabs.core.designsystem.PambiStatusColors
+import com.pambilabs.core.designsystem.mirrorInRtl
+import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
@@ -165,16 +176,22 @@ internal fun HealthHomeScreen(
             actions.onMessageShown()
         }
     }
+    val barHeight = rememberPinnedHeight()
+    val density = LocalDensity.current
     Box(modifier = modifier.fillMaxSize()) {
         LazyColumn(
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = bottomRoom(barHeight.value)),
             modifier = Modifier.fillMaxSize(),
         ) {
-            item(key = "top") { HealthTopBar(stringResource(R.string.health_title), actions.onBack) }
+            item(key = "top") {
+                HealthTopBar(stringResource(R.string.health_title), actions.onBack) {
+                    // Always one tap away, on every state of the page, and it needs no network.
+                    if (state.phase != HomePhase.Loading) EmergencyPill(actions.onEmergency)
+                }
+            }
             when (state.phase) {
                 HomePhase.Loading -> {
-                    item(key = "loading") { WorkingState(stringResource(R.string.health_loading)) }
+                    item(key = "loading") { WorkingState(stringResource(R.string.health_loading), skeleton = true) }
                 }
 
                 HomePhase.Error -> {
@@ -187,8 +204,7 @@ internal fun HealthHomeScreen(
                 }
 
                 HomePhase.Consent -> {
-                    item(key = "emergency") { EmergencyRow(actions.onEmergency) }
-                    item(key = "consent") { ConsentCard(state.savingConsent, actions.onAgree) }
+                    item(key = "consent") { Consent() }
                 }
 
                 HomePhase.Ready -> {
@@ -196,7 +212,31 @@ internal fun HealthHomeScreen(
                 }
             }
         }
-        SnackbarHost(snackbar, modifier = Modifier.align(Alignment.BottomCenter))
+        Column(modifier = Modifier.align(Alignment.BottomCenter).reportHeight(density, barHeight)) {
+            SnackbarHost(snackbar)
+            when (state.phase) {
+                HomePhase.Consent -> {
+                    BottomActions {
+                        Button(
+                            onClick = actions.onAgree,
+                            enabled = !state.savingConsent,
+                            shape = CircleShape,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                        ) {
+                            Text(stringResource(consentLabel(state.savingConsent)))
+                        }
+                    }
+                }
+
+                HomePhase.Ready -> {
+                    BottomActions { AddButton(state.uploading, actions.onAdd) }
+                }
+
+                else -> {
+                    Unit
+                }
+            }
+        }
     }
     if (state.askingAdd) AddSheet(actions)
     if (state.confirmingWithdraw) {
@@ -218,49 +258,94 @@ internal fun HealthHomeScreen(
     }
 }
 
-private fun LazyListScope.ready(
-    state: HealthHomeUiState,
-    actions: HomeActions,
+private fun consentLabel(saving: Boolean): Int =
+    if (saving) R.string.health_consent_saving else R.string.health_consent_agree
+
+/** The one filled action on the home. While a photo is sent, it turns into progress in words. */
+@Composable
+private fun AddButton(
+    uploading: Boolean,
+    onAdd: () -> Unit,
 ) {
-    item(key = "emergency") { EmergencyRow(actions.onEmergency) }
-    if (!state.readerOn) {
-        item(key = "reader-off") {
-            PambiInfoNote(stringResource(R.string.health_reader_off), accent = true)
-        }
-    }
-    item(key = "rx-header") { PambiSectionHeader(stringResource(R.string.health_section_prescriptions)) }
-    item(key = "add") {
-        if (state.uploading) {
-            WorkingState(stringResource(R.string.health_uploading))
-        } else {
-            Button(
-                onClick = actions.onAdd,
-                shape = CircleShape,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+    Crossfade(uploading, animationSpec = tween(MOTION_MS), label = "add") { busy ->
+        if (busy) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 56.dp)
+                        .clip(CircleShape)
+                        .background(toneColors(Tone.Accent).container)
+                        .padding(horizontal = 20.dp)
+                        .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
             ) {
+                Icon(
+                    HealthIcons.Document,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp).alpha(pulseAlpha()),
+                )
+                Text(
+                    stringResource(R.string.health_uploading),
+                    style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.padding(start = 12.dp),
+                )
+            }
+        } else {
+            Button(onClick = onAdd, shape = CircleShape, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
                 Icon(HealthIcons.Camera, contentDescription = null, modifier = Modifier.size(20.dp))
                 Text(stringResource(R.string.health_add_prescription), modifier = Modifier.padding(start = 8.dp))
             }
         }
     }
-    if (state.prescriptions.isEmpty()) {
-        item(key = "empty") { EmptyPrescriptions() }
-    } else {
+}
+
+private const val MOTION_MS = 250
+
+private fun LazyListScope.ready(
+    state: HealthHomeUiState,
+    actions: HomeActions,
+) {
+    item(key = "hero") {
+        Box(Modifier.padding(top = 8.dp)) {
+            when {
+                state.nextDose != null -> NextDoseCard(state.nextDose, actions.onOpenSchedule)
+                state.prescriptions.isEmpty() -> EmptyPrescriptions()
+                else -> NoReminders(actions.onOpenSchedule)
+            }
+        }
+    }
+    if (!state.readerOn) {
+        item(key = "reader-off") {
+            QuietNote(
+                stringResource(R.string.health_reader_off),
+                icon = HealthIcons.Warning,
+                tone = Tone.Check,
+                modifier = Modifier.padding(top = 16.dp),
+            )
+        }
+    }
+    if (state.prescriptions.isNotEmpty()) {
+        item(key = "rx-header") {
+            SectionLabel(stringResource(R.string.health_section_prescriptions), Modifier.padding(top = 16.dp))
+        }
         item(key = "rx-list") {
-            PambiGroupedCard {
+            RowGroup(Modifier.padding(top = 4.dp)) {
                 state.prescriptions.forEachIndexed { index, rx ->
-                    PrescriptionRow(
-                        rx,
-                        last = index == state.prescriptions.lastIndex,
-                    ) { actions.onOpenPrescription(rx.id) }
+                    PrescriptionRow(rx) { actions.onOpenPrescription(rx.id) }
+                    if (index != state.prescriptions.lastIndex) RowDivider()
                 }
             }
         }
     }
-    item(key = "rem-header") { PambiSectionHeader(stringResource(R.string.health_section_reminders)) }
+    item(key = "rem-header") {
+        SectionLabel(stringResource(R.string.health_section_reminders), Modifier.padding(top = 16.dp))
+    }
     item(key = "reminders") {
-        PambiGroupedCard {
-            PambiListRow(
+        RowGroup(Modifier.padding(top = 4.dp)) {
+            NavRow(
+                icon = HealthIcons.Alarm,
                 title = stringResource(R.string.health_schedule),
                 subtitle =
                     if (state.courseCount == 0) {
@@ -269,8 +354,8 @@ private fun LazyListScope.ready(
                         pluralStringResource(R.plurals.health_schedule_count, state.courseCount, state.courseCount)
                     },
                 onClick = actions.onOpenSchedule,
-                leading = { PambiIconAvatar(HealthIcons.Alarm, size = 40.dp, accent = true) },
             )
+            RowDivider(startIndent = 16.dp)
             SwitchRow(
                 title = stringResource(R.string.health_show_names),
                 subtitle = stringResource(R.string.health_show_names_sub),
@@ -279,134 +364,277 @@ private fun LazyListScope.ready(
             )
         }
     }
-    item(key = "not-doctor") { PambiInfoNote(stringResource(R.string.health_not_doctor)) }
-    item(key = "data-header") { PambiSectionHeader(stringResource(R.string.health_section_data)) }
+    item(key = "not-doctor") {
+        QuietNote(stringResource(R.string.health_not_doctor), modifier = Modifier.padding(top = 24.dp))
+    }
     item(key = "withdraw") {
-        PambiGroupedCard {
-            PambiActionRow(
-                icon = HealthIcons.Delete,
-                label = stringResource(R.string.health_withdraw),
-                onClick = actions.onWithdraw,
-                danger = true,
-            )
+        TextButton(
+            onClick = actions.onWithdraw,
+            colors = ButtonDefaults.textButtonColors(contentColor = toneColors(Tone.Danger).content),
+            modifier = Modifier.padding(top = 8.dp).heightIn(min = 48.dp),
+        ) {
+            Icon(HealthIcons.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
+            Text(stringResource(R.string.health_withdraw), modifier = Modifier.padding(start = 8.dp))
         }
     }
 }
 
-/** Always first, always one tap: the card shows at once, with no network. */
+/**
+ * Emergency help as a compact red pill in the header: always there, always one tap, never a big block. The card
+ * itself shows at once, with no network.
+ */
 @Composable
-internal fun EmergencyRow(onClick: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
+internal fun EmergencyPill(onClick: () -> Unit) {
+    val red = toneColors(Tone.Danger)
+    val description =
+        stringResource(R.string.health_emergency) + ". " + stringResource(R.string.health_emergency_sub)
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(16.dp),
-        color = colors.errorContainer,
-        contentColor = colors.onErrorContainer,
-        modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp),
+        shape = CircleShape,
+        color = red.container,
+        contentColor = red.content,
+        modifier =
+            Modifier
+                .minimumInteractiveComponentSize()
+                .semantics(mergeDescendants = true) { contentDescription = description },
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            modifier = Modifier.heightIn(min = 40.dp).padding(start = 12.dp, end = 14.dp),
         ) {
-            Icon(HealthIcons.Emergency, contentDescription = null, modifier = Modifier.size(28.dp))
-            Column(modifier = Modifier.weight(1f).padding(start = 14.dp)) {
-                Text(stringResource(R.string.health_emergency), style = MaterialTheme.typography.titleMedium)
-                Text(stringResource(R.string.health_emergency_sub), style = MaterialTheme.typography.bodyMedium)
+            Icon(HealthIcons.Emergency, contentDescription = null, modifier = Modifier.size(18.dp))
+            Text(
+                stringResource(R.string.health_emergency_short),
+                style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.padding(start = 6.dp).clearAndSetSemantics {},
+            )
+        }
+    }
+}
+
+/** The next medicine: the hero of the home. Tapping it opens the schedule. */
+@Composable
+private fun NextDoseCard(
+    next: NextDose,
+    onClick: () -> Unit,
+) {
+    val clock = rememberClockFormatter()
+    val today = LocalDate.now(next.at.zone)
+    val day =
+        when (next.at.toLocalDate()) {
+            today -> stringResource(R.string.health_next_today)
+            today.plusDays(1) -> stringResource(R.string.health_next_tomorrow)
+            else -> next.at.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
+        }
+    val what = listOfNotNull(next.medicine, next.strength).joinToString(" ")
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
+    ) {
+        Column(modifier = Modifier.padding(start = 20.dp, end = 12.dp, top = 18.dp, bottom = 20.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                SoftIcon(HealthIcons.Alarm, tone = Tone.Accent, size = 32.dp)
+                Text(
+                    stringResource(R.string.health_next_label),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f).padding(start = 10.dp),
+                )
+                Icon(
+                    HealthIcons.Chevron,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp).mirrorInRtl(),
+                )
+            }
+            Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.padding(top = 14.dp)) {
+                Text(
+                    clock.format(next.at),
+                    // A clock time reads the same way in every layout direction.
+                    style = MaterialTheme.typography.displaySmall.copy(textDirection = TextDirection.Content),
+                    modifier = Modifier.alignByBaseline(),
+                )
+                Text(
+                    day,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.alignByBaseline().padding(start = 10.dp),
+                )
+            }
+            Text(
+                listOfNotNull(what, next.dose).joinToString(" · "),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(top = 6.dp),
+            )
+            if (next.alsoDue > 0) {
+                Text(
+                    pluralStringResource(R.plurals.health_next_more, next.alsoDue, next.alsoDue),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
     }
 }
 
-/** The fixed consent text and an explicit "I agree". There is no box to tick, and nothing is ticked for the user. */
+/** Prescriptions exist but nothing is set to ring: the hero says so and leads to the schedule. */
 @Composable
-internal fun ConsentCard(
-    saving: Boolean,
-    onAgree: () -> Unit,
-) {
-    PambiGroupedCard {
-        Column(verticalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.padding(20.dp)) {
-            PambiIconAvatar(HealthIcons.Pill, size = 52.dp, accent = true)
-            Text(
-                stringResource(R.string.health_consent_title),
-                style = MaterialTheme.typography.headlineSmall,
-                modifier = Modifier.semantics { heading() },
-            )
-            Text(stringResource(R.string.health_consent_text), style = MaterialTheme.typography.bodyLarge)
-            PambiInfoNote(stringResource(R.string.health_consent_data), icon = HealthIcons.Lock)
-            Button(
-                onClick = onAgree,
-                enabled = !saving,
-                shape = CircleShape,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-            ) {
-                Text(stringResource(if (saving) R.string.health_consent_saving else R.string.health_consent_agree))
+private fun NoReminders(onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(20.dp)) {
+            SoftIcon(HealthIcons.Alarm, size = 48.dp)
+            Column(modifier = Modifier.weight(1f).padding(horizontal = 14.dp)) {
+                Text(stringResource(R.string.health_schedule_none), style = MaterialTheme.typography.titleMedium)
+                Text(
+                    stringResource(R.string.health_next_none),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
+            Icon(
+                HealthIcons.Chevron,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp).mirrorInRtl(),
+            )
         }
+    }
+}
+
+/** The fixed consent text and an explicit "I agree" (pinned below). Nothing is ticked for the user. */
+@Composable
+internal fun Consent() {
+    Column(
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 16.dp),
+    ) {
+        SoftIcon(HealthIcons.Pill, tone = Tone.Accent, size = 56.dp)
+        Text(
+            stringResource(R.string.health_consent_title),
+            style = MaterialTheme.typography.titleLarge,
+            modifier = Modifier.semantics { heading() },
+        )
+        Text(stringResource(R.string.health_consent_text), style = MaterialTheme.typography.bodyLarge)
+        QuietNote(
+            stringResource(R.string.health_consent_data),
+            icon = HealthIcons.Lock,
+            modifier = Modifier.padding(top = 4.dp),
+        )
     }
 }
 
 @Composable
 private fun EmptyPrescriptions() {
-    PambiGroupedCard {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(20.dp)) {
-            Text(stringResource(R.string.health_empty_title), style = MaterialTheme.typography.titleMedium)
-            Text(
-                stringResource(R.string.health_empty_body),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 32.dp),
+    ) {
+        SoftIcon(HealthIcons.Document, tone = Tone.Accent, size = 56.dp)
+        Text(
+            stringResource(R.string.health_empty_title),
+            style = MaterialTheme.typography.titleLarge,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 4.dp),
+        )
+        Text(
+            stringResource(R.string.health_empty_body),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+/** A row in a group that opens something: a soft icon, a title, one muted line with a [badge], and a chevron. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun NavRow(
+    icon: ImageVector,
+    title: String,
+    onClick: () -> Unit,
+    subtitle: String? = null,
+    badge: @Composable () -> Unit = {},
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 68.dp)
+                .clickable(role = Role.Button, onClick = onClick)
+                .padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
+    ) {
+        SoftIcon(icon)
+        Column(modifier = Modifier.weight(1f).padding(horizontal = 12.dp)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            // The status sits under the title, so the title keeps the full width at large font sizes.
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (subtitle != null) {
+                    Text(
+                        subtitle,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                badge()
+            }
         }
+        Icon(
+            HealthIcons.Chevron,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 4.dp).size(20.dp).mirrorInRtl(),
+        )
     }
 }
 
 @Composable
 private fun PrescriptionRow(
     rx: PrescriptionSummary,
-    last: Boolean,
     onClick: () -> Unit,
 ) {
     val date = rx.date?.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
-    val (status, dot) =
+    val (status, tone) =
         when {
-            rx.status == ReadStatus.Failed -> {
-                stringResource(R.string.health_rx_failed) to
-                    MaterialTheme.colorScheme.error
-            }
-
-            rx.status == ReadStatus.Ready && rx.confirmed -> {
-                stringResource(R.string.health_rx_confirmed) to
-                    PambiStatusColors.Ok
-            }
-
-            rx.status == ReadStatus.Ready -> {
-                stringResource(R.string.health_rx_check) to
-                    MaterialTheme.colorScheme.primary
-            }
-
-            else -> {
-                stringResource(R.string.health_rx_reading) to PambiStatusColors.Active
-            }
+            rx.status == ReadStatus.Failed -> stringResource(R.string.health_chip_failed) to Tone.Danger
+            rx.status == ReadStatus.Ready && rx.confirmed -> stringResource(R.string.health_chip_checked) to Tone.Done
+            rx.status == ReadStatus.Ready -> stringResource(R.string.health_chip_check) to Tone.Check
+            else -> stringResource(R.string.health_chip_reading) to Tone.Accent
         }
-    val subtitle =
-        if (rx.lineCount > 0) {
-            stringResource(
-                R.string.health_rx_subtitle,
-                status,
-                pluralStringResource(R.plurals.health_medicines, rx.lineCount, rx.lineCount),
-            )
-        } else {
-            status
-        }
-    PambiListRow(
-        title =
-            date?.let { stringResource(R.string.health_rx_title, it) }
-                ?: stringResource(R.string.health_rx_title_undated),
-        subtitle = subtitle,
-        dot = dot,
+    val reading = rx.status != ReadStatus.Failed && rx.status != ReadStatus.Ready
+    NavRow(
+        icon = HealthIcons.Document,
+        // The section is already called Prescriptions, so the row leads with the date.
+        title = date ?: stringResource(R.string.health_rx_title_undated),
+        subtitle =
+            if (rx.lineCount >
+                0
+            ) {
+                pluralStringResource(R.plurals.health_medicines, rx.lineCount, rx.lineCount)
+            } else {
+                null
+            },
         onClick = onClick,
-        last = last,
-        leading = { PambiIconAvatar(HealthIcons.Document, size = 40.dp) },
-    )
+    ) {
+        StatusChip(
+            status,
+            tone,
+            icon = if (tone == Tone.Done) HealthIcons.Check else null,
+            modifier = if (reading) Modifier.alpha(pulseAlpha()) else Modifier,
+        )
+    }
 }
 
 @Composable
@@ -424,14 +652,14 @@ internal fun SwitchRow(
                 .fillMaxWidth()
                 .heightIn(min = 64.dp)
                 .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onChange)
-                .padding(horizontal = 16.dp, vertical = 10.dp),
+                .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
         Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
             if (subtitle != null) {
                 Text(
                     subtitle,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -449,26 +677,53 @@ private fun AddSheet(actions: HomeActions) {
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     ) {
         Column(
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
         ) {
             Text(
                 stringResource(R.string.health_add_sheet_title),
-                style = MaterialTheme.typography.headlineSmall,
-                modifier = Modifier.semantics { heading() },
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.padding(horizontal = 8.dp).semantics { heading() },
             )
-            PambiInfoNote(stringResource(R.string.health_add_sheet_note))
-            PambiGroupedCard {
-                PambiActionRow(
+            Text(
+                stringResource(R.string.health_add_sheet_note),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 8.dp),
+            )
+            Column(modifier = Modifier.padding(top = 8.dp)) {
+                SheetAction(
                     HealthIcons.Camera,
                     stringResource(R.string.health_add_camera),
                     actions.onCamera,
-                    accent = true,
+                    Tone.Accent,
                 )
-                PambiActionRow(HealthIcons.Image, stringResource(R.string.health_add_gallery), actions.onGallery)
-                PambiActionRow(HealthIcons.Document, stringResource(R.string.health_add_pdf), actions.onPdf)
+                SheetAction(HealthIcons.Image, stringResource(R.string.health_add_gallery), actions.onGallery)
+                SheetAction(HealthIcons.Document, stringResource(R.string.health_add_pdf), actions.onPdf)
             }
         }
+    }
+}
+
+@Composable
+private fun SheetAction(
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    tone: Tone = Tone.Neutral,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 64.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .clickable(role = Role.Button, onClick = onClick)
+                .padding(horizontal = 8.dp),
+    ) {
+        SoftIcon(icon, tone = tone)
+        Text(label, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 14.dp))
     }
 }
 
