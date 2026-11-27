@@ -3,9 +3,13 @@ package com.pambilabs.feature.vault
 import com.pambilabs.core.data.connections.Connection
 import com.pambilabs.core.data.connections.ConnectionHow
 import com.pambilabs.core.data.connections.ConnectionKind
+import com.pambilabs.core.data.connections.ConnectionLinks
 import com.pambilabs.core.data.connections.ConnectionsError
 import com.pambilabs.core.data.connections.ConnectionsRepository
 import com.pambilabs.core.data.connections.ConnectionsResult
+import com.pambilabs.core.data.connections.LinkOutcome
+import com.pambilabs.core.data.connections.LinkResult
+import com.pambilabs.core.data.connections.MailAccess
 import com.pambilabs.core.data.connections.PickedFile
 import com.pambilabs.core.data.connections.SavedFile
 import com.pambilabs.core.data.connections.SavedSecret
@@ -41,6 +45,21 @@ class ConnectionsViewModelTest {
             passwordSaved = false,
         )
     private val ownly = zepto.copy(site = "", name = "Ownly", how = ConnectionHow.AppOnly, sessionSaved = false)
+    private val gmail =
+        Connection(
+            site = "gmail.com",
+            name = "Gmail",
+            kinds = listOf(ConnectionKind.Mail),
+            how = ConnectionHow.Api,
+            officialComingSoon = false,
+            enabled = true,
+            sessionSaved = false,
+            sessionExpiresAt = null,
+            passwordSaved = false,
+            mail = MailAccess(connected = false, emailHint = null, billWatch = false, reconnectBy = null),
+        )
+    private val gmailOn = gmail.copy(mail = MailAccess(true, "a•••@gmail.com", true, null))
+    private val links = ConnectionLinks()
     private val pan = SavedSecret("s1", "PAN", "for forms", null)
     private val resume = SavedFile("f1", "Resume", "cv.pdf", "application/pdf", 2048, null)
     private val picked = PickedFile("content://doc/1", "My CV.pdf", "application/pdf", 2048)
@@ -58,11 +77,11 @@ class ConnectionsViewModelTest {
     @AfterEach
     fun tearDown() = Dispatchers.resetMain()
 
-    private fun loaded(): ConnectionsViewModel = ConnectionsViewModel(repository).also { it.refresh() }
+    private fun loaded(): ConnectionsViewModel = ConnectionsViewModel(repository, links).also { it.refresh() }
 
     @Test
     fun `nothing is read until the screen is unlocked`() {
-        val vm = ConnectionsViewModel(repository)
+        val vm = ConnectionsViewModel(repository, links)
 
         assertFalse(vm.uiState.value.connections.loaded)
         coVerify(exactly = 0) { repository.connections() }
@@ -321,5 +340,204 @@ class ConnectionsViewModelTest {
         assertNull(vm.uiState.value.loginForm)
         assertNull(vm.uiState.value.secretForm)
         assertNull(vm.uiState.value.confirming)
+    }
+
+    // --- Gmail ---
+
+    @Test
+    fun `connecting gmail hands the sign-in page to the screen once`() {
+        coEvery { repository.startConnect("gmail.com", any()) } returns
+            ConnectionsResult.Success("https://accounts.google.com/x")
+        val vm = loaded()
+
+        vm.onConnectMail(gmail)
+
+        assertEquals("https://accounts.google.com/x", vm.uiState.value.authUrl)
+        assertFalse("gmail.com" in vm.uiState.value.busySites)
+        vm.onAuthPageOpened()
+        assertNull(vm.uiState.value.authUrl)
+    }
+
+    @Test
+    fun `a connect retried after no answer reuses its key, and a new attempt after an answer gets a new one`() {
+        val keys = mutableListOf<String>()
+        coEvery { repository.startConnect("gmail.com", capture(keys)) } returnsMany
+            listOf(
+                ConnectionsResult.Failure(ConnectionsError.Network),
+                ConnectionsResult.Success("https://accounts.google.com/x"),
+                ConnectionsResult.Success("https://accounts.google.com/y"),
+            )
+        val vm = loaded()
+
+        vm.onConnectMail(gmail)
+        assertEquals(ConnectionsError.Network, vm.uiState.value.message)
+        vm.onConnectMail(gmail)
+        vm.onConnectMail(gmail)
+
+        assertEquals(keys[0], keys[1])
+        assertNotEquals(keys[1], keys[2])
+    }
+
+    @Test
+    fun `already connected is not an error, the list is read again`() {
+        coEvery { repository.startConnect("gmail.com", any()) } returns
+            ConnectionsResult.Failure(ConnectionsError.AlreadyConnected)
+        val vm = loaded()
+
+        vm.onConnectMail(gmail)
+
+        assertNull(vm.uiState.value.message)
+        assertNull(vm.uiState.value.authUrl)
+        coVerify(exactly = 2) { repository.connections() }
+    }
+
+    @Test
+    fun `gmail switched off on the server says so`() {
+        coEvery { repository.startConnect("gmail.com", any()) } returns
+            ConnectionsResult.Failure(ConnectionsError.Unavailable)
+        val vm = loaded()
+
+        vm.onConnectMail(gmail)
+
+        assertEquals(ConnectionsError.Unavailable, vm.uiState.value.message)
+    }
+
+    @Test
+    fun `no browser for the sign-in page says what to do`() {
+        coEvery { repository.startConnect("gmail.com", any()) } returns
+            ConnectionsResult.Success("https://accounts.google.com/x")
+        val vm = loaded()
+        vm.onConnectMail(gmail)
+
+        vm.onAuthPageFailed()
+
+        assertNull(vm.uiState.value.authUrl)
+        assertEquals(ConnectionsError.NoBrowser, vm.uiState.value.message)
+    }
+
+    @Test
+    fun `a web site's connect call is ignored`() {
+        val vm = loaded()
+
+        vm.onConnectMail(zepto)
+
+        coVerify(exactly = 0) { repository.startConnect(any(), any()) }
+    }
+
+    @Test
+    fun `the sign-in coming back opens gmail's details, says how it went and reads the list`() {
+        coEvery { repository.connections() } returns ConnectionsResult.Success(listOf(gmailOn, zepto))
+        val vm = loaded()
+
+        links.post(LinkResult("gmail.com", LinkOutcome.Connected))
+
+        val state = vm.uiState.value
+        assertEquals(ConnectionsNotice.MailConnected, state.notice)
+        assertEquals("gmail.com", state.openSite)
+        assertEquals(gmailOn, state.connections.items.first())
+        assertNull(links.result.value)
+        vm.onNoticeShown()
+        vm.onOpenSiteHandled()
+        assertNull(vm.uiState.value.notice)
+        assertNull(vm.uiState.value.openSite)
+    }
+
+    @Test
+    fun `a refused sign-in says so`() {
+        val vm = loaded()
+
+        links.post(LinkResult("gmail.com", LinkOutcome.Denied))
+
+        assertEquals(ConnectionsNotice.MailDenied, vm.uiState.value.notice)
+    }
+
+    @Test
+    fun `bill watch moves at once, and goes back when the backend refuses`() {
+        coEvery { repository.connections() } returns ConnectionsResult.Success(listOf(gmailOn))
+        coEvery { repository.setBillWatch("gmail.com", false) } returns
+            ConnectionsResult.Failure(ConnectionsError.Network)
+        val vm = loaded()
+
+        vm.onBillWatchChanged(gmailOn, false)
+
+        assertEquals(
+            true,
+            vm.uiState.value.connections.items
+                .single()
+                .mail
+                ?.billWatch,
+        )
+        assertEquals(ConnectionsError.Network, vm.uiState.value.message)
+        assertTrue(
+            vm.uiState.value.busySites
+                .isEmpty(),
+        )
+    }
+
+    @Test
+    fun `bill watch takes the backend's answer`() {
+        coEvery { repository.connections() } returns ConnectionsResult.Success(listOf(gmailOn))
+        val off = gmailOn.copy(mail = gmailOn.mail?.copy(billWatch = false))
+        coEvery { repository.setBillWatch("gmail.com", false) } returns ConnectionsResult.Success(off)
+        val vm = loaded()
+
+        vm.onBillWatchChanged(gmailOn, false)
+
+        assertEquals(
+            off,
+            vm.uiState.value.connections.items
+                .single(),
+        )
+        coVerify { repository.setBillWatch("gmail.com", false) }
+    }
+
+    @Test
+    fun `bill watch can't change while gmail is not connected`() {
+        val vm = loaded()
+
+        vm.onBillWatchChanged(gmail, true)
+
+        coVerify(exactly = 0) { repository.setBillWatch(any(), any()) }
+    }
+
+    @Test
+    fun `disconnecting gmail asks first, then revokes and says what was deleted`() {
+        coEvery { repository.connections() } returns ConnectionsResult.Success(listOf(gmailOn))
+        coEvery { repository.forgetLogin("gmail.com") } returns ConnectionsResult.Success(Unit)
+        val vm = loaded()
+
+        vm.onForgetLoginClicked(gmailOn)
+        assertEquals(PendingRemoval.Mail(gmailOn), vm.uiState.value.confirming)
+        coVerify(exactly = 0) { repository.forgetLogin(any()) }
+
+        vm.onRemoveConfirmed()
+
+        coVerify { repository.forgetLogin("gmail.com") }
+        assertNull(vm.uiState.value.confirming)
+        assertEquals(ConnectionsNotice.MailDisconnected, vm.uiState.value.notice)
+    }
+
+    @Test
+    fun `a failed disconnect says why and claims nothing`() {
+        coEvery { repository.connections() } returns ConnectionsResult.Success(listOf(gmailOn))
+        coEvery { repository.forgetLogin("gmail.com") } returns ConnectionsResult.Failure(ConnectionsError.Network)
+        val vm = loaded()
+
+        vm.onForgetLoginClicked(gmailOn)
+        vm.onRemoveConfirmed()
+
+        assertEquals(ConnectionsError.Network, vm.uiState.value.message)
+        assertNull(vm.uiState.value.notice)
+    }
+
+    @Test
+    fun `cancelling the disconnect changes nothing`() {
+        val vm = loaded()
+
+        vm.onForgetLoginClicked(gmailOn)
+        vm.onRemoveDismissed()
+
+        assertNull(vm.uiState.value.confirming)
+        coVerify(exactly = 0) { repository.forgetLogin(any()) }
     }
 }

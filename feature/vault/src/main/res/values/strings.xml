@@ -115,4 +115,66 @@
     <string name="vault_confirm_title">Confirm it\'s you</string>
     <string name="vault_confirm_subtitle">To save this where only Pambi can use it.</string>
     <string name="vault_problem_ok">OK</string>
+    <!-- Mail (Gmail): read-only, to find bills -->
+    <string name="connections_kind_mail">Mail</string>
+    <string name="mail_status_connected">Connected · %1$s</string>
+    <string name="mail_status_connected_plain">Connected</string>
+    <string name="mail_status_not_connected">Not connected</string>
+    <string name="mail_status_reconnect_by">Reconnect by %1$s</string>
+    <string name="mail_detail_subtitle">Read-only · finds your bills</string>
+    <string name="mail_detail_intro">Connect %1$s so Pambi can spot bills in your mail and remind you before they\'re due. You sign in on Google\'s own page; Pambi never sees your password.</string>
+    <string name="mail_connect">Connect with Google</string>
+    <string name="mail_connecting">Opening Google…</string>
+    <string name="mail_reconnect">Connect again</string>
+    <string name="mail_detail_account">Account</string>
+    <string name="mail_detail_reconnect_by">Reconnect by</string>
+    <string name="mail_detail_reconnect_note">While Pambi is in testing, Google asks you to allow it again every 7 days. After %1$s, open this page and tap Connect with Google to keep your bills coming.</string>
+    <string name="mail_bill_watch">Watch for bills</string>
+    <string name="mail_bill_watch_body">Pambi checks new mail once a day for bills and reminds you. It never keeps your mail; only the bill amount and due date.</string>
+    <string name="mail_read_only">Read-only. Pambi can\'t send, delete or reply to mail.</string>
+    <string name="mail_open_bills">Bills</string>
+    <string name="mail_disconnect">Disconnect %1$s</string>
+    <string name="mail_disconnect_title">Disconnect %1$s?</string>
+    <string name="mail_disconnect_body">Pambi will stop reading your mail and ask Google to remove its access. Every bill and detail Pambi found in your mail will be deleted. You can connect again later.</string>
+    <string name="mail_disconnect_confirm">Disconnect</string>
+    <string name="mail_notice_connected">Gmail is connected. Pambi will look for bills in new mail.</string>
+    <string name="mail_notice_denied">Gmail wasn\'t connected because access wasn\'t allowed. Tap Connect with Google to try again.</string>
+    <string name="mail_notice_expired">The Google sign-in took too long. Tap Connect with Google to try again.</string>
+    <string name="mail_notice_failed">Gmail couldn\'t be connected. Please try again in a moment.</string>
+    <string name="mail_notice_disconnected">Gmail is disconnected, and the bills Pambi found in it are deleted.</string>
+    <string name="connections_error_already_connected">This account is already connected. The list has been updated.</string>
+    <string name="connections_error_unavailable">Connecting this account isn\'t available right now. Please try again later.</string>
+    <string name="connections_error_no_browser">No browser on this phone can open Google\'s sign-in. Install or turn on Chrome, then try again.</string>
+
+    <!-- Bills found in mail or shared files -->
+    <string name="bills_title">Bills</string>
+    <string name="bills_back">Back</string>
+    <string name="bills_intro">Pambi only notes the biller, amount and due date. Marking a bill paid doesn\'t pay it; it just stops the reminders.</string>
+    <string name="bills_group_open">Open</string>
+    <string name="bills_empty_title">No bills to pay</string>
+    <string name="bills_empty_body">Bills show up here when Pambi finds them in your Gmail (with Watch for bills on), or when you share a bill with Pambi from another app.</string>
+    <string name="bills_mark_paid">Mark paid</string>
+    <string name="bills_dismiss">Dismiss</string>
+    <string name="bills_mark_paid_named">Mark %1$s bill paid</string>
+    <string name="bills_dismiss_named">Dismiss %1$s bill</string>
+    <string name="bills_due_today">Due today</string>
+    <string name="bills_due_tomorrow">Due tomorrow</string>
+    <plurals name="bills_due_in">
+        <item quantity="one">Due in %d day</item>
+        <item quantity="other">Due in %d days</item>
+    </plurals>
+    <plurals name="bills_overdue">
+        <item quantity="one">Overdue by %d day</item>
+        <item quantity="other">Overdue by %d days</item>
+    </plurals>
+    <string name="bills_due_on">Due %1$s</string>
+    <string name="bills_no_due_date">No due date found</string>
+    <string name="bills_amount_unknown">Amount not found</string>
+    <string name="bills_account">Account %1$s</string>
+    <string name="bills_from_gmail">From Gmail</string>
+    <string name="bills_from_shared">You shared it</string>
+    <string name="bills_unnamed">Bill</string>
+    <string name="bills_marked_paid">%1$s marked paid</string>
+    <string name="bills_dismissed">%1$s dismissed</string>
+    <string name="bills_undo">Undo</string>
 </resources>

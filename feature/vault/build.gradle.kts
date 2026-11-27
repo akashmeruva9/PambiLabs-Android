@@ -13,6 +13,7 @@ dependencies {
     implementation(project(":core:data"))
     implementation(project(":core:security"))
     implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.browser)
     implementation(libs.kotlinx.serialization.json)
 
     // Screenshot tests (Roborazzi): `./gradlew :feature:vault:testStagingDebugUnitTest -Proborazzi.record=true`

@@ -100,6 +100,7 @@ import com.pambilabs.core.designsystem.PambiActionRow
 import com.pambilabs.core.designsystem.PambiBrandAvatar
 import com.pambilabs.core.designsystem.PambiFilterPill
 import com.pambilabs.core.designsystem.PambiGroupedCard
+import com.pambilabs.core.designsystem.PambiIconAvatar
 import com.pambilabs.core.designsystem.PambiInfoNote
 import com.pambilabs.core.designsystem.PambiListRow
 import com.pambilabs.core.designsystem.PambiSearchField
@@ -137,6 +138,11 @@ internal data class ConnectionsActions(
     val onRetrySecrets: () -> Unit,
     val onRetryFiles: () -> Unit,
     val onMessageShown: () -> Unit,
+    val onConnectMail: (Connection) -> Unit = {},
+    val onBillWatchChanged: (Connection, Boolean) -> Unit = { _, _ -> },
+    val onOpenBills: () -> Unit = {},
+    val onNoticeShown: () -> Unit = {},
+    val onOpenSiteHandled: () -> Unit = {},
 ) {
     companion object {
         fun from(vm: ConnectionsViewModel) =
@@ -165,6 +171,10 @@ internal data class ConnectionsActions(
                 onRetrySecrets = vm::retrySecrets,
                 onRetryFiles = vm::retryFiles,
                 onMessageShown = vm::onMessageShown,
+                onConnectMail = vm::onConnectMail,
+                onBillWatchChanged = vm::onBillWatchChanged,
+                onNoticeShown = vm::onNoticeShown,
+                onOpenSiteHandled = vm::onOpenSiteHandled,
             )
     }
 }
@@ -184,6 +194,13 @@ internal fun ConnectionsScreen(
             actions.onMessageShown()
         }
     }
+    val notice = state.notice?.let { stringResource(it.messageRes()) }
+    LaunchedEffect(notice) {
+        if (notice != null) {
+            snackbar.showSnackbar(notice, withDismissAction = true, duration = SnackbarDuration.Long)
+            actions.onNoticeShown()
+        }
+    }
     val dates = rememberDateFormatter()
     var tab by rememberSaveable { mutableStateOf(ConnectionsTab.Apps) }
     var query by rememberSaveable { mutableStateOf("") }
@@ -191,6 +208,13 @@ internal fun ConnectionsScreen(
     // The app or site whose details are open, by its key; the sheet always shows its latest state.
     var openKey by rememberSaveable { mutableStateOf<String?>(null) }
     val open = state.connections.items.firstOrNull { it.key() == openKey }
+    // A sign-in came back: show the Apps tab with that account's details open.
+    LaunchedEffect(state.openSite) {
+        val site = state.openSite ?: return@LaunchedEffect
+        tab = ConnectionsTab.Apps
+        openKey = site
+        actions.onOpenSiteHandled()
+    }
 
     Box(modifier = modifier.fillMaxSize()) {
         LazyColumn(
@@ -205,7 +229,7 @@ internal fun ConnectionsScreen(
                     selected = tab.ordinal,
                     counts =
                         listOf(
-                            state.connections.items.count { it.hasLogin },
+                            state.connections.items.count { it.isLinked },
                             state.secrets.items.size,
                             state.files.items.size,
                         ),
@@ -318,9 +342,9 @@ private fun LazyListScope.appsTab(
         item(key = "no-match") { EmptyState(ConnectionsIcons.Search, R.string.connections_no_match, null) }
         return
     }
-    val connected = shown.filter { it.isWebSite && it.hasLogin }
-    val available = shown.filter { it.isWebSite && !it.hasLogin }
-    val later = shown.filter { !it.isWebSite }
+    val connected = shown.filter { it.isLinked }
+    val available = shown.filter { (it.isWebSite || it.isMail) && !it.isLinked }
+    val later = shown.filter { !it.isWebSite && !it.isMail }
     group("connected", R.string.connections_group_connected, connected) { c, last ->
         ConnectionRow(c, dates, last, onOpen)
     }
@@ -379,15 +403,28 @@ private fun ConnectionRow(
     onOpen: (Connection) -> Unit,
 ) {
     val status = statusSummary(connection, dates)
-    val usable = connection.isWebSite
+    val usable = connection.isWebSite || connection.isMail
     PambiListRow(
         title = connection.name,
         onClick = { onOpen(connection) },
-        leading = { PambiBrandAvatar(connection.name, size = 40.dp, faded = !connection.enabled || !usable) },
+        leading = {
+            if (connection.isMail) {
+                PambiIconAvatar(
+                    ConnectionsIcons.Mail,
+                    size = 40.dp,
+                    accent = connection.isLinked,
+                    faded = !connection.enabled,
+                )
+            } else {
+                PambiBrandAvatar(connection.name, size = 40.dp, faded = !connection.enabled || !usable)
+            }
+        },
         subtitle = status.text,
         dot = status.dot,
         muted = !(connection.enabled && usable),
         last = last,
+        // The address and the reconnect date both matter, so a large font gets more lines for them.
+        subtitleMaxLines = if (connection.isMail) MAIL_SUBTITLE_LINES else 2,
     ) {
         when {
             !usable -> PambiTag(stringResource(R.string.connections_tag_app_only))
@@ -407,6 +444,7 @@ private fun statusSummary(
     dates: DateTimeFormatter,
 ): Status {
     val kinds = kindsText(connection.kinds) ?: ""
+    if (connection.isMail) return mailStatus(connection, dates)
     if (!connection.isWebSite) return Status(kinds, null)
     if (!connection.enabled) return Status(stringResource(R.string.connections_disabled), null)
     if (!connection.hasLogin) return Status(kinds, null)
@@ -431,7 +469,24 @@ private fun statusSummary(
     return Status(text, ConnectedGreen)
 }
 
-private val ConnectedGreen = PambiStatusColors.Ok
+@Composable
+private fun mailStatus(
+    connection: Connection,
+    dates: DateTimeFormatter,
+): Status {
+    val mail = connection.mail
+    if (!connection.enabled) return Status(stringResource(R.string.connections_disabled), null)
+    if (mail == null || !mail.connected) return Status(stringResource(R.string.mail_status_not_connected), null)
+    val connected =
+        mail.emailHint?.let { stringResource(R.string.mail_status_connected, it) }
+            ?: stringResource(R.string.mail_status_connected_plain)
+    val reconnect = mail.reconnectBy?.let { stringResource(R.string.mail_status_reconnect_by, dates.format(it)) }
+    return Status(listOfNotNull(connected, reconnect).joinToString(" · "), ConnectedGreen)
+}
+
+internal val ConnectedGreen = PambiStatusColors.Ok
+
+private const val MAIL_SUBTITLE_LINES = 4
 
 /** The visual height of a filter pill; the row is kept as tall as before so the screen does not shift. */
 private val PILL_HEIGHT = 36.dp
@@ -447,6 +502,10 @@ private fun ConnectionDetails(
     actions: ConnectionsActions,
     onClose: () -> Unit,
 ) {
+    if (connection.isMail) {
+        MailDetails(connection, busy, dates, actions, onClose)
+        return
+    }
     SecureSheet(onDismiss = onClose) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             PambiBrandAvatar(connection.name, size = 52.dp, faded = !connection.isWebSite)
@@ -581,7 +640,7 @@ private fun ConnectionDetails(
 }
 
 @Composable
-private fun DetailLine(
+internal fun DetailLine(
     label: String,
     value: String,
     ok: Boolean,
@@ -789,7 +848,7 @@ private fun AddButton(
 }
 
 @Composable
-private fun EmptyState(
+internal fun EmptyState(
     icon: ImageVector,
     @StringRes title: Int,
     @StringRes body: Int?,
@@ -833,7 +892,7 @@ private fun EmptyState(
  * Loading the first time, or could not load (with Try again), or an empty list when [empty] is given.
  * Returns true when the list is ready to show.
  */
-private fun <T> LazyListScope.sectionStatus(
+internal fun <T> LazyListScope.sectionStatus(
     key: String,
     section: Section<T>,
     @StringRes empty: Int?,
@@ -914,11 +973,12 @@ private fun ConnectionKind.labelRes(): Int =
         ConnectionKind.Stay -> R.string.connections_kind_stay
         ConnectionKind.Ride -> R.string.connections_kind_ride
         ConnectionKind.Tickets -> R.string.connections_kind_tickets
+        ConnectionKind.Mail -> R.string.connections_kind_mail
         ConnectionKind.Other -> R.string.connections_kind_other
     }
 
 @Composable
-private fun rememberDateFormatter(): DateTimeFormatter {
+internal fun rememberDateFormatter(): DateTimeFormatter {
     val locale = LocalConfiguration.current.locales[0]
     return remember(locale) {
         DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale).withZone(ZoneId.systemDefault())
@@ -1040,7 +1100,7 @@ private fun Sheets(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SecureSheet(
+internal fun SecureSheet(
     onDismiss: () -> Unit,
     content: @Composable () -> Unit,
 ) {
@@ -1158,6 +1218,14 @@ private fun ConfirmRemoval(
                     stringResource(R.string.connections_remove),
                 )
             }
+
+            is PendingRemoval.Mail -> {
+                Triple(
+                    stringResource(R.string.mail_disconnect_title, pending.connection.name),
+                    stringResource(R.string.mail_disconnect_body),
+                    stringResource(R.string.mail_disconnect_confirm),
+                )
+            }
         }
     AlertDialog(
         onDismissRequest = actions.onRemoveDismissed,
@@ -1191,5 +1259,18 @@ internal fun ConnectionsError.messageRes(): Int =
         ConnectionsError.Full -> R.string.connections_error_unknown
         ConnectionsError.EmptyFile -> R.string.connections_error_empty_file
         ConnectionsError.FileUnreadable -> R.string.connections_error_unreadable
+        ConnectionsError.AlreadyConnected -> R.string.connections_error_already_connected
+        ConnectionsError.Unavailable -> R.string.connections_error_unavailable
+        ConnectionsError.NoBrowser -> R.string.connections_error_no_browser
         ConnectionsError.Unknown -> R.string.connections_error_unknown
+    }
+
+@StringRes
+private fun ConnectionsNotice.messageRes(): Int =
+    when (this) {
+        ConnectionsNotice.MailConnected -> R.string.mail_notice_connected
+        ConnectionsNotice.MailDenied -> R.string.mail_notice_denied
+        ConnectionsNotice.MailExpired -> R.string.mail_notice_expired
+        ConnectionsNotice.MailFailed -> R.string.mail_notice_failed
+        ConnectionsNotice.MailDisconnected -> R.string.mail_notice_disconnected
     }

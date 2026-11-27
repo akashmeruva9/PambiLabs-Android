@@ -1,5 +1,6 @@
 [versions]
 androidxWebkit = "1.14.0"
+androidxBrowser = "1.9.0"
 agp = "9.5.1"
 kotlin = "2.4.21"
 ksp = "2.3.14"
@@ -31,6 +32,8 @@ ktlint = "1.8.0"
 
 [libraries]
 androidx-webkit = { module = "androidx.webkit:webkit", version.ref = "androidxWebkit" }
+# Chrome Custom Tabs, for a provider's own sign-in page (Google)
+androidx-browser = { module = "androidx.browser:browser", version.ref = "androidxBrowser" }
 # build-logic (compileOnly)
 android-gradlePlugin = { module = "com.android.tools.build:gradle", version.ref = "agp" }
 kotlin-gradlePlugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }

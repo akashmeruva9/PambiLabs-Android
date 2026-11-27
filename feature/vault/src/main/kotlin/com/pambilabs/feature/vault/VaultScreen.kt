@@ -1,13 +1,16 @@
 package com.pambilabs.feature.vault
 
 import android.content.ActivityNotFoundException
+import android.net.Uri
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -26,6 +29,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun VaultRoute(
     modifier: Modifier = Modifier,
+    onOpenBills: () -> Unit = {},
     viewModel: VaultViewModel = hiltViewModel(),
     connectionsViewModel: ConnectionsViewModel = hiltViewModel(),
 ) {
@@ -53,10 +57,29 @@ fun VaultRoute(
             activity?.let { scope.launch { if (viewModel.confirm(it, promptTitle, promptSubtitle)) save() } }
         }
 
+    // A provider's sign-in page (Google) opens in a browser tab, never in a WebView: the user signs in on the
+    // provider's own page and Pambi never sees the password. The list is read again when the app comes back.
+    val authUrl = connections.authUrl
+    LaunchedEffect(authUrl) {
+        val url = authUrl ?: return@LaunchedEffect
+        val context = activity ?: return@LaunchedEffect
+        try {
+            CustomTabsIntent
+                .Builder()
+                .setShowTitle(true)
+                .build()
+                .launchUrl(context, Uri.parse(url))
+            connectionsViewModel.onAuthPageOpened()
+        } catch (_: ActivityNotFoundException) {
+            connectionsViewModel.onAuthPageFailed()
+        }
+    }
+
     val actions =
-        remember(connectionsViewModel, activity) {
+        remember(connectionsViewModel, activity, onOpenBills) {
             val base = ConnectionsActions.from(connectionsViewModel)
             base.copy(
+                onOpenBills = onOpenBills,
                 onLoginSave = confirmed(connectionsViewModel::onLoginSave),
                 onSecretSave = confirmed(connectionsViewModel::onSecretSave),
                 onFileSave = confirmed(connectionsViewModel::onFileSave),

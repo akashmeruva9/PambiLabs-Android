@@ -14,6 +14,7 @@ import com.github.takahirom.roborazzi.captureScreenRoboImage
 import com.pambilabs.core.data.connections.Connection
 import com.pambilabs.core.data.connections.ConnectionHow
 import com.pambilabs.core.data.connections.ConnectionKind
+import com.pambilabs.core.data.connections.MailAccess
 import com.pambilabs.core.data.connections.SavedFile
 import com.pambilabs.core.data.connections.SavedSecret
 import com.pambilabs.core.designsystem.PambiTheme
@@ -99,6 +100,91 @@ class ConnectionsScreenshotTest {
         show(dark = true)
         capture("apps_large_font")
     }
+
+    // --- Gmail ---
+
+    private fun openGmail() {
+        compose.onNodeWithText("Gmail").performClick()
+        compose.waitForIdle()
+    }
+
+    @Test fun gmail_details_dark() {
+        show(dark = true)
+        openGmail()
+        capture("gmail_details_dark")
+    }
+
+    @Test fun gmail_details_light() {
+        show(dark = false)
+        openGmail()
+        capture("gmail_details_light")
+    }
+
+    @Test fun gmail_details_rtl() {
+        show(dark = true, direction = LayoutDirection.Rtl)
+        openGmail()
+        capture("gmail_details_rtl")
+    }
+
+    @Test fun gmail_details_large_font() {
+        RuntimeEnvironment.setFontScale(2f)
+        show(dark = false)
+        openGmail()
+        capture("gmail_details_large_font")
+    }
+
+    @Test fun gmail_not_connected_light() {
+        show(dark = false, withGmail(connected = false))
+        capture("gmail_not_connected_light")
+    }
+
+    @Test fun gmail_not_connected_details_dark() {
+        show(dark = true, withGmail(connected = false))
+        openGmail()
+        capture("gmail_not_connected_details_dark")
+    }
+
+    @Test fun gmail_not_connected_details_large_font() {
+        RuntimeEnvironment.setFontScale(2f)
+        show(dark = true, withGmail(connected = false))
+        openGmail()
+        capture("gmail_not_connected_details_large_font")
+    }
+
+    @Test fun gmail_disconnect_dialog_dark() {
+        show(dark = true, sample().copy(confirming = PendingRemoval.Mail(gmail(connected = true))))
+        compose.waitForIdle()
+        capture("gmail_disconnect_dialog_dark")
+    }
+}
+
+internal fun gmail(connected: Boolean): Connection =
+    Connection(
+        site = "gmail.com",
+        name = "Gmail",
+        kinds = listOf(ConnectionKind.Mail),
+        how = ConnectionHow.Api,
+        officialComingSoon = false,
+        enabled = true,
+        sessionSaved = false,
+        sessionExpiresAt = null,
+        passwordSaved = false,
+        mail =
+            if (connected) {
+                MailAccess(true, "a•••@gmail.com", true, Instant.parse("2026-12-04T10:00:00Z"))
+            } else {
+                MailAccess(false, null, false, null)
+            },
+    )
+
+private fun withGmail(connected: Boolean): ConnectionsUiState {
+    val s = sample()
+    return s.copy(
+        connections =
+            s.connections.copy(
+                items = s.connections.items.map { if (it.site == "gmail.com") gmail(connected) else it },
+            ),
+    )
 }
 
 internal fun sample(): ConnectionsUiState {
@@ -129,6 +215,7 @@ internal fun sample(): ConnectionsUiState {
                 loaded = true,
                 items =
                     listOf(
+                        gmail(connected = true),
                         web("Zepto", "zepto.com", ConnectionKind.Groceries, session = true, official = true),
                         web("Swiggy", "swiggy.com", ConnectionKind.RestaurantFood, session = true, official = true),
                         web("IRCTC", "irctc.co.in", ConnectionKind.Train, password = true),

@@ -4,9 +4,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.pambilabs.core.data.connections.Connection
 import com.pambilabs.core.data.connections.ConnectionLimits
+import com.pambilabs.core.data.connections.ConnectionLinks
 import com.pambilabs.core.data.connections.ConnectionsError
 import com.pambilabs.core.data.connections.ConnectionsRepository
 import com.pambilabs.core.data.connections.ConnectionsResult
+import com.pambilabs.core.data.connections.LinkOutcome
+import com.pambilabs.core.data.connections.LinkResult
 import com.pambilabs.core.data.connections.PickedFile
 import com.pambilabs.core.data.connections.SavedFile
 import com.pambilabs.core.data.connections.SavedSecret
@@ -78,7 +81,15 @@ sealed interface PendingRemoval {
     data class File(
         val file: SavedFile,
     ) : PendingRemoval
+
+    /** Disconnecting a mail account: revokes Pambi's access and deletes every bill found in the mail. */
+    data class Mail(
+        val connection: Connection,
+    ) : PendingRemoval
 }
+
+/** Something that went right (or how a sign-in ended), shown once like [ConnectionsUiState.message]. */
+enum class ConnectionsNotice { MailConnected, MailDenied, MailExpired, MailFailed, MailDisconnected }
 
 data class ConnectionsUiState(
     val connections: Section<Connection> = Section(),
@@ -94,6 +105,12 @@ data class ConnectionsUiState(
     val confirming: PendingRemoval? = null,
     /** A failed action outside any form, shown once and then cleared with [ConnectionsViewModel.onMessageShown]. */
     val message: ConnectionsError? = null,
+    /** Shown once and then cleared with [ConnectionsViewModel.onNoticeShown]. */
+    val notice: ConnectionsNotice? = null,
+    /** A provider's sign-in page to open in a browser tab, once; cleared with [ConnectionsViewModel.onAuthPageOpened]. */
+    val authUrl: String? = null,
+    /** The site whose details the screen should open (after a sign-in came back), once. */
+    val openSite: String? = null,
 )
 
 @HiltViewModel
@@ -101,11 +118,35 @@ class ConnectionsViewModel
     @Inject
     constructor(
         private val repository: ConnectionsRepository,
+        private val links: ConnectionLinks,
     ) : ViewModel() {
         private val _uiState = MutableStateFlow(ConnectionsUiState())
         val uiState: StateFlow<ConnectionsUiState> = _uiState.asStateFlow()
 
         private var loads: List<Job> = emptyList()
+
+        /** A connect attempt's key per site, kept after no answer so a second tap is not a second start. */
+        private val connectKeys = mutableMapOf<String, String>()
+
+        init {
+            viewModelScope.launch {
+                links.result.collect { result -> if (result != null) onLinkResult(result) }
+            }
+        }
+
+        /** A provider sign-in came back through the App Link: say how it went, open its details, read the list. */
+        private fun onLinkResult(result: LinkResult) {
+            links.consume(result)
+            val notice =
+                when (result.outcome) {
+                    LinkOutcome.Connected -> ConnectionsNotice.MailConnected
+                    LinkOutcome.Denied -> ConnectionsNotice.MailDenied
+                    LinkOutcome.Expired -> ConnectionsNotice.MailExpired
+                    LinkOutcome.Failed -> ConnectionsNotice.MailFailed
+                }
+            _uiState.update { it.copy(notice = notice, openSite = result.site) }
+            loadConnections()
+        }
 
         /** Reads all three lists again. Called each time the screen is unlocked, and by Retry. */
         fun refresh() {
@@ -141,6 +182,10 @@ class ConnectionsViewModel
         }
 
         fun onMessageShown() = _uiState.update { it.copy(message = null) }
+
+        fun onNoticeShown() = _uiState.update { it.copy(notice = null) }
+
+        fun onOpenSiteHandled() = _uiState.update { it.copy(openSite = null) }
 
         private fun loadConnections(): Job {
             _uiState.update { it.copy(connections = it.connections.copy(isLoading = true, error = null)) }
@@ -217,10 +262,90 @@ class ConnectionsViewModel
         ): Section<Connection> = copy(items = items.map { if (it.site == site) change(it) else it })
 
         fun onForgetLoginClicked(connection: Connection) {
-            if (connection.isWebSite && connection.hasLogin) {
-                _uiState.update { it.copy(confirming = PendingRemoval.Login(connection)) }
+            when {
+                connection.isMail && connection.isLinked -> {
+                    _uiState.update { it.copy(confirming = PendingRemoval.Mail(connection)) }
+                }
+
+                connection.isWebSite && connection.hasLogin -> {
+                    _uiState.update { it.copy(confirming = PendingRemoval.Login(connection)) }
+                }
             }
         }
+
+        // --- mail accounts (Gmail) ---
+
+        /**
+         * Asks the backend for the provider's sign-in page and hands it to the screen to open in a browser tab.
+         * The user signs in and allows read-only access there, on Google's own page; the result comes back as an
+         * App Link, and the list is read again when the app comes back to the front in any case.
+         */
+        fun onConnectMail(connection: Connection) {
+            val site = connection.site
+            if (!connection.isMail || site in _uiState.value.busySites) return
+            val key = connectKeys.getOrPut(site) { UUID.randomUUID().toString() }
+            _uiState.update { it.copy(busySites = it.busySites + site) }
+            viewModelScope.launch {
+                val r = repository.startConnect(site, key)
+                if (r !is ConnectionsResult.Failure || r.error != ConnectionsError.Network) connectKeys.remove(site)
+                when (r) {
+                    is ConnectionsResult.Success -> {
+                        _uiState.update { it.copy(busySites = it.busySites - site, authUrl = r.value) }
+                    }
+
+                    is ConnectionsResult.Failure -> {
+                        // Already connected (another phone, or a second tap) is not an error: the list catches up.
+                        val shown = r.error.takeIf { it != ConnectionsError.AlreadyConnected }
+                        _uiState.update { it.copy(busySites = it.busySites - site, message = shown) }
+                        if (shown == null) loadConnections()
+                    }
+                }
+            }
+        }
+
+        fun onAuthPageOpened() = _uiState.update { it.copy(authUrl = null) }
+
+        /** No browser could open the sign-in page. */
+        fun onAuthPageFailed() = _uiState.update { it.copy(authUrl = null, message = ConnectionsError.NoBrowser) }
+
+        /** Turns the daily bill check on or off. The switch moves at once and goes back if the backend refuses. */
+        fun onBillWatchChanged(
+            connection: Connection,
+            on: Boolean,
+        ) {
+            val site = connection.site
+            if (!connection.isLinked || connection.mail == null || site in _uiState.value.busySites) return
+            _uiState.update {
+                it.copy(
+                    busySites = it.busySites + site,
+                    connections = it.connections.replace(site) { c -> c.withBillWatch(on) },
+                )
+            }
+            viewModelScope.launch {
+                when (val r = repository.setBillWatch(site, on)) {
+                    is ConnectionsResult.Success -> {
+                        _uiState.update {
+                            it.copy(
+                                busySites = it.busySites - site,
+                                connections = it.connections.replace(site) { r.value },
+                            )
+                        }
+                    }
+
+                    is ConnectionsResult.Failure -> {
+                        _uiState.update {
+                            it.copy(
+                                busySites = it.busySites - site,
+                                connections = it.connections.replace(site) { c -> c.withBillWatch(!on) },
+                                message = r.error,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        private fun Connection.withBillWatch(on: Boolean): Connection = copy(mail = mail?.copy(billWatch = on))
 
         fun onAddLoginClicked(connection: Connection) {
             if (connection.isWebSite) {
@@ -383,17 +508,25 @@ class ConnectionsViewModel
             _uiState.update { it.copy(confirming = null) }
             when (pending) {
                 is PendingRemoval.Login -> forgetLogin(pending.connection.site)
+                is PendingRemoval.Mail -> forgetLogin(pending.connection.site, ConnectionsNotice.MailDisconnected)
                 is PendingRemoval.Secret -> remove(repository::deleteSecret, pending.secret.id, ::loadSecrets)
                 is PendingRemoval.File -> remove(repository::deleteFile, pending.file.id, ::loadFiles)
             }
         }
 
-        private fun forgetLogin(site: String) {
+        private fun forgetLogin(
+            site: String,
+            done: ConnectionsNotice? = null,
+        ) {
             _uiState.update { it.copy(busySites = it.busySites + site) }
             viewModelScope.launch {
                 val r = repository.forgetLogin(site)
                 _uiState.update {
-                    it.copy(busySites = it.busySites - site, message = (r as? ConnectionsResult.Failure)?.error)
+                    it.copy(
+                        busySites = it.busySites - site,
+                        message = (r as? ConnectionsResult.Failure)?.error,
+                        notice = if (r is ConnectionsResult.Success) done ?: it.notice else it.notice,
+                    )
                 }
                 loadConnections()
             }
