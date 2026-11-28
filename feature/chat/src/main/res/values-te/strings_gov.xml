@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The chat is translated in parts; these are the government form cards. -->
+<resources>
+    <string name="step_form">మీ ఫారం నింపుతోంది</string>
+    <string name="step_receipt">రసీదు నంబర్ వచ్చింది</string>
+    <string name="gov_form_title_cpgrams">మీ ఫిర్యాదు · CPGRAMS</string>
+    <string name="gov_form_title_nch">మీ ఫిర్యాదు · జాతీయ వినియోగదారుల హెల్ప్‌లైన్</string>
+    <string name="gov_form_title_other">మీ ఫారం</string>
+    <string name="gov_form_filling">లేనివి Pambi ఒక్కొక్కటిగా అడుగుతుంది</string>
+    <string name="gov_form_ready">పూర్తయింది. నింపే ముందు Pambi చదివి వినిపిస్తుంది</string>
+    <string name="gov_form_will_ask">Pambi అడుగుతుంది</string>
+    <string name="gov_field_government">ఎవరికి</string>
+    <string name="gov_field_organisation">శాఖ లేదా రాష్ట్రం</string>
+    <string name="gov_field_subject">విషయం</string>
+    <string name="gov_field_description">ఫిర్యాదులో ఏముంది</string>
+    <string name="gov_field_place">ప్రాంతం</string>
+    <string name="gov_field_pincode">పిన్ కోడ్</string>
+    <string name="gov_field_since">ఎప్పటి నుంచి</string>
+    <string name="gov_field_earlier_reference">ముందటి ఫిర్యాదు నంబర్</string>
+    <string name="gov_field_company">కంపెనీ</string>
+    <string name="gov_field_sector">సేవ</string>
+    <string name="gov_field_purchase_date">కొన్న లేదా చెల్లించిన తేదీ</string>
+    <string name="gov_field_amount">మొత్తం</string>
+    <string name="gov_field_order_reference">ఆర్డర్ లేదా బిల్ నంబర్</string>
+    <string name="gov_field_wants">మీకు ఏం కావాలి</string>
+    <string name="gov_receipt_title_cpgrams">ఫిర్యాదు నమోదైంది</string>
+    <string name="gov_receipt_title_nch">ఫిర్యాదు నమోదైంది</string>
+    <string name="gov_receipt_keep">స్థితి చూడటానికి ఈ నంబర్ దాచుకోండి</string>
+    <string name="gov_receipt_copy">నంబర్ కాపీ చేయండి</string>
+    <string name="gov_receipt_weekly">ప్రతి వారం చూడు</string>
+    <string name="gov_receipt_weekly_set">ప్రతి సోమవారం Pambi స్థితి చూస్తుంది</string>
+    <string name="gov_receipt_weekly_failed">వారపు తనిఖీ సెట్ కాలేదు. ఇంటర్నెట్ చూసి మళ్లీ ప్రయత్నించండి.</string>
+    <string name="gov_receipt_status">స్థితి పేజీ తెరవండి</string>
+    <string name="gov_choice_state">రాష్ట్ర ప్రభుత్వం</string>
+    <string name="gov_choice_central">కేంద్ర ప్రభుత్వం</string>
+    <string name="gov_choice_refund">డబ్బు తిరిగి</string>
+    <string name="gov_choice_replacement">మార్చిన వస్తువు</string>
+    <string name="gov_choice_repair">రిపేర్</string>
+    <string name="gov_choice_service">సేవ సరిచేయాలి</string>
+    <string name="gov_choice_other">ఇంకేదైనా</string>
+</resources>

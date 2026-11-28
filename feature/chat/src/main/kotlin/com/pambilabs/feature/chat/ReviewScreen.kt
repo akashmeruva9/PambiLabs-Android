@@ -74,7 +74,7 @@ fun ReviewRoute(
         is ReviewUiState.Ready -> {
             // Closing is the only way out: Pambi then checks the site for the order and reports in the chat.
             // If Pambi can't be reached, a second tap closes anyway; the task keeps waiting and can be reopened.
-            ReviewBrowser(s, onClose = { if (s.failed) onClose() else viewModel.onClose() })
+            ReviewBrowser(s, onClose = { seen -> if (s.failed) onClose() else viewModel.onClose(seen) })
         }
     }
 }
@@ -103,17 +103,18 @@ private fun Message(
 @Composable
 private fun ReviewBrowser(
     state: ReviewUiState.Ready,
-    onClose: () -> Unit,
+    onClose: (seenReference: String?) -> Unit,
 ) {
     val browser = rememberBrowserState(state.pass)
+    val close = { onClose(browser.seenReference) }
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-        AddressBar(browser, state, onClose)
+        AddressBar(browser, state, close)
         Box(Modifier.fillMaxWidth().height(2.dp)) {
             if (browser.loading) {
                 LinearProgressIndicator(progress = { browser.progress / FULL }, modifier = Modifier.fillMaxSize())
             }
         }
-        BrowserPage(state.pass, browser, onLeave = onClose, modifier = Modifier.weight(1f).fillMaxWidth())
+        BrowserPage(state.pass, browser, onLeave = close, modifier = Modifier.weight(1f).fillMaxWidth())
     }
 }
 

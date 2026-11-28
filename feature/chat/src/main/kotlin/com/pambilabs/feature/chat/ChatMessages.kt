@@ -59,6 +59,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.pambilabs.core.data.chat.GovReceipt
 import com.pambilabs.core.data.chat.LinkKind
 import com.pambilabs.core.data.chat.MessageLink
 import com.pambilabs.core.data.chat.SendState
@@ -69,6 +70,7 @@ import com.pambilabs.feature.chat.activity.ActivityBlock
 import com.pambilabs.feature.chat.activity.ActivityPhase
 import com.pambilabs.feature.chat.activity.ChatItem
 import com.pambilabs.feature.chat.activity.Outcome
+import com.pambilabs.feature.chat.activity.StatusCheck
 import com.pambilabs.feature.chat.activity.successColor
 
 /** What the list's rows can ask the screen to do. */
@@ -79,6 +81,7 @@ internal class MessageActions(
     val onQuickReply: (String) -> Unit,
     val onToggleActivity: (taskId: String, phase: ActivityPhase, expanded: Boolean) -> Unit,
     val onStopTask: (taskId: String) -> Unit = {},
+    val onWeeklyCheck: (GovReceipt) -> Unit = {},
 )
 
 @Composable
@@ -88,6 +91,7 @@ internal fun MessageList(
     now: () -> Long,
     actions: MessageActions,
     modifier: Modifier = Modifier,
+    statusChecks: Map<String, StatusCheck> = emptyMap(),
 ) {
     LazyColumn(
         state = listState,
@@ -110,7 +114,15 @@ internal fun MessageList(
                 }
 
                 is ChatItem.Activity -> {
-                    ActivityBlock(item, now, actions.onToggleActivity, actions.onOpenTask, onStop = actions.onStopTask)
+                    ActivityBlock(
+                        item,
+                        now,
+                        actions.onToggleActivity,
+                        actions.onOpenTask,
+                        onStop = actions.onStopTask,
+                        statusCheck = item.activity.receipt?.let { statusChecks[it.reference] },
+                        onWeeklyCheck = actions.onWeeklyCheck,
+                    )
                 }
 
                 is ChatItem.Time -> {

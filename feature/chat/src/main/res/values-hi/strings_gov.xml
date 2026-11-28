@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The chat is translated in parts; these are the government form cards. -->
+<resources>
+    <string name="step_form">आपका फ़ॉर्म भरा जा रहा है</string>
+    <string name="step_receipt">पावती संख्या मिल गई</string>
+    <string name="gov_form_title_cpgrams">आपकी शिकायत · CPGRAMS</string>
+    <string name="gov_form_title_nch">आपकी शिकायत · राष्ट्रीय उपभोक्ता हेल्पलाइन</string>
+    <string name="gov_form_title_other">आपका फ़ॉर्म</string>
+    <string name="gov_form_filling">जो बाकी है, Pambi एक-एक करके पूछेगा</string>
+    <string name="gov_form_ready">पूरा हो गया। भरने से पहले Pambi इसे पढ़कर सुनाएगा</string>
+    <string name="gov_form_will_ask">Pambi पूछेगा</string>
+    <string name="gov_field_government">किसके पास</string>
+    <string name="gov_field_organisation">विभाग या राज्य</string>
+    <string name="gov_field_subject">विषय</string>
+    <string name="gov_field_description">शिकायत में क्या लिखा है</string>
+    <string name="gov_field_place">जगह</string>
+    <string name="gov_field_pincode">पिन कोड</string>
+    <string name="gov_field_since">कब से</string>
+    <string name="gov_field_earlier_reference">पिछली शिकायत संख्या</string>
+    <string name="gov_field_company">कंपनी</string>
+    <string name="gov_field_sector">सेवा</string>
+    <string name="gov_field_purchase_date">खरीद या भुगतान की तारीख</string>
+    <string name="gov_field_amount">राशि</string>
+    <string name="gov_field_order_reference">ऑर्डर या बिल संख्या</string>
+    <string name="gov_field_wants">आप क्या चाहते हैं</string>
+    <string name="gov_receipt_title_cpgrams">शिकायत दर्ज हो गई</string>
+    <string name="gov_receipt_title_nch">शिकायत दर्ज हो गई</string>
+    <string name="gov_receipt_keep">स्थिति देखने के लिए यह संख्या संभालकर रखें</string>
+    <string name="gov_receipt_copy">संख्या कॉपी करें</string>
+    <string name="gov_receipt_weekly">हर हफ़्ते जाँचें</string>
+    <string name="gov_receipt_weekly_set">Pambi हर सोमवार स्थिति जाँचेगा</string>
+    <string name="gov_receipt_weekly_failed">हर हफ़्ते की जाँच सेट नहीं हो पाई। इंटरनेट देखें और फिर से कोशिश करें।</string>
+    <string name="gov_receipt_status">स्थिति पेज खोलें</string>
+    <string name="gov_choice_state">राज्य सरकार</string>
+    <string name="gov_choice_central">केंद्र सरकार</string>
+    <string name="gov_choice_refund">पैसे वापस</string>
+    <string name="gov_choice_replacement">बदला हुआ सामान</string>
+    <string name="gov_choice_repair">मरम्मत</string>
+    <string name="gov_choice_service">सेवा ठीक हो</string>
+    <string name="gov_choice_other">कुछ और</string>
+</resources>

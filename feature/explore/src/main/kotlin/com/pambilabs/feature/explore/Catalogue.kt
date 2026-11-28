@@ -66,6 +66,9 @@ private val NINE_AM: LocalTime = LocalTime.of(9, 0)
 private val CIVIC: LocalDate = LocalDate.of(2026, 11, 27)
 private val HEALTH_ADDED: LocalDate = LocalDate.of(2026, 11, 27)
 
+/** Government complaints by voice (docs/government.md in the backend, "Forms by voice"). */
+private val VOICE_FORMS: LocalDate = LocalDate.of(2026, 11, 29)
+
 /** Everything Pambi can do, in the order shown. New ones are also shown first, in the "New" strip. */
 internal val CATALOGUE: List<Workflow> =
     listOf(
@@ -279,6 +282,16 @@ internal val CATALOGUE: List<Workflow> =
             R.string.wf_grievance_details,
             R.string.wf_grievance_example,
             CIVIC,
+        ),
+        Workflow(
+            "consumer_complaint",
+            WorkflowCategory.Government,
+            ExploreIcons.Bag,
+            R.string.wf_consumer_title,
+            R.string.wf_consumer_summary,
+            R.string.wf_consumer_details,
+            R.string.wf_consumer_example,
+            VOICE_FORMS,
         ),
         Workflow(
             "pan_aadhaar",

@@ -57,6 +57,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.pambilabs.core.data.chat.GovReceipt
 import com.pambilabs.core.data.chat.SkipReason
 import com.pambilabs.core.data.chat.StepAction
 import com.pambilabs.core.data.chat.StepKind
@@ -98,6 +99,8 @@ internal fun ActivityBlock(
     onOpenTask: (String) -> Unit,
     modifier: Modifier = Modifier,
     onStop: (taskId: String) -> Unit = {},
+    statusCheck: StatusCheck? = null,
+    onWeeklyCheck: (GovReceipt) -> Unit = {},
 ) {
     val activity = item.activity
     Surface(
@@ -139,6 +142,20 @@ internal fun ActivityBlock(
                     activity.comparison,
                     modifier = Modifier.padding(start = 6.dp, end = 6.dp, bottom = 8.dp),
                 )
+            }
+            // The form stays in view while Pambi asks for what is missing; the receipt replaces it once filed.
+            val receipt = activity.receipt
+            if (receipt != null) {
+                GovReceiptCard(
+                    receipt = receipt,
+                    statusCheck = statusCheck,
+                    onWeeklyCheck = onWeeklyCheck,
+                    modifier = Modifier.padding(start = 8.dp, end = 8.dp, bottom = 8.dp),
+                )
+            } else {
+                activity.form?.let {
+                    GovFormCard(it, modifier = Modifier.padding(start = 6.dp, end = 6.dp, bottom = 8.dp))
+                }
             }
         }
     }

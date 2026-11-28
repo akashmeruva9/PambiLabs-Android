@@ -207,9 +207,14 @@ internal class OkHttpPambiApi(
     override suspend fun reviewed(
         taskId: String,
         outcome: String,
+        reference: String?,
     ): ApiResult<Unit> =
         signedIn { token ->
-            post("v1/tasks/$taskId/reviewed", json.encode(ReviewedBody.serializer(), ReviewedBody(outcome)), token)
+            post(
+                "v1/tasks/$taskId/reviewed",
+                json.encode(ReviewedBody.serializer(), ReviewedBody(outcome, reference)),
+                token,
+            )
         }.discard()
 
     override suspend fun submitSecret(

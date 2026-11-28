@@ -34,6 +34,7 @@ import androidx.core.net.toUri
 import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewFeature
 import com.pambilabs.feature.chat.R
+import org.json.JSONTokener
 import java.net.URISyntaxException
 
 /** Sets a WebView up to behave like Chrome: same engine, with the features Chrome turns on for every page. */
@@ -139,6 +140,27 @@ internal class PageClient(
         if (isPopup) return
         state.loading = false
         state.syncNavigation(view)
+        readReceipt(view, url)
+    }
+
+    /**
+     * After a government form is submitted, the portal shows its acknowledgement number. It is read here, on the
+     * phone, only on the portal's own pages, and only handed to Pambi when the user closes the page (it is checked
+     * again there). No page text leaves the phone.
+     */
+    private fun readReceipt(
+        view: WebView,
+        url: String?,
+    ) {
+        val scan = state.receiptScan ?: return
+        val host = hostOf(url).lowercase()
+        val site = state.receiptHost
+        if (host.isEmpty() || !(host == site || host.endsWith(".$site"))) return
+        view.evaluateJavascript(PAGE_TEXT_JS) { result ->
+            val text =
+                runCatching { JSONTokener(result).nextValue() as? String }.getOrNull() ?: return@evaluateJavascript
+            scan.find(text)?.let { state.seenReference = it }
+        }
     }
 
     override fun doUpdateVisitedHistory(
@@ -441,3 +463,6 @@ internal fun download(
         Toast.makeText(context, R.string.browser_download_failed, Toast.LENGTH_SHORT).show()
     }
 }
+
+/** The page's visible text, capped: enough for a confirmation box. */
+private const val PAGE_TEXT_JS = "(function(){var b=document.body;return b?b.innerText.slice(0,20000):'';})()"

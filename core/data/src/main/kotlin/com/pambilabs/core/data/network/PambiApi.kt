@@ -118,6 +118,7 @@ internal interface PambiApi {
     suspend fun reviewed(
         taskId: String,
         outcome: String,
+        reference: String? = null,
     ): ApiResult<Unit>
 
     /** Sends a one-time code, or a site's username and password, to a task waiting for it. Never via the chat. */

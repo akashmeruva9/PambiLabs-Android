@@ -70,6 +70,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.pambilabs.core.data.chat.GovReceipt
 import com.pambilabs.core.data.chat.LinkKind
 import com.pambilabs.core.data.chat.MessageLink
 import com.pambilabs.core.data.chat.REVIEW_SCHEME
@@ -206,6 +207,7 @@ fun ChatRoute(
         onQuickReply = { text -> withLocation { viewModel.onQuickReply(text) } },
         onToggleActivity = viewModel::onToggleActivity,
         onStopTask = viewModel::onStopTask,
+        onWeeklyCheck = viewModel::onWeeklyCheck,
         onMenu = onMenu,
         onNewChat = onNewChat,
         modifier = modifier,
@@ -230,6 +232,7 @@ internal fun ChatScreen(
     onSuggestion: (String) -> Unit = {},
     onToggleActivity: (taskId: String, phase: ActivityPhase, expanded: Boolean) -> Unit = { _, _, _ -> },
     onStopTask: (taskId: String) -> Unit = {},
+    onWeeklyCheck: (GovReceipt) -> Unit = {},
     clock: () -> Long = System::currentTimeMillis,
 ) {
     Column(modifier = modifier.fillMaxSize()) {
@@ -242,8 +245,24 @@ internal fun ChatScreen(
                     state = state,
                     clock = clock,
                     actions =
-                        remember(onRetry, onOpenTask, onOpenLink, onQuickReply, onToggleActivity, onStopTask) {
-                            MessageActions(onRetry, onOpenTask, onOpenLink, onQuickReply, onToggleActivity, onStopTask)
+                        remember(
+                            onRetry,
+                            onOpenTask,
+                            onOpenLink,
+                            onQuickReply,
+                            onToggleActivity,
+                            onStopTask,
+                            onWeeklyCheck,
+                        ) {
+                            MessageActions(
+                                onRetry,
+                                onOpenTask,
+                                onOpenLink,
+                                onQuickReply,
+                                onToggleActivity,
+                                onStopTask,
+                                onWeeklyCheck,
+                            )
                         },
                 )
             }
@@ -298,7 +317,13 @@ private fun Conversation(
         }
     }
     Box(modifier = Modifier.fillMaxSize()) {
-        MessageList(items = items, listState = listState, now = nowProvider, actions = actions)
+        MessageList(
+            items = items,
+            listState = listState,
+            now = nowProvider,
+            actions = actions,
+            statusChecks = state.statusChecks,
+        )
         AnimatedVisibility(
             visible = workingOffScreen && working != null,
             enter = fadeIn() + slideInVertically(),

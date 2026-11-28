@@ -1,6 +1,9 @@
 package com.pambilabs.feature.chat.activity
 
 import com.pambilabs.core.data.chat.ChatMessage
+import com.pambilabs.core.data.chat.GovForm
+import com.pambilabs.core.data.chat.GovPortal
+import com.pambilabs.core.data.chat.GovReceipt
 import com.pambilabs.core.data.chat.PickRule
 import com.pambilabs.core.data.chat.SendState
 import com.pambilabs.core.data.chat.Sender
@@ -276,5 +279,33 @@ class ActivityModelTest {
                 step(1, StepKind.Open, StepStatus.Running, task = "going"),
             )
         assertEquals(listOf("going", "new"), tasksToRefresh(messages, steps))
+    }
+
+    @Test
+    fun `a government form and its receipt are cards, not timeline lines`() {
+        val form = GovForm(GovPortal.Cpgrams, complete = true, fields = emptyList())
+        val receipt = GovReceipt(GovPortal.Cpgrams, "DARPG/E/2026/0004567", null)
+        val steps =
+            listOf(
+                TaskStep("t1", "c", 1, StepKind.Plan, StepStatus.Done, 1L, sites = listOf("pgportal.gov.in")),
+                TaskStep("t1", "c", 2, StepKind.Form, StepStatus.Done, 2L, form = form),
+                TaskStep("t1", "c", 3, StepKind.Open, StepStatus.Done, 3L, site = "pgportal.gov.in"),
+                TaskStep("t1", "c", 4, StepKind.Receipt, StepStatus.Done, 4L, receipt = receipt),
+                TaskStep("t1", "c", 5, StepKind.Done, StepStatus.Done, 5L),
+            )
+        val a = buildActivities(steps).single()
+        assertEquals(form, a.form)
+        assertEquals(receipt, a.receipt)
+        val kinds = a.timeline.mapNotNull { (it as? TimelineEntry.Step)?.step?.kind }
+        assertEquals(listOf(StepKind.Plan, StepKind.Open), kinds)
+    }
+
+    @Test
+    fun `amounts use Indian grouping`() {
+        assertEquals("2,499", indianAmount("2499"))
+        assertEquals("1,23,456", indianAmount("123456"))
+        assertEquals("12,34,567.50", indianAmount("1234567.50"))
+        assertEquals("999", indianAmount("999"))
+        assertEquals("about 500", indianAmount("about 500"))
     }
 }

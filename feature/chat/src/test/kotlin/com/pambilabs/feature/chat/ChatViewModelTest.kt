@@ -4,6 +4,8 @@ import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
 import com.pambilabs.core.data.chat.ChatMessage
 import com.pambilabs.core.data.chat.ChatRepository
+import com.pambilabs.core.data.chat.GovPortal
+import com.pambilabs.core.data.chat.GovReceipt
 import com.pambilabs.core.data.chat.SendResult
 import com.pambilabs.core.data.chat.SendState
 import com.pambilabs.core.data.chat.Sender
@@ -13,11 +15,15 @@ import com.pambilabs.core.data.chat.TaskStep
 import com.pambilabs.core.data.health.EmergencyAlerts
 import com.pambilabs.core.data.health.EmergencyReason
 import com.pambilabs.core.data.location.LocationExplained
+import com.pambilabs.core.data.routines.RoutineSchedule
+import com.pambilabs.core.data.routines.RoutinesRepository
+import com.pambilabs.core.data.routines.RoutinesResult
 import com.pambilabs.core.data.voice.Recording
 import com.pambilabs.core.data.voice.VoiceRecorder
 import com.pambilabs.core.emergency.EmergencyCheck
 import com.pambilabs.feature.chat.activity.ActivityPhase
 import com.pambilabs.feature.chat.activity.ChatItem
+import com.pambilabs.feature.chat.activity.StatusCheck
 import com.pambilabs.feature.chat.activity.step
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -38,6 +44,8 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import java.time.DayOfWeek
+import java.time.LocalTime
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ChatViewModelTest {
@@ -50,6 +58,7 @@ class ChatViewModelTest {
         }
 
     private val recorder = mockk<VoiceRecorder>(relaxed = true)
+    private val routines = mockk<RoutinesRepository>(relaxed = true)
     private val alerts = EmergencyAlerts()
     private val location =
         mockk<LocationExplained>(relaxed = true) {
@@ -72,6 +81,7 @@ class ChatViewModelTest {
                     recorder,
                     location,
                     EmergencyCheck(alerts),
+                    routines,
                 )
             vm.uiState.test {
                 assertEquals(ChatUiState(locationExplained = false), awaitItem())
@@ -94,6 +104,7 @@ class ChatViewModelTest {
                     recorder,
                     location,
                     EmergencyCheck(alerts),
+                    routines,
                 )
             vm.uiState.test {
                 awaitItem()
@@ -114,6 +125,7 @@ class ChatViewModelTest {
                     recorder,
                     location,
                     EmergencyCheck(alerts),
+                    routines,
                 )
             vm.uiState.test {
                 awaitItem()
@@ -136,6 +148,7 @@ class ChatViewModelTest {
                 recorder,
                 location,
                 EmergencyCheck(alerts),
+                routines,
             )
         vm.onInputChanged("  ")
         vm.onSend()
@@ -151,6 +164,7 @@ class ChatViewModelTest {
                 recorder,
                 location,
                 EmergencyCheck(alerts),
+                routines,
             )
         vm.onRetry("m1")
         coVerify { chat.retry("m1") }
@@ -166,6 +180,7 @@ class ChatViewModelTest {
                     recorder,
                     location,
                     EmergencyCheck(alerts),
+                    routines,
                 )
             vm.uiState.test {
                 assertEquals("Book a bus", expectMostRecentItem().input)
@@ -188,6 +203,7 @@ class ChatViewModelTest {
                     recorder,
                     location,
                     EmergencyCheck(alerts),
+                    routines,
                 )
             vm.uiState.test {
                 awaitItem()
@@ -215,6 +231,7 @@ class ChatViewModelTest {
                     recorder,
                     location,
                     EmergencyCheck(alerts),
+                    routines,
                 )
             vm.uiState.test {
                 awaitItem()
@@ -239,6 +256,7 @@ class ChatViewModelTest {
                     recorder,
                     location,
                     EmergencyCheck(alerts),
+                    routines,
                 )
             vm.uiState.test {
                 awaitItem()
@@ -265,6 +283,7 @@ class ChatViewModelTest {
                     recorder,
                     location,
                     EmergencyCheck(alerts),
+                    routines,
                 )
             vm.uiState.test {
                 awaitItem()
@@ -291,6 +310,7 @@ class ChatViewModelTest {
                     recorder,
                     location,
                     EmergencyCheck(alerts),
+                    routines,
                 )
             vm.uiState.test {
                 awaitItem()
@@ -318,6 +338,7 @@ class ChatViewModelTest {
                     recorder,
                     location,
                     EmergencyCheck(alerts),
+                    routines,
                 )
             vm.uiState.test {
                 awaitItem()
@@ -344,6 +365,7 @@ class ChatViewModelTest {
                     recorder,
                     location,
                     EmergencyCheck(alerts),
+                    routines,
                 )
             vm.uiState.test {
                 awaitItem()
@@ -366,6 +388,7 @@ class ChatViewModelTest {
                     recorder,
                     location,
                     EmergencyCheck(alerts),
+                    routines,
                 )
             vm.uiState.test {
                 awaitItem()
@@ -390,6 +413,7 @@ class ChatViewModelTest {
                     recorder,
                     location,
                     EmergencyCheck(alerts),
+                    routines,
                 )
             vm.uiState.test {
                 awaitItem()
@@ -415,6 +439,7 @@ class ChatViewModelTest {
                     recorder,
                     location,
                     EmergencyCheck(alerts),
+                    routines,
                 )
             vm.uiState.test {
                 awaitItem()
@@ -438,6 +463,7 @@ class ChatViewModelTest {
                     recorder,
                     location,
                     EmergencyCheck(alerts),
+                    routines,
                 )
             vm.uiState.test {
                 awaitItem()
@@ -457,6 +483,7 @@ class ChatViewModelTest {
                     recorder,
                     location,
                     EmergencyCheck(alerts),
+                    routines,
                 )
             vm.uiState.test {
                 awaitItem()
@@ -490,6 +517,7 @@ class ChatViewModelTest {
                 recorder,
                 location,
                 EmergencyCheck(alerts),
+                routines,
             )
             coVerify { chat.refreshActivity("task-9") }
         }
@@ -504,6 +532,7 @@ class ChatViewModelTest {
                     recorder,
                     location,
                     EmergencyCheck(alerts),
+                    routines,
                 )
             vm.onInputChanged("ambulance bulao")
 
@@ -524,11 +553,44 @@ class ChatViewModelTest {
                     recorder,
                     location,
                     EmergencyCheck(alerts),
+                    routines,
                 )
             vm.onInputChanged("I accidentally ordered two pizzas")
 
             vm.onSendRequested()
 
             assertNull(alerts.current.value)
+        }
+
+    @Test
+    fun `a weekly status check is a routine the user starts from the receipt`() =
+        runTest {
+            val receipt = GovReceipt(GovPortal.Cpgrams, "DARPG/E/2026/0004567", "https://pgportal.gov.in/Status")
+            coEvery { routines.create(any(), any(), any(), any(), any()) } returns
+                RoutinesResult.Success(mockk(relaxed = true))
+            val vm =
+                ChatViewModel(
+                    SavedStateHandle(mapOf("chatId" to "chat-a")),
+                    chat,
+                    recorder,
+                    location,
+                    EmergencyCheck(alerts),
+                    routines,
+                )
+            vm.uiState.test {
+                awaitItem()
+                vm.onWeeklyCheck(receipt)
+                vm.onWeeklyCheck(receipt) // a second tap does not make a second routine
+                assertEquals(StatusCheck.Set, expectMostRecentItem().statusChecks["DARPG/E/2026/0004567"])
+            }
+            coVerify(exactly = 1) {
+                routines.create(
+                    "status-check-DARPG/E/2026/0004567",
+                    "Grievance DARPG/E/2026/0004567",
+                    match { it.contains("https://pgportal.gov.in/Status") && it.contains("Do not submit") },
+                    RoutineSchedule.Weekly(setOf(DayOfWeek.MONDAY), LocalTime.of(10, 0)),
+                    true,
+                )
+            }
         }
 }

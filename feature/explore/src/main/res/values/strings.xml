@@ -228,10 +228,10 @@
     <string name="wf_status_details">Pambi looks up the status on the official site and tells you where it stands. Make it a routine to hear when it changes.</string>
     <string name="wf_status_example">Check the status of my PAN card application</string>
 
-    <string name="wf_grievance_title">File a grievance (CPGRAMS)</string>
-    <string name="wf_grievance_summary">Complain to a government department, in your words.</string>
-    <string name="wf_grievance_details">Tell Pambi what happened. It drafts the grievance, fills it in on CPGRAMS (pgportal.gov.in), and stops before Submit so you can read it and submit it yourself.</string>
-    <string name="wf_grievance_example">Help me file a grievance on CPGRAMS (pgportal.gov.in). Ask me what happened, draft it, and stop before Submit.</string>
+    <string name="wf_grievance_title">File a complaint by voice</string>
+    <string name="wf_grievance_summary">Say what\'s wrong in your language. Pambi fills the government form.</string>
+    <string name="wf_grievance_details">Say the problem once, in your own language: no power, water, roads, pension, ration card. Pambi picks the right department on CPGRAMS (pgportal.gov.in), asks only what is missing, one question at a time, and reads the whole complaint back to you. It fills the form and stops before Submit: you check it and submit it yourself. Then it tells you the registration number and can check the status every week.</string>
+    <string name="wf_grievance_example">I want to file a complaint with the government. Ask me what happened.</string>
 
     <string name="wf_pan_aadhaar_title">Check PAN–Aadhaar link</string>
     <string name="wf_pan_aadhaar_summary">See if your PAN is linked, on the Income Tax site.</string>
@@ -288,4 +288,8 @@
     <string name="wf_emergency_title">Emergency help</string>
     <string name="wf_emergency_summary">112, 108 and the nearest hospital, one tap away</string>
     <string name="wf_emergency_details">Opens your phone\'s dialler with 112 or 108 filled in, or your maps app for the nearest hospital. Works with no internet.</string>
+    <string name="wf_consumer_title">Consumer complaint</string>
+    <string name="wf_consumer_summary">Refund not received or a faulty product? Complain by voice.</string>
+    <string name="wf_consumer_details">Tell Pambi what went wrong with a company: a refund that never came, a faulty product, a telecom or bank service. It fills the National Consumer Helpline form (consumerhelpline.gov.in), asking only what is missing, and stops before Submit so you submit it yourself.</string>
+    <string name="wf_consumer_example">I want to file a consumer complaint against a company. Ask me what happened.</string>
 </resources>
