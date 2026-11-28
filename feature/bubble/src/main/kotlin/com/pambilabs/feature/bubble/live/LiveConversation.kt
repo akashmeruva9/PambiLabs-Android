@@ -19,6 +19,7 @@ import com.pambilabs.feature.bubble.BubbleSystem
 import com.pambilabs.feature.bubble.CaptureOutcome
 import com.pambilabs.feature.bubble.GuideRequest
 import com.pambilabs.feature.bubble.backendCode
+import com.pambilabs.feature.bubble.capture.GuideFreshness
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
@@ -277,6 +278,20 @@ class LiveConversation
             if (answer.steps.isEmpty()) return
             cancelListening()
             onStopSpeaking()
+            if (clock() - pic.capturedAtMillis > GuideFreshness.MAX_AGE_MILLIS) {
+                // The answer was spoken first, so its picture may be too old to point from. Rather than show "the
+                // screen changed", ask the same thing about the screen as it is now and go straight to the steps.
+                val q = lastQuestion
+                val words = q?.text ?: answer.heard?.takeIf { q?.audio != null }
+                val action =
+                    when {
+                        q == null || q.action == ScreenAction.Next -> ScreenAction.Explain
+                        q.audio != null -> if (words != null) ScreenAction.Ask else ScreenAction.Explain
+                        else -> q.action
+                    }
+                ask(action, text = words.takeIf { action == ScreenAction.Ask }, guideAfter = true)
+                return
+            }
             answer.steps.mapNotNull { it.audio }.forEach { stepClip(it) }
             bus.showGuide(
                 GuideRequest(
@@ -429,6 +444,7 @@ class LiveConversation
             action: ScreenAction,
             audio: SpokenQuestion? = null,
             guideAfter: Boolean = false,
+            text: String? = null,
         ) {
             if (asking?.isActive == true) return
             if (audio == null) heardFollowUp = false
@@ -465,6 +481,7 @@ class LiveConversation
                                         },
                                     picture = outcome.picture,
                                     sessionId = session,
+                                    text = text,
                                     audio = audio,
                                     language = lang,
                                     targetLanguage = if (action == ScreenAction.Translate) lang else null,

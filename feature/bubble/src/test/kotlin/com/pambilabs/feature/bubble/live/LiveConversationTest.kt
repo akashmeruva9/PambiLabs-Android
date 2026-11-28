@@ -25,6 +25,7 @@ import com.pambilabs.core.i18n.SupportedLanguage
 import com.pambilabs.feature.bubble.BubbleBus
 import com.pambilabs.feature.bubble.BubbleSystem
 import com.pambilabs.feature.bubble.CaptureOutcome
+import com.pambilabs.feature.bubble.capture.GuideFreshness
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -64,8 +65,10 @@ class LiveConversationTest {
 
     private val screen = ScreenGeometry(1080, 2400, 0)
 
-    private fun picture(n: Int) =
-        CaptureOutcome.Picture(ScreenPicture(byteArrayOf(n.toByte()), 0.5, screen), n * 1_000L)
+    /** The phone's clock; each picture is stamped with it when taken. */
+    private var now = 2_000L
+
+    private fun picture(n: Int) = CaptureOutcome.Picture(ScreenPicture(byteArrayOf(n.toByte()), 0.5, screen), now)
 
     /** Each grab is a new picture of the screen, numbered 1, 2, 3… */
     private var grabs = 0
@@ -128,7 +131,8 @@ class LiveConversationTest {
 
     private val prefs = mockk<BubblePrefs>(relaxed = true) { every { showWords } returns flowOf(false) }
 
-    private fun live() = LiveConversation(screens, recorder, player, bus, locale, system, prefs)
+    private fun live() =
+        LiveConversation(screens, recorder, player, bus, locale, system, prefs).also { it.clock = { now } }
 
     /** Speaks for [millis] (loud), then goes quiet. */
     private fun speak(millis: Long) = repeat((millis / 100).toInt()) { levels.addLast(9_000) }
@@ -261,7 +265,7 @@ class LiveConversationTest {
             assertEquals(2, grabs)
             val guide = bus.guide.value
             assertNotNull(guide)
-            assertEquals(2_000L, guide!!.capturedAtMillis, "the guide points from the new picture")
+            assertEquals(now, guide!!.capturedAtMillis, "the guide points from the new picture")
         }
 
     @Test
@@ -401,5 +405,22 @@ class LiveConversationTest {
             runCurrent()
             assertTrue(live.state.value.showWords)
             coVerify { prefs.setShowWords(true) }
+        }
+
+    @Test
+    fun `Show me after a long spoken answer looks at the screen again instead of pointing from an old picture`() =
+        runTest(dispatcher) {
+            answers()
+            val live = live()
+            live.onQuick(ScreenAction.Explain)
+            runCurrent()
+            now += GuideFreshness.MAX_AGE_MILLIS + 5_000
+            live.onShowMe()
+            runCurrent()
+            assertEquals(2, grabs, "a fresh picture of the screen as it is now")
+            assertEquals(ScreenAction.Explain, questions.last().action, "the same question again")
+            val guide = bus.guide.value
+            assertNotNull(guide)
+            assertEquals(now, guide!!.capturedAtMillis, "the guide points from the new picture")
         }
 }
