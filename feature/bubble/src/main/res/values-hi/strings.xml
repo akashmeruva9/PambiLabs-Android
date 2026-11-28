@@ -103,4 +103,9 @@
     <string name="live_no_voice">यह जवाब बोलकर नहीं सुना पाया</string>
     <string name="live_words_show">शब्द भी दिखाएँ</string>
     <string name="live_words_hide">सिर्फ़ आवाज़</string>
+    <string name="live_open_app">%1$s खोलें</string>
+    <string name="live_menu_close">मेन्यू बंद करें</string>
+    <string name="bubble_state_listening">Pambi सुन रहा है</string>
+    <string name="bubble_state_thinking">Pambi आपकी स्क्रीन देख रहा है</string>
+    <string name="bubble_state_speaking">Pambi बोल रहा है</string>
 </resources>

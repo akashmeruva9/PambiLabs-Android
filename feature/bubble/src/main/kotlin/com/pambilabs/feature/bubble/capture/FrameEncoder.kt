@@ -34,16 +34,18 @@ internal object FrameEncoder {
 
     /**
      * Scales [full] down, tells a blacked-out (secure) frame, and compresses it to fit the upload limit. Recycles
-     * [full].
+     * [full] unless [keepFull] (the caller is still reading its text, and recycles it after).
      */
     fun encode(
         full: Bitmap,
         screen: ScreenGeometry,
         capturedAt: Long,
+        keepFull: Boolean = false,
     ): CaptureOutcome {
         val size = Downscale.fit(full.width, full.height)
-        val small = if (size.width == full.width) full else full.scale(size.width, size.height)
-        if (small !== full) full.recycle()
+        val small =
+            if (size.width == full.width && !keepFull) full else full.scale(size.width, size.height)
+        if (small !== full && !keepFull) full.recycle()
         try {
             val pixels = IntArray(small.width * small.height)
             small.getPixels(pixels, 0, small.width, 0, 0, small.width, small.height)

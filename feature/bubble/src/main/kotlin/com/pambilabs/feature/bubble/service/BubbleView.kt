@@ -93,6 +93,105 @@ internal class BubbleView(
             invalidate()
         }
 
+    /** What Pambi is doing, drawn on the bubble itself; the bubble is the whole interface while sharing. */
+    var mood: BubbleMood = BubbleMood.Idle
+        set(value) {
+            if (field == value) return
+            field = value
+            val words =
+                when (value) {
+                    BubbleMood.Listening -> R.string.bubble_state_listening
+                    BubbleMood.Thinking -> R.string.bubble_state_thinking
+                    BubbleMood.Speaking -> R.string.bubble_state_speaking
+                    BubbleMood.Idle -> null
+                }
+            words?.let { announceForAccessibility(context.getString(it)) }
+            animateMood()
+            invalidate()
+        }
+
+    /** The microphone's loudness, 0..1, while listening. */
+    var level: Float = 0f
+        set(value) {
+            field = value
+            if (mood == BubbleMood.Listening) invalidate()
+        }
+
+    private var phase = 0f
+    private var moodAnim: ValueAnimator? = null
+    private val moodPaint =
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeCap = Paint.Cap.ROUND
+            color = PambiPalette.Signal.composeArgb()
+        }
+    private val wave = android.graphics.Path()
+
+    private fun animateMood() {
+        moodAnim?.cancel()
+        moodAnim = null
+        phase = 0f
+        // "Remove animations" on: the state still shows, standing still.
+        if (mood == BubbleMood.Idle || !ValueAnimator.areAnimatorsEnabled()) return
+        moodAnim =
+            ValueAnimator.ofFloat(0f, 1f).apply {
+                duration = if (mood == BubbleMood.Thinking) THINK_MILLIS else PULSE_MILLIS
+                repeatCount = ValueAnimator.INFINITE
+                interpolator = android.view.animation.LinearInterpolator()
+                addUpdateListener {
+                    phase = it.animatedValue as Float
+                    invalidate()
+                }
+                start()
+            }
+    }
+
+    private fun drawMood(
+        canvas: Canvas,
+        cx: Float,
+        cy: Float,
+        r: Float,
+    ) {
+        val room = (minOf(width, height) / 2f - r - density).coerceAtLeast(2f * density)
+        moodPaint.strokeWidth = MOOD_STROKE_DP * density
+        when (mood) {
+            BubbleMood.Idle -> {
+                Unit
+            }
+
+            BubbleMood.Listening -> {
+                // A ring that breathes with the voice.
+                val grow = room * (0.35f + 0.65f * level.coerceIn(0f, 1f))
+                moodPaint.alpha = 255
+                canvas.drawCircle(cx, cy, r + grow * 0.6f, moodPaint)
+                moodPaint.alpha = (120 * (1f - phase)).toInt()
+                canvas.drawCircle(cx, cy, r + room * phase, moodPaint)
+                moodPaint.alpha = 255
+            }
+
+            BubbleMood.Thinking -> {
+                val rr = r + room * 0.5f
+                canvas.drawArc(cx - rr, cy - rr, cx + rr, cy + rr, phase * 360f, THINK_SWEEP, false, moodPaint)
+            }
+
+            BubbleMood.Speaking -> {
+                // A gentle wave around the disc.
+                wave.reset()
+                val base = r + room * 0.5f
+                val amp = room * 0.35f
+                for (i in 0..WAVE_POINTS) {
+                    val a = (i.toFloat() / WAVE_POINTS) * 2f * Math.PI.toFloat()
+                    val rad = base + amp * kotlin.math.sin(a * WAVE_LOBES + phase * 2f * Math.PI.toFloat())
+                    val x = cx + rad * kotlin.math.cos(a)
+                    val y = cy + rad * kotlin.math.sin(a)
+                    if (i == 0) wave.moveTo(x, y) else wave.lineTo(x, y)
+                }
+                wave.close()
+                canvas.drawPath(wave, moodPaint)
+            }
+        }
+    }
+
     /** The edge the window sits on, so docking slides the right way. */
     var edge: Edge = Edge.Right
         set(value) {
@@ -176,6 +275,7 @@ internal class BubbleView(
     }
 
     override fun onDetachedFromWindow() {
+        moodAnim?.cancel()
         dockAnim?.cancel()
         removeCallbacks(longPress)
         super.onDetachedFromWindow()
@@ -188,7 +288,8 @@ internal class BubbleView(
         val cy = height / 2f
         canvas.drawCircle(cx, cy, r, disc)
         canvas.drawCircle(cx, cy, r - density / 2f, hairline)
-        if (live) canvas.drawCircle(cx, cy, r + LIVE_RING_DP * density / 2f, liveRing)
+        if (live && mood == BubbleMood.Idle) canvas.drawCircle(cx, cy, r + LIVE_RING_DP * density / 2f, liveRing)
+        drawMood(canvas, cx, cy, r)
         // The "p" and its dot, from the logo's geometry (see PambiMark), scaled to the disc.
         val k = d / 100f
         val ox = cx - r
@@ -264,6 +365,12 @@ internal class BubbleView(
 
         /** The visible disc. */
         const val DISC_DP = 48f
+        private const val MOOD_STROKE_DP = 2.5f
+        private const val PULSE_MILLIS = 1_200L
+        private const val THINK_MILLIS = 900L
+        private const val THINK_SWEEP = 100f
+        private const val WAVE_POINTS = 72
+        private const val WAVE_LOBES = 6f
         const val DOCKED_ALPHA = 0.7f
         private const val LIVE_RING_DP = 2.5f
         private const val DOCK_MILLIS = 220L
@@ -392,4 +499,12 @@ internal class DismissTargetView(
         /** Red for danger only (design brief): this turns the bubble off. */
         private const val DANGER = 0xFFD93025.toInt()
     }
+}
+
+/** What the bubble shows it is doing while the screen is shared. */
+enum class BubbleMood {
+    Idle,
+    Listening,
+    Thinking,
+    Speaking,
 }

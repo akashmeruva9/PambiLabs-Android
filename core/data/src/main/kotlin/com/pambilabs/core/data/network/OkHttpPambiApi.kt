@@ -406,6 +406,7 @@ internal class OkHttpPambiApi(
         imageMime: String,
         audio: ByteArray?,
         audioMime: String?,
+        ocrJson: String?,
     ): ApiResult<ScreenAnswerDto> =
         signedIn { token ->
             // The picture and the recording live only in this request body: nothing is written to disk.
@@ -418,6 +419,9 @@ internal class OkHttpPambiApi(
                     .apply {
                         if (audio != null && audioMime != null) {
                             addFormDataPart("audio", "question", audio.toRequestBody(audioMime.toMediaType()))
+                        }
+                        if (ocrJson != null) {
+                            addFormDataPart("ocr", "ocr", ocrJson.toRequestBody("application/json".toMediaType()))
                         }
                     }.build()
             authorized(urlOf("v1", "screen", "ask"), token)

@@ -92,6 +92,26 @@ bubble is a plain `View`, not Compose, to keep its memory small; the card's Comp
 While sharing: the projection runs (Android draws it anyway), frames are only kept, not processed, except a tiny grey
 signature every 120 ms while the guide watches for the user's tap.
 
+## Bubble-only interface and grounding (29 Nov 2026)
+- **The bubble is the interface.** While sharing there is no card: the bubble draws what Pambi is doing (a ring
+  that breathes with the voice while listening, a turning arc while looking, a soft wave while speaking; still
+  when "Remove animations" is on) and TalkBack hears each change. The only other things on screen are the pointer
+  during a guide and, for 8 seconds after an answer, one solid chip with its next thing: Call 1930 on a likely
+  scam, or "Open WhatsApp" when the next step is in another app. Words show only with "Show words", TalkBack, a
+  failed voice, or a problem.
+- **Long-press while sharing** opens the menu: Stop sharing, Explain, Translate, Is this a scam?, Do this for
+  me, Show words, Hide bubble, Close menu (a touch outside closes it too). Turn off is in the notification.
+- **Goal, plan, point.** What the user says is a goal; the server returns the whole plan. When step 1 is on this
+  screen the guide starts at once while the answer is spoken (step 1 is not said twice); every tap re-looks and
+  points at the next step.
+- **On-device text (ML Kit, Devanagari model, also reads Latin; via Play services, not in the APK).** Each
+  question sends the lines the phone read with their boxes; the server points by line, so the pointer lands on
+  real text. Telugu is not read by ML Kit; the picture still carries it. Reading has a 900 ms cap.
+- **Noise is ignored silently.** A sound under 450 ms of loudness (a cough) or one that never dips (a TV) is not
+  sent; a transcript that is a filler is dropped by the server; a "not heard" never shows an error.
+- **Language.** The bubble's words follow the language picked inside Pambi even when it changes while sharing.
+- **Diagnosis.** `adb logcat -s PambiLive` shows when the system ended a share and how long after the last picture.
+
 ## Manifest (feature/bubble)
 
 - `SYSTEM_ALERT_WINDOW`: the bubble and the guide. Requested through `ACTION_MANAGE_OVERLAY_PERMISSION` after our own

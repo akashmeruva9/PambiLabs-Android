@@ -2,6 +2,7 @@ package com.pambilabs.core.data.screen
 
 import com.pambilabs.core.data.network.ApiResult
 import com.pambilabs.core.data.network.AudioRefDto
+import com.pambilabs.core.data.network.OcrLineDto
 import com.pambilabs.core.data.network.PambiApi
 import com.pambilabs.core.data.network.ScreenAnswerDto
 import com.pambilabs.core.data.network.ScreenApi
@@ -10,6 +11,8 @@ import com.pambilabs.core.data.network.ScreenScamActionDto
 import com.pambilabs.core.data.network.ScreenScamDto
 import com.pambilabs.core.data.network.ScreenSizeDto
 import com.pambilabs.core.data.network.StepGuideDto
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.Json
 import java.net.URI
 import javax.inject.Inject
 
@@ -47,6 +50,7 @@ internal class BackendScreenHelpRepository
                         JPEG,
                         question.audio?.bytes,
                         question.audio?.mimeType,
+                        ocrJson(question.ocr),
                     )
             ) {
                 is ApiResult.Ok -> ScreenResult.Success(r.value.toAnswer())
@@ -137,13 +141,31 @@ internal fun ScreenAnswerDto.toAnswer(): ScreenAnswer {
                 .take(MAX_STEPS)
                 .mapIndexedNotNull { i, s -> s.toStep(i + 1) },
         moreSteps = guide?.moreSteps ?: false,
+        openApp =
+            openApp
+                ?.takeIf { it.packageName.matches(PACKAGE_NAME) }
+                ?.let { OpenApp(it.name.ifBlank { it.packageName }, it.packageName) },
         caution = caution?.say?.takeIf { it.isNotBlank() }?.let { Caution(cautionKindOf(caution.kind), it) },
         suggestedGoal = handoff?.suggestedGoal?.trim()?.ifEmpty { null },
         scam = scam?.toScam(),
     )
 }
 
-private const val MAX_STEPS = 4
+private const val MAX_STEPS = 15
+private val PACKAGE_NAME = Regex("^[a-zA-Z][\\w]*(\\.[a-zA-Z_][\\w]*)+$")
+private const val MAX_OCR_LINES = 120
+private val ocrFormat = Json
+
+/** The lines the phone read, for the "ocr" part; null when there are none. */
+internal fun ocrJson(lines: List<OcrLine>): String? =
+    lines
+        .take(MAX_OCR_LINES)
+        .filter { it.text.isNotBlank() }
+        .map { OcrLineDto(it.text.take(MAX_OCR_TEXT), listOf(it.box.left, it.box.top, it.box.right, it.box.bottom)) }
+        .takeIf { it.isNotEmpty() }
+        ?.let { ocrFormat.encodeToString(ListSerializer(OcrLineDto.serializer()), it) }
+
+private const val MAX_OCR_TEXT = 300
 
 private fun StepGuideDto.toStep(fallbackN: Int): GuideStep? {
     val words = say?.trim().orEmpty()

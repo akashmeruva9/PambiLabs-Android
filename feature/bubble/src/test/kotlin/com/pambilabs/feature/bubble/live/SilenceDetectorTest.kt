@@ -59,8 +59,21 @@ class SilenceDetectorTest {
 
     @Test
     fun `it never listens past the limit`() {
-        val (v, at) = run(SilenceDetector(noSpeechMillis = 6_000, maxMillis = 29_000)) { 9_000 }
+        val talking = { t: Long -> if ((t / 100) % 6 != 0L) 9_000 else 300 }
+        val (v, at) = run(SilenceDetector(noSpeechMillis = 6_000, maxMillis = 29_000), levels = talking)
         assertEquals(Verdict.Done, v)
         assertEquals(29_000, at)
+    }
+
+    @Test
+    fun `a steady loud sound like a TV is not a question`() {
+        val (v, _) = run(SilenceDetector(noSpeechMillis = 6_000, maxMillis = 29_000)) { 9_000 }
+        assertEquals(Verdict.NothingSaid, v)
+    }
+
+    @Test
+    fun `a cough is too short to be a question`() {
+        val (v, _) = run(SilenceDetector(noSpeechMillis = 6_000)) { t -> if (t in 1_000..1_300) 15_000 else 300 }
+        assertEquals(Verdict.NothingSaid, v)
     }
 }

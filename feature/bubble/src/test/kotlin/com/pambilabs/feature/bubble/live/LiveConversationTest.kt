@@ -101,9 +101,12 @@ class LiveConversationTest {
             gesture = GuideGesture.Tap,
         )
 
+    /** Answers whose first step is not on this screen: Pambi talks, then listens (no guide starts by itself). */
+    private var talkOnly = false
+
     private fun answer(
         session: String = "scr-1",
-        steps: List<GuideStep> = listOf(step),
+        steps: List<GuideStep> = listOf(if (talkOnly) step.copy(target = null) else step),
     ) = ScreenAnswer(
         sessionId = session,
         turn = 1,
@@ -145,6 +148,7 @@ class LiveConversationTest {
     @Test
     fun `listening stops by itself when the user stops speaking, and the question goes with a fresh picture`() =
         runTest(dispatcher) {
+            talkOnly = true
             answers()
             val live = live()
             speak(1_500)
@@ -200,6 +204,7 @@ class LiveConversationTest {
     @Test
     fun `after the answer is spoken Pambi listens for a follow-up, and stops if nothing is said`() =
         runTest(dispatcher) {
+            talkOnly = true
             answers()
             val live = live()
             live.begin(LiveStart.Listen)
@@ -305,8 +310,24 @@ class LiveConversationTest {
         }
 
     @Test
-    fun `a sound after the answer that was not words keeps the answer, and Try again listens again`() =
+    fun `a plan that starts on this screen points at once, without saying step one twice`() =
         runTest(dispatcher) {
+            answers()
+            val live = live()
+            live.begin(LiveStart.Listen)
+            runCurrent()
+            live.onQuick(ScreenAction.Explain)
+            idle()
+            val guide = bus.guide.value
+            assertNotNull(guide, "the guide starts with the answer")
+            assertEquals(true, guide?.quietFirst)
+            assertEquals(LivePhase.Answer, live.state.value.phase)
+        }
+
+    @Test
+    fun `a sound that was not words is ignored silently, and the bubble listens again on a tap`() =
+        runTest(dispatcher) {
+            talkOnly = true
             answers(
                 ScreenResult.Success(answer()),
                 ScreenResult.Failure(ScreenError.NotHeard),
@@ -324,14 +345,14 @@ class LiveConversationTest {
             assertEquals(2, questions.size)
             assertEquals(LivePhase.Answer, live.state.value.phase)
             assertNull(live.state.value.problem, "no error for a sound nobody meant as a question")
-            // A question asked on purpose that was not heard says so; Try again listens again.
+            // Not words even on a tap: still no error popup; the bubble just goes quiet and a tap listens again.
             live.onBubbleTap()
             runCurrent()
             speak(1_000)
             advanceTimeBy(1_000 + SilenceDetector.SILENCE_MILLIS + 300)
             runCurrent()
-            assertEquals(LiveProblem.NotHeard, live.state.value.problem)
-            live.onRetry()
+            assertNull(live.state.value.problem)
+            live.onBubbleTap()
             runCurrent()
             assertEquals(LivePhase.Listening, live.state.value.phase)
             assertEquals(3, questions.size, "the same recording is not sent again")

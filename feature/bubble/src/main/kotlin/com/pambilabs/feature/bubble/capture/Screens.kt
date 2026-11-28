@@ -28,6 +28,23 @@ internal object Screens {
         }.getOrDefault(context)
     }
 
+    /**
+     * [context] in the language the user picked inside Pambi (per-app language), which a service and its overlay
+     * windows do not follow by themselves when it changes while they run. If that language's resources are not on
+     * the phone (a bundle split never downloaded), Android falls back to the default strings: English, never missing.
+     */
+    @android.annotation.SuppressLint("AppBundleLocaleChanges")
+    fun localized(context: Context): Context {
+        val tags =
+            androidx.appcompat.app.AppCompatDelegate
+                .getApplicationLocales()
+                .toLanguageTags()
+        if (tags.isEmpty()) return context
+        val config = android.content.res.Configuration(context.resources.configuration)
+        config.setLocales(android.os.LocaleList.forLanguageTags(tags))
+        return context.createConfigurationContext(config)
+    }
+
     /** [context] should come from [overlayContext] (or be an activity). */
     fun geometry(context: Context): ScreenGeometry {
         val display = defaultDisplay(context)

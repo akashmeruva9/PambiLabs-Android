@@ -19,7 +19,11 @@ import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityManager
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
@@ -27,6 +31,7 @@ import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pambilabs.core.data.screen.AppIntents
 import com.pambilabs.core.data.screen.GuideGesture
+import com.pambilabs.core.data.screen.OpenApp
 import com.pambilabs.core.data.screen.ScamAction
 import com.pambilabs.core.data.screen.ScamActionKind
 import com.pambilabs.core.data.screen.ScreenHelpRepository
@@ -43,11 +48,15 @@ import com.pambilabs.feature.bubble.capture.ScreenSettle
 import com.pambilabs.feature.bubble.capture.Screens
 import com.pambilabs.feature.bubble.live.LiveCard
 import com.pambilabs.feature.bubble.live.LiveCardActions
+import com.pambilabs.feature.bubble.live.LiveChip
 import com.pambilabs.feature.bubble.live.LiveConversation
+import com.pambilabs.feature.bubble.live.LiveMenu
+import com.pambilabs.feature.bubble.live.LivePhase
 import com.pambilabs.feature.bubble.live.LiveStart
 import com.pambilabs.feature.bubble.live.LiveUiState
 import com.pambilabs.feature.bubble.live.OverlayComposeView
 import com.pambilabs.feature.bubble.live.ShareActivity
+import com.pambilabs.feature.bubble.live.hasNextAction
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -86,6 +95,24 @@ class BubbleService : Service() {
 
     private val ui: Context by lazy { Screens.overlayContext(this) }
 
+    // The words on the pill and in the menu follow the language picked inside Pambi, even when it changes while the
+    // bubble runs (a service does not get that change by itself).
+    private var wordsTags: String? = null
+    private var words: android.content.res.Resources? = null
+
+    override fun getResources(): android.content.res.Resources {
+        val tags =
+            androidx.appcompat.app.AppCompatDelegate
+                .getApplicationLocales()
+                .toLanguageTags()
+        val cached = words
+        if (cached != null && tags == wordsTags) return cached
+        val fresh = Screens.localized(baseContext ?: return super.getResources()).resources
+        words = fresh
+        wordsTags = tags
+        return fresh
+    }
+
     private var bubble: BubbleView? = null
     private var bubbleParams: WindowManager.LayoutParams? = null
     private var tab: EdgeTabView? = null
@@ -110,6 +137,27 @@ class BubbleService : Service() {
     private var cardParams: WindowManager.LayoutParams? = null
     private var liveNow = false
     private var cardOpen = true
+    private var lastState = LiveUiState()
+
+    /** The long-press menu while sharing (Compose state: the overlay redraws itself). */
+    private val liveMenu = androidx.compose.runtime.mutableStateOf(false)
+
+    private fun moodOf(s: LiveUiState): BubbleMood =
+        when {
+            !liveNow -> BubbleMood.Idle
+            s.phase == LivePhase.Listening -> BubbleMood.Listening
+            s.phase == LivePhase.Looking -> BubbleMood.Thinking
+            s.speaking -> BubbleMood.Speaking
+            else -> BubbleMood.Idle
+        }
+
+    /** Words on screen only when asked for, for TalkBack, when the voice failed, or for a problem. */
+    private fun wordsNeeded(s: LiveUiState): Boolean =
+        s.showWords ||
+            s.phase == LivePhase.Problem ||
+            (s.phase == LivePhase.Answer && s.voiceFailed) ||
+            getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled == true
+
     private var capturingNow = false
 
     // Watching the screen after the user's touch during the guide, to look again by itself.
@@ -139,6 +187,9 @@ class BubbleService : Service() {
                 minimisedNow = o.minimised
                 liveNow = o.live
                 cardOpen = o.state.open
+                lastState = o.state
+                bubble?.mood = moodOf(o.state)
+                bubble?.level = o.state.level
                 if (guideChanged) {
                     if (o.guide != null) renderGuide() else removeGuide()
                 }
@@ -275,7 +326,7 @@ class BubbleService : Service() {
                         if (liveNow) conversation.onBubbleTap() else openShare(LiveStart.Listen)
                     }
 
-                    override fun onLongPress() = showMenu()
+                    override fun onLongPress() = if (liveNow) openLiveMenu() else showMenu()
 
                     override fun onDragStart() = showDismissTarget()
 
@@ -617,6 +668,9 @@ class BubbleService : Service() {
         p.announceForAccessibility(spoken)
         if (stale) {
             speaker().speak(words, g.language)
+        } else if (g.index == 0 && g.quietFirst) {
+            // The spoken answer is saying this step right now.
+            Unit
         } else {
             // Pambi's own voice in the session's language, the same as the answers; the phone's voice only if
             // that audio cannot be had.
@@ -758,9 +812,32 @@ class BubbleService : Service() {
 
     // --- the live card ---
 
+    private fun openLiveMenu() {
+        liveMenu.value = true
+        renderCard()
+    }
+
+    private fun closeLiveMenu() {
+        liveMenu.value = false
+        renderCard()
+    }
+
+    /** The app language the card was drawn in; a change redraws it in the new one. */
+    private var cardTags = ""
+
     private fun renderCard() {
+        val tags =
+            androidx.appcompat.app.AppCompatDelegate
+                .getApplicationLocales()
+                .toLanguageTags()
+        if (tags != cardTags) {
+            cardTags = tags
+            removeCard()
+        }
+        val s = lastState
+        val content = liveMenu.value || (cardOpen && (wordsNeeded(s) || (s.chip && hasNextAction(s))))
         val show =
-            liveNow && cardOpen && guide == null && !menuOpen && !confirmingOff && !hiddenNow && !minimisedNow
+            liveNow && content && guide == null && !menuOpen && !confirmingOff && !hiddenNow && !minimisedNow
         if (!show) {
             card?.view?.visibility = View.GONE
             if (!liveNow) removeCard()
@@ -772,19 +849,37 @@ class BubbleService : Service() {
         placeCard()
     }
 
+    // The listener only notices touches outside the menu (ACTION_OUTSIDE) to close it; it never takes a click, so
+    // there is no performClick to call. Clicks inside reach Compose as usual.
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
     private fun addCard() {
         val host = OverlayComposeView(ui)
         val params =
             overlayParams(
                 WindowManager.LayoutParams.WRAP_CONTENT,
                 WindowManager.LayoutParams.WRAP_CONTENT,
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH,
             )
+        host.view.setOnTouchListener { _, e ->
+            // A touch anywhere else closes the menu; the touch still reaches the app below.
+            if (e.action == android.view.MotionEvent.ACTION_OUTSIDE && liveMenu.value) closeLiveMenu()
+            false
+        }
         val maxHeight = Screens.geometry(ui).heightPx * CARD_MAX_HEIGHT / resources.displayMetrics.density
         host.create {
             PambiTheme {
                 val state by conversation.state.collectAsStateWithLifecycle(LiveUiState())
-                LiveCard(state = state, actions = cardActions, maxHeight = maxHeight.dp)
+                val localized = remember(cardTags) { Screens.localized(ui) }
+                CompositionLocalProvider(
+                    LocalContext provides localized,
+                    LocalConfiguration provides localized.resources.configuration,
+                ) {
+                    when {
+                        liveMenu.value -> LiveMenu(state = state, actions = cardActions)
+                        wordsNeeded(state) -> LiveCard(state = state, actions = cardActions, maxHeight = maxHeight.dp)
+                        else -> LiveChip(state = state, actions = cardActions)
+                    }
+                }
             }
         }
         runCatching { wm.addView(host.view, params) }.onSuccess {
@@ -808,6 +903,9 @@ class BubbleService : Service() {
             onRetry = conversation::onRetry,
             onToggleWords = conversation::onToggleWords,
             onScamAction = ::onScamAction,
+            onOpenApp = ::openApp,
+            onCloseMenu = ::closeLiveMenu,
+            onMinimise = { bus.minimise(true) },
         )
     }
 
@@ -858,6 +956,12 @@ class BubbleService : Service() {
         runCatching { startActivity(launch) }
         // Pambi's own app is in front now: there is no screen to help with.
         bus.stopSharing()
+    }
+
+    /** Opens the app the next step is in (opening is not acting); the guide carries on there. */
+    private fun openApp(app: OpenApp) {
+        val launch = packageManager.getLaunchIntentForPackage(app.packageName) ?: return
+        runCatching { startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
 
     private fun onScamAction(action: ScamAction) {

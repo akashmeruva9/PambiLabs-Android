@@ -76,10 +76,10 @@ class FrameMathTest {
     // --- downscaling ---
 
     @Test
-    fun `the longest side is cut to 1280 keeping the shape`() {
-        assertEquals(PxSize(576, 1280), Downscale.fit(1080, 2400))
-        assertEquals(PxSize(1280, 576), Downscale.fit(2400, 1080))
-        assertEquals(PxSize(720, 1280), Downscale.fit(1440, 2560))
+    fun `the longest side is cut to 1024 keeping the shape`() {
+        assertEquals(PxSize(461, 1024), Downscale.fit(1080, 2400))
+        assertEquals(PxSize(1024, 461), Downscale.fit(2400, 1080))
+        assertEquals(PxSize(576, 1024), Downscale.fit(1440, 2560))
     }
 
     @Test

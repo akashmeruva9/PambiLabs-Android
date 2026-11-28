@@ -51,6 +51,20 @@ data class ScreenQuestion(
     val language: String? = null,
     /** For [ScreenAction.Translate]: the language to read the screen out in. */
     val targetLanguage: String? = null,
+    /** The text the phone read on the screen itself (on-device), so Pambi points at what is really there. */
+    val ocr: List<OcrLine> = emptyList(),
+)
+
+/** A line of text the phone read on its screen, and where it is on the picture. */
+data class OcrLine(
+    val text: String,
+    val box: NormBox,
+)
+
+/** An app Pambi suggests opening (opening is not acting: anything that sends or pays stays the user's tap). */
+data class OpenApp(
+    val name: String,
+    val packageName: String,
 )
 
 /** A rectangle on the picture, each side 0..1 of its width or height, origin top left. */
@@ -179,6 +193,8 @@ data class ScreenAnswer(
     val scam: ScamCheck?,
     /** The spoken answer in pieces, played one after another; the first can start before the rest is ready. */
     val audioParts: List<SpokenAnswerRef> = listOfNotNull(audio),
+    /** The app the next step happens in, when the user is not in it yet. */
+    val openApp: OpenApp? = null,
 )
 
 /** Plain reasons a screen question did not work; the screen picks the words and the next step. */

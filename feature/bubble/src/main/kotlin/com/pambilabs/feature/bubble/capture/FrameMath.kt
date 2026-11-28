@@ -26,7 +26,7 @@ data class PxSize(
 
 /** The size the picture is sent at: longest side at most [maxSide], same shape, never upscaled. */
 object Downscale {
-    const val MAX_SIDE = 1280
+    const val MAX_SIDE = 1024
 
     fun fit(
         width: Int,

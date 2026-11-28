@@ -16,6 +16,8 @@ internal interface ScreenApi {
         imageMime: String,
         audio: ByteArray?,
         audioMime: String?,
+        /** The phone's own reading of the screen, as JSON lines ({"t", "b"}); null to send none. */
+        ocrJson: String? = null,
     ): ApiResult<ScreenAnswerDto>
 
     /** POST /v1/screen/warm: the user started speaking; the server opens its connections now. Best effort. */
@@ -66,6 +68,19 @@ internal data class ScreenAnswerDto(
     val caution: CautionDto? = null,
     val handoff: HandoffDto? = null,
     val scam: ScreenScamDto? = null,
+    @SerialName("open_app") val openApp: OpenAppDto? = null,
+)
+
+@Serializable
+internal data class OpenAppDto(
+    val name: String = "",
+    @SerialName("package") val packageName: String = "",
+)
+
+@Serializable
+internal data class OcrLineDto(
+    val t: String,
+    val b: List<Float>,
 )
 
 @Serializable

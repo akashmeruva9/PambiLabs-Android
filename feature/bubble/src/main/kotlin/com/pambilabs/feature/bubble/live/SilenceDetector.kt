@@ -9,12 +9,16 @@ import com.pambilabs.core.data.voice.VoiceRecorder
  * The first moments set the room's noise floor; speech is anything clearly louder (at least [minSpeech]). Once
  * speech was heard, [silenceMillis] of quiet ends the question. If nothing is said within [noSpeechMillis], Pambi
  * stops listening without sending anything.
+ *
+ * Noise is not a question: a short sound (a cough, a clap, a door) is under [minSpokenMillis] of loudness in all,
+ * and a steady sound (a TV, a fan, traffic) never dips the way words do. Either way nothing is sent.
  */
 class SilenceDetector(
     private val noSpeechMillis: Long,
     private val silenceMillis: Long = SILENCE_MILLIS,
     private val maxMillis: Long = VoiceRecorder.MAX_MILLIS,
     private val minSpeech: Int = MIN_SPEECH,
+    private val minSpokenMillis: Long = MIN_SPOKEN_MILLIS,
 ) {
     enum class Verdict {
         /** Keep listening. */
@@ -31,6 +35,9 @@ class SilenceDetector(
     private var loudRun = 0
     private var heardAt = -1L
     private var lastLoudAt = -1L
+    private var loudMillis = 0L
+    private var dips = 0
+    private var lastAt = 0L
 
     /** True once the user has started speaking. */
     val heard: Boolean get() = heardAt >= 0
@@ -43,17 +50,22 @@ class SilenceDetector(
         if (atMillis < CALIBRATE_MILLIS && level > 0) floor = minOf(floor, level)
         val noise = if (floor == Int.MAX_VALUE) 0 else floor
         val threshold = (noise * NOISE_FACTOR).coerceIn(minSpeech, MAX_THRESHOLD)
+        val step = (atMillis - lastAt).coerceAtLeast(0L)
+        lastAt = atMillis
         if (level >= threshold) {
+            loudMillis += step
             loudRun++
             // Two loud polls in a row: a word, not a tap on the phone.
             if (loudRun >= LOUD_RUN && heardAt < 0) heardAt = atMillis
             lastLoudAt = atMillis
         } else {
+            if (loudRun > 0 && heard) dips++
             loudRun = 0
         }
+        val words = loudMillis >= minSpokenMillis && dips >= MIN_DIPS
         return when {
-            atMillis >= maxMillis -> if (heard) Verdict.Done else Verdict.NothingSaid
-            heard && atMillis - lastLoudAt >= silenceMillis -> Verdict.Done
+            atMillis >= maxMillis -> if (heard && words) Verdict.Done else Verdict.NothingSaid
+            heard && atMillis - lastLoudAt >= silenceMillis -> if (words) Verdict.Done else Verdict.NothingSaid
             !heard && atMillis >= noSpeechMillis -> Verdict.NothingSaid
             else -> Verdict.Continue
         }
@@ -61,6 +73,12 @@ class SilenceDetector(
 
     companion object {
         const val SILENCE_MILLIS = 800L
+
+        /** Less loudness than this in all is a sound, not a question. */
+        const val MIN_SPOKEN_MILLIS = 450L
+
+        /** Words rise and fall; a sound with no dip at all is steady noise. */
+        private const val MIN_DIPS = 1
         const val MIN_SPEECH = 1_800
         private const val MAX_THRESHOLD = 6_000
         private const val NOISE_FACTOR = 3

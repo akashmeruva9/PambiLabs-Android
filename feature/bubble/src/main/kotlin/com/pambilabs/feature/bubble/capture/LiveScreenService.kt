@@ -37,7 +37,9 @@ import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
@@ -128,7 +130,14 @@ class LiveScreenService :
         // the system's own chip in the status bar.
         val watch =
             object : MediaProjection.Callback() {
-                override fun onStop() = stopShare()
+                override fun onStop() {
+                    // Facts only (no screen content): to find out what ends a share the user did not stop.
+                    android.util.Log.i(
+                        TAG,
+                        "projection stopped by the system ms_since_grab=${System.currentTimeMillis() - lastGrabAt}",
+                    )
+                    stopShare()
+                }
             }
         stopWatch = watch
         p.registerCallback(watch, main)
@@ -205,7 +214,12 @@ class LiveScreenService :
         return now
     }
 
+    private val text = ScreenText()
+
+    @Volatile private var lastGrabAt = 0L
+
     override suspend fun grab(): CaptureOutcome {
+        lastGrabAt = System.currentTimeMillis()
         if (projection == null) return CaptureOutcome.Failed
         val screen = withContext(Dispatchers.Main.immediate) { followRotation() }
         val before = frameCount
@@ -225,8 +239,22 @@ class LiveScreenService :
                 } ?: return CaptureOutcome.Failed
             val capturedAt = System.currentTimeMillis()
             withContext(Dispatchers.Main.immediate) { bus.setCapturing(false) }
-            return withContext(Dispatchers.Default) {
-                runCatching { FrameEncoder.encode(full, screen, capturedAt) }.getOrDefault(CaptureOutcome.Failed)
+            // The text is read from the full-size frame while the smaller picture is made from it.
+            val (outcome, lines) =
+                coroutineScope {
+                    val lines = async { runCatching { text.read(full) }.getOrDefault(emptyList()) }
+                    val outcome =
+                        async(Dispatchers.Default) {
+                            runCatching { FrameEncoder.encode(full, screen, capturedAt, keepFull = true) }
+                                .getOrDefault(CaptureOutcome.Failed)
+                        }
+                    outcome.await() to lines.await()
+                }
+            full.recycle()
+            return if (outcome is CaptureOutcome.Picture) {
+                CaptureOutcome.Picture(outcome.picture, outcome.capturedAtMillis, lines)
+            } else {
+                outcome
             }
         } finally {
             withContext(Dispatchers.Main.immediate + kotlinx.coroutines.NonCancellable) { bus.setCapturing(false) }
@@ -246,6 +274,7 @@ class LiveScreenService :
     }
 
     private fun stopShare() {
+        android.util.Log.i(TAG, "share ending")
         main.post {
             if (bus.grabber === this) bus.grabber = null
             if (started) {
@@ -325,6 +354,8 @@ class LiveScreenService :
     }
 
     companion object {
+        private const val TAG = "PambiLive"
+
         private const val CHANNEL = "bubble_live"
         private const val NOTIFICATION_ID = 4103
         private const val ACTION_STOP = "com.pambilabs.feature.bubble.STOP_SHARING"

@@ -104,6 +104,8 @@ data class LiveUiState(
     val showWords: Boolean = false,
     /** The answer could not be spoken (no voice came): its words show instead. */
     val voiceFailed: Boolean = false,
+    /** For a few seconds after an answer, its one next thing (Show me, Open WhatsApp, Call 1930) shows by the bubble. */
+    val chip: Boolean = false,
 )
 
 /**
@@ -292,18 +294,7 @@ class LiveConversation
                 ask(action, text = words.takeIf { action == ScreenAction.Ask }, guideAfter = true)
                 return
             }
-            answer.steps.mapNotNull { it.audio }.forEach { stepClip(it) }
-            bus.showGuide(
-                GuideRequest(
-                    sessionId = answer.sessionId,
-                    steps = answer.steps,
-                    index = 0,
-                    captured = pic.picture.screen,
-                    capturedAtMillis = pic.capturedAtMillis,
-                    moreSteps = answer.moreSteps,
-                    language = answer.language,
-                ),
-            )
+            startGuide(answer, pic, quietFirst = false)
         }
 
         /** The guide's "Look again": a fresh picture, the next step, straight back onto the screen. */
@@ -485,6 +476,7 @@ class LiveConversation
                                     audio = audio,
                                     language = lang,
                                     targetLanguage = if (action == ScreenAction.Translate) lang else null,
+                                    ocr = outcome.text,
                                 )
                             lastQuestion = q
                             lastKey = UUID.randomUUID().toString()
@@ -528,8 +520,8 @@ class LiveConversation
                         lastQuestion = fresh
                         lastKey = UUID.randomUUID().toString()
                         send(fresh, lastKey, guideAfter)
-                    } else if (r.error == ScreenError.NotHeard && heardFollowUp && _state.value.answer != null) {
-                        // A sound after the answer that was not words (a cough, the TV): keep the answer, say nothing.
+                    } else if (r.error == ScreenError.NotHeard) {
+                        // A sound that was not words (a cough, the TV): do nothing at all, say nothing.
                         quiet()
                     } else {
                         problem(problemOf(r.error))
@@ -556,12 +548,52 @@ class LiveConversation
                     problem = null,
                 )
             }
+            showChip()
             if (guideAfter && answer.steps.isNotEmpty()) {
                 // From the guide: straight back onto the screen; the guide speaks each step itself.
                 onShowMe()
                 return
             }
+            val pic = picture
+            if (answer.scam == null && pic != null && answer.steps.firstOrNull()?.target != null) {
+                // A plan that starts on this screen: Pambi says it and points at once; no extra tap on "Show me".
+                speak(listenAfter = false)
+                startGuide(answer, pic, quietFirst = answer.audioParts.isNotEmpty())
+                return
+            }
             speak(listenAfter = true)
+        }
+
+        private fun showChip() {
+            chipJob?.cancel()
+            _state.update { it.copy(chip = true) }
+            chipJob =
+                scope.launch {
+                    delay(CHIP_MILLIS)
+                    _state.update { it.copy(chip = false) }
+                }
+        }
+
+        private var chipJob: Job? = null
+
+        private fun startGuide(
+            answer: ScreenAnswer,
+            pic: CaptureOutcome.Picture,
+            quietFirst: Boolean,
+        ) {
+            answer.steps.mapNotNull { it.audio }.forEach { stepClip(it) }
+            bus.showGuide(
+                GuideRequest(
+                    sessionId = answer.sessionId,
+                    steps = answer.steps,
+                    index = 0,
+                    captured = pic.picture.screen,
+                    capturedAtMillis = pic.capturedAtMillis,
+                    moreSteps = answer.moreSteps,
+                    language = answer.language,
+                    quietFirst = quietFirst,
+                ),
+            )
         }
 
         private fun problem(p: LiveProblem) {
@@ -605,6 +637,9 @@ class LiveConversation
 
             /** After an answer, Pambi listens this long for a follow-up. */
             const val FOLLOW_UP_WAIT_MILLIS = 6_000L
+
+            /** How long the one next thing stays by the bubble after an answer. */
+            const val CHIP_MILLIS = 8_000L
 
             /** A loudness that fills the listening bars. */
             private const val LOUD = 8_000f

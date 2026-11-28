@@ -18,6 +18,8 @@ sealed interface CaptureOutcome {
     class Picture(
         val picture: ScreenPicture,
         val capturedAtMillis: Long,
+        /** The text the phone read on this frame (on-device), sent with the picture. */
+        val text: List<com.pambilabs.core.data.screen.OcrLine> = emptyList(),
     ) : CaptureOutcome
 
     /** The frame came out black: the app on screen hides itself (FLAG_SECURE). Nothing is sent. */
@@ -42,6 +44,8 @@ data class GuideRequest(
     val moreSteps: Boolean,
     /** The answer's language ("hi-IN"), for speaking each step on the phone. */
     val language: String?,
+    /** The spoken answer already says the first step: the guide shows it without saying it again. */
+    val quietFirst: Boolean = false,
 )
 
 /**

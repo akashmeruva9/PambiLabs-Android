@@ -51,9 +51,12 @@ import com.pambilabs.core.designsystem.PambiTheme
 import com.pambilabs.feature.bubble.capture.PxRect
 import com.pambilabs.feature.bubble.live.LiveCard
 import com.pambilabs.feature.bubble.live.LiveCardActions
+import com.pambilabs.feature.bubble.live.LiveChip
+import com.pambilabs.feature.bubble.live.LiveMenu
 import com.pambilabs.feature.bubble.live.LivePhase
 import com.pambilabs.feature.bubble.live.LiveProblem
 import com.pambilabs.feature.bubble.live.LiveUiState
+import com.pambilabs.feature.bubble.service.BubbleMood
 import com.pambilabs.feature.bubble.service.BubbleView
 import com.pambilabs.feature.bubble.service.DismissTargetView
 import com.pambilabs.feature.bubble.service.Edge
@@ -231,6 +234,47 @@ class BubbleScreenshotTest {
     @Test fun live_follow_up_dark() {
         card(answered.copy(phase = LivePhase.Listening, followUp = true, level = 0.2f))
         capture("live_follow_up_dark")
+    }
+
+    /** The one chip by the bubble after an answer whose next step is in another app. */
+    @Test fun live_chip_open_app_light() {
+        RuntimeEnvironment.setQualifiers("+hi")
+        themed(false, LayoutDirection.Ltr) {
+            Box(Modifier.fillMaxSize()) {
+                FakeBillApp()
+                LiveChip(
+                    state =
+                        answered.copy(
+                            chip = true,
+                            answer =
+                                billAnswer.copy(
+                                    openApp =
+                                        com.pambilabs.core.data.screen
+                                            .OpenApp("WhatsApp", "com.whatsapp"),
+                                ),
+                        ),
+                    actions = LiveCardActions(),
+                    modifier = Modifier.align(Alignment.TopEnd).padding(top = 154.dp, end = 60.dp),
+                )
+            }
+        }
+        capture("live_chip_open_app_light")
+    }
+
+    /** The long-press menu while sharing: everything that is not spoken, solid rows. */
+    @Test fun live_menu_dark() {
+        RuntimeEnvironment.setQualifiers("+hi")
+        themed(true, LayoutDirection.Ltr) {
+            Box(Modifier.fillMaxSize()) {
+                FakeBillApp()
+                LiveMenu(
+                    state = answered,
+                    actions = LiveCardActions(),
+                    modifier = Modifier.align(Alignment.TopEnd).padding(top = 150.dp, end = 60.dp),
+                )
+            }
+        }
+        capture("live_menu_dark")
     }
 
     @Test fun live_scam_light() {
@@ -417,6 +461,20 @@ class BubbleScreenshotTest {
                             place(BubbleView(context, noop), size, size, end, (120 * d).toInt())
                             val live = BubbleView(context, noop).apply { this.live = true }
                             place(live, size, size, start, (120 * d).toInt())
+                            // While sharing, the bubble alone shows what Pambi is doing: listening, thinking, speaking.
+                            val center = android.view.Gravity.TOP or android.view.Gravity.CENTER_HORIZONTAL
+                            listOf(BubbleMood.Listening, BubbleMood.Thinking, BubbleMood.Speaking).forEachIndexed {
+                                i,
+                                m,
+                                ->
+                                val v =
+                                    BubbleView(context, noop).apply {
+                                        this.live = true
+                                        mood = m
+                                        level = 0.7f
+                                    }
+                                place(v, size, size, center, ((320 + i * 70) * d).toInt())
+                            }
                             val docked = BubbleView(context, noop)
                             docked.dock(animate = false)
                             place(docked, size, size, end, (220 * d).toInt())

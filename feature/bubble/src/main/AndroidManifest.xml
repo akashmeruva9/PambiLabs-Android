@@ -17,7 +17,19 @@
     <!-- The bubble's notification, with its Turn off button. Asked for when the bubble is first turned on. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- "Open WhatsApp" from screen help: the launcher apps must be visible to open one (Android 11+). -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
+
     <application>
+        <!-- Play services fetches the on-device text model ahead of the first question. -->
+        <meta-data
+            android:name="com.google.mlkit.vision.DEPENDENCIES"
+            android:value="ocr_devanagari" />
         <service
             android:name=".service.BubbleService"
             android:exported="false"

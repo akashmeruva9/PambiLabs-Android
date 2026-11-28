@@ -65,6 +65,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pambilabs.core.data.screen.CautionKind
+import com.pambilabs.core.data.screen.OpenApp
 import com.pambilabs.core.data.screen.ScamAction
 import com.pambilabs.core.data.screen.ScamActionKind
 import com.pambilabs.core.data.screen.ScamVerdict
@@ -91,6 +92,9 @@ data class LiveCardActions(
     val onRetry: () -> Unit = {},
     val onScamAction: (ScamAction) -> Unit = {},
     val onToggleWords: () -> Unit = {},
+    val onOpenApp: (OpenApp) -> Unit = {},
+    val onCloseMenu: () -> Unit = {},
+    val onMinimise: () -> Unit = {},
 )
 
 /**
@@ -656,6 +660,23 @@ private fun NextAction(
             }
         }
 
+        answer.openApp != null -> {
+            val app: OpenApp = answer.openApp ?: return
+            Button(
+                onClick = { actions.onOpenApp(app) },
+                shape = CircleShape,
+                contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
+                modifier = modifier.heightIn(min = 48.dp),
+            ) {
+                Icon(BubbleIcons.OpenLink, contentDescription = null, modifier = Modifier.size(18.dp))
+                Text(
+                    stringResource(R.string.live_open_app, app.name),
+                    modifier = Modifier.padding(start = 8.dp),
+                    maxLines = 1,
+                )
+            }
+        }
+
         answer.steps.isNotEmpty() -> {
             Button(
                 onClick = actions.onShowMe,
@@ -670,12 +691,84 @@ private fun NextAction(
     }
 }
 
+/** True when an answer has one next thing worth a chip by the bubble. */
+fun hasNextAction(state: LiveUiState): Boolean {
+    val answer = state.answer?.takeIf { state.phase == LivePhase.Answer } ?: return false
+    val call =
+        answer.scam?.takeIf { it.verdict == ScamVerdict.LikelyScam }?.actions?.any {
+            it.kind ==
+                ScamActionKind.Call
+        }
+    return call == true || answer.openApp != null
+}
+
+/**
+ * The bubble on its own carries what is happening (listening, thinking, speaking). For a few seconds after an
+ * answer this one solid chip by the bubble offers its next thing: Call 1930 on a likely scam, or opening the app the
+ * next step is in. Nothing else is on the screen.
+ */
+@Composable
+fun LiveChip(
+    state: LiveUiState,
+    actions: LiveCardActions,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shadowElevation = 8.dp,
+        modifier = modifier,
+    ) {
+        NextAction(state, actions, Modifier.padding(4.dp))
+    }
+}
+
+/** The bubble's long-press menu while the screen is shared: everything that is not spoken, solid, one per row. */
+@Composable
+fun LiveMenu(
+    state: LiveUiState,
+    actions: LiveCardActions,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shadowElevation = 8.dp,
+        modifier = modifier.widthIn(min = MIN_WIDTH.dp, max = MAX_WIDTH.dp),
+    ) {
+        Column(Modifier.padding(vertical = 8.dp, horizontal = 12.dp)) {
+            MoreRow(BubbleIcons.Stop, stringResource(R.string.live_stop_sharing)) {
+                actions.onCloseMenu()
+                actions.onStop()
+            }
+            More(
+                state.copy(
+                    phase =
+                        if (state.answer !=
+                            null
+                        ) {
+                            LivePhase.Answer
+                        } else {
+                            state.phase
+                        },
+                ),
+                actions,
+                menu = true,
+            ) {
+                actions.onCloseMenu()
+            }
+            MoreRow(BubbleIcons.Close, stringResource(R.string.live_menu_close)) { actions.onCloseMenu() }
+        }
+    }
+}
+
 /** The rest of the bubble's menu, opened with More: one row each, solid, 48dp tall. */
 @Composable
 private fun More(
     state: LiveUiState,
     actions: LiveCardActions,
     modifier: Modifier = Modifier,
+    menu: Boolean = false,
     close: () -> Unit,
 ) {
     val answer = state.answer.takeIf { state.phase == LivePhase.Answer }
@@ -719,9 +812,16 @@ private fun More(
             close()
             actions.onToggleWords()
         }
-        MoreRow(BubbleIcons.Minimise, stringResource(R.string.live_tuck_away)) {
-            close()
-            actions.onTuckAway()
+        if (!menu) {
+            MoreRow(BubbleIcons.Minimise, stringResource(R.string.live_tuck_away)) {
+                close()
+                actions.onTuckAway()
+            }
+        } else {
+            MoreRow(BubbleIcons.Minimise, stringResource(R.string.bubble_action_minimise)) {
+                close()
+                actions.onMinimise()
+            }
         }
     }
 }

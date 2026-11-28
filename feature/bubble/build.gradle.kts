@@ -16,6 +16,9 @@ dependencies {
     implementation(libs.androidx.appcompat)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.core.ktx)
+    // On-device text recognition (Devanagari, which also reads Latin), through Play services: the model is not
+    // in the APK and nothing is sent anywhere. It lets Pambi point at the words really on the screen.
+    implementation(libs.mlkit.text.devanagari)
 
     // Screenshot tests (Roborazzi): `./gradlew :feature:bubble:testDebugUnitTest -Proborazzi.record=true`
     // writes the images to feature/bubble/screenshots.

@@ -106,4 +106,9 @@
     <string name="live_no_voice">I couldn\'t speak this answer</string>
     <string name="live_words_show">Show words too</string>
     <string name="live_words_hide">Voice only</string>
+    <string name="live_open_app">Open %1$s</string>
+    <string name="live_menu_close">Close menu</string>
+    <string name="bubble_state_listening">Pambi is listening</string>
+    <string name="bubble_state_thinking">Pambi is looking at your screen</string>
+    <string name="bubble_state_speaking">Pambi is speaking</string>
 </resources>
