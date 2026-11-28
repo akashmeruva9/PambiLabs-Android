@@ -78,6 +78,9 @@ internal class MediaRecorderVoiceRecorder
             file = null
         }
 
+        @Synchronized
+        override fun level(): Int = recorder?.let { runCatching { it.maxAmplitude }.getOrNull() } ?: 0
+
         @Suppress("DEPRECATION")
         private fun newRecorder(): MediaRecorder =
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) MediaRecorder(context) else MediaRecorder()

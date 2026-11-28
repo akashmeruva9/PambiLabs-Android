@@ -96,6 +96,7 @@ internal data class StepGuideDto(
     val say: String? = null,
     val target: TargetDto? = null,
     @SerialName("final_action") val finalAction: Boolean? = null,
+    val gesture: String? = null,
 )
 
 @Serializable

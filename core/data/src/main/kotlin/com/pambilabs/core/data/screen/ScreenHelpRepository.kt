@@ -30,7 +30,7 @@ interface ScreenHelpRepository {
         const val CONSENT = "screen_help"
 
         /** Names the notice text the user saw. Change it whenever the words of the notice change. */
-        const val CONSENT_VERSION = "bubble-2026-11-27"
+        const val CONSENT_VERSION = "bubble-2026-11-28"
     }
 }
 

@@ -103,6 +103,7 @@ fun PambiNavHost(
     link: AppLink? = null,
     onLinkHandled: () -> Unit = {},
     requestedChatId: String? = null,
+    requestedDraft: String? = null,
     onChatOpened: () -> Unit = {},
     startsSimple: Boolean = false,
     simpleMode: Boolean = false,
@@ -168,10 +169,10 @@ fun PambiNavHost(
             shareViewModel.onPromptOpened()
         }
     }
-    // A chat opened from outside the main screen: the bubble's "Do this for me" started work there.
+    // A chat opened from outside the main screen: the bubble's "Do this for me" types the request in there.
     LaunchedEffect(requestedChatId, startsOnboarded) {
         if (requestedChatId != null && startsOnboarded && valid(requestedChatId)) {
-            openChat(requestedChatId, null)
+            openChat(requestedChatId, requestedDraft)
             onChatOpened()
         }
     }

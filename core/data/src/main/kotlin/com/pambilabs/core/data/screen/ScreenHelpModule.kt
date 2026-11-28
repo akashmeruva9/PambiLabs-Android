@@ -19,4 +19,7 @@ internal abstract class ScreenHelpModule {
 object AppIntents {
     /** Extra on the app's launch intent: the id of the chat to open. */
     const val EXTRA_OPEN_CHAT = "com.pambilabs.extra.OPEN_CHAT"
+
+    /** Extra with [EXTRA_OPEN_CHAT]: words typed into the new chat's box. Not sent: the user reads and sends them. */
+    const val EXTRA_CHAT_DRAFT = "com.pambilabs.extra.CHAT_DRAFT"
 }

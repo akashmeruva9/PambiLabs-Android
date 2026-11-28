@@ -74,12 +74,43 @@ data class GuideTarget(
     }
 }
 
+/** What the user does at a step, so the guide draws the right pointer. */
+enum class GuideGesture {
+    Tap,
+
+    /** Type into the field. */
+    Type,
+
+    /** Scroll up, to find something above. */
+    ScrollUp,
+
+    /** Scroll down, to find something below. */
+    ScrollDown,
+
+    /** Just look at it. */
+    Look,
+    ;
+
+    companion object {
+        /** Unknown or missing values are a tap. */
+        fun from(wire: String?): GuideGesture =
+            when (wire) {
+                "type" -> Type
+                "scroll_up" -> ScrollUp
+                "scroll_down" -> ScrollDown
+                "look" -> Look
+                else -> Tap
+            }
+    }
+}
+
 data class GuideStep(
     val n: Int,
     val say: String,
     val target: GuideTarget?,
     /** The target is a final button (Pay, Submit, Send...). The user decides; Pambi never presses it. */
     val finalAction: Boolean,
+    val gesture: GuideGesture = GuideGesture.Tap,
 )
 
 enum class CautionKind { FinalStep, SensitiveInput, ScamSuspected, Unsure, Other }

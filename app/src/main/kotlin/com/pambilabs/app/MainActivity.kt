@@ -48,6 +48,9 @@ class MainActivity : AppCompatActivity() {
     /** A chat another part of the app asked to open ("Do this for me" from the bubble). */
     private var chatToOpen by mutableStateOf<String?>(null)
 
+    /** Words to type into that chat (the bubble's "Do this for me"); the user reads them and sends them. */
+    private var chatDraft by mutableStateOf<String?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         val splash = installSplashScreen()
         enableEdgeToEdge()
@@ -57,6 +60,7 @@ class MainActivity : AppCompatActivity() {
         // A recreated activity already handled the intent it was started with.
         if (savedInstanceState == null) receive(intent)
         chatToOpen = intent.getStringExtra(AppIntents.EXTRA_OPEN_CHAT)
+        chatDraft = intent.getStringExtra(AppIntents.EXTRA_CHAT_DRAFT)
         // The screen-help bubble comes back if the user left it on (after a restart or an update). Started here,
         // with the app in front, because Android does not let a foreground service start from the background.
         lifecycleScope.launch { bubble.resumeIfEnabled() }
@@ -85,7 +89,11 @@ class MainActivity : AppCompatActivity() {
                                 link = link,
                                 onLinkHandled = { link = null },
                                 requestedChatId = chatToOpen,
-                                onChatOpened = { chatToOpen = null },
+                                requestedDraft = chatDraft,
+                                onChatOpened = {
+                                    chatToOpen = null
+                                    chatDraft = null
+                                },
                             )
                         }
                     }
@@ -100,7 +108,10 @@ class MainActivity : AppCompatActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         receive(intent)
-        intent.getStringExtra(AppIntents.EXTRA_OPEN_CHAT)?.let { chatToOpen = it }
+        intent.getStringExtra(AppIntents.EXTRA_OPEN_CHAT)?.let {
+            chatDraft = intent.getStringExtra(AppIntents.EXTRA_CHAT_DRAFT)
+            chatToOpen = it
+        }
     }
 
     private fun receive(intent: Intent?) {

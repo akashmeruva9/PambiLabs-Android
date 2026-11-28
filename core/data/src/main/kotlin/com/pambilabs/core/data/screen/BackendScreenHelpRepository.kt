@@ -153,7 +153,13 @@ private fun StepGuideDto.toStep(fallbackN: Int): GuideStep? {
         } else {
             null
         }
-    return GuideStep(n = n ?: fallbackN, say = words, target = guideTarget, finalAction = finalAction ?: false)
+    return GuideStep(
+        n = n ?: fallbackN,
+        say = words,
+        target = guideTarget,
+        finalAction = finalAction ?: false,
+        gesture = GuideGesture.from(gesture),
+    )
 }
 
 internal fun sensitivityOf(value: String?): Sensitivity =

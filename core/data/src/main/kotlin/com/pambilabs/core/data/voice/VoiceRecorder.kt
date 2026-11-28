@@ -19,6 +19,12 @@ interface VoiceRecorder {
     /** Stops and throws the recording away. */
     fun cancel()
 
+    /**
+     * How loud the microphone was since the last call, 0 to 32767 (0 when not recording or not known). Polled about
+     * every 100 ms to tell when the user has stopped speaking.
+     */
+    fun level(): Int = 0
+
     companion object {
         /** The speech service takes at most 30 seconds. */
         const val MAX_MILLIS = 29_000L
