@@ -171,6 +171,30 @@ class ActivityModelTest {
     }
 
     @Test
+    fun `one price with skipped places is still compared so the user sees every place that was tried`() {
+        val activity =
+            buildActivities(
+                listOf(
+                    step(1, StepKind.Skip, site = "swiggy.com", reason = SkipReason.Blocked),
+                    step(2, StepKind.Option, site = "zepto.com", price = "₹93", eta = 10),
+                    step(3, StepKind.Skip, site = "bigbasket.com", reason = SkipReason.Unavailable),
+                    step(4, StepKind.Decision, site = "zepto.com", rule = PickRule.Cheapest),
+                ),
+            ).single()
+        assertEquals(listOf("zepto.com", "swiggy.com", "bigbasket.com"), activity.comparison.map { it.site })
+        assertTrue(activity.comparison.first().picked)
+
+        val onlySkips =
+            buildActivities(
+                listOf(
+                    step(1, StepKind.Skip, site = "swiggy.com", reason = SkipReason.Blocked),
+                    step(2, StepKind.Skip, site = "bigbasket.com", reason = SkipReason.Unavailable),
+                ),
+            ).single()
+        assertTrue(onlySkips.comparison.isEmpty())
+    }
+
+    @Test
     fun `prices are read from the merchant's text`() {
         assertEquals(1099.5, priceValue("₹1,099.50"))
         assertEquals(77.0, priceValue("Rs 77"))

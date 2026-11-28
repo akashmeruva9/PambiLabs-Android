@@ -315,11 +315,12 @@ private fun phaseOf(
 
 /**
  * The places side by side: each place's latest option, then the places that were skipped. The picked one comes first;
- * the rest go from the lowest price up. Only shown when there was a real choice (two options or more).
+ * the rest go from the lowest price up. Shown when Pambi looked at two places or more and at least one gave a price, so
+ * "one price, the others could not be opened" is still shown side by side instead of hiding the places it tried.
  */
 private fun comparisonOf(ordered: List<TaskStep>): List<OptionRow> {
     val options = ordered.filter { it.kind == StepKind.Option && it.site != null }.associateBy { it.site!! }
-    if (options.size < 2) return emptyList()
+    if (options.isEmpty()) return emptyList()
     val decision = ordered.lastOrNull { it.kind == StepKind.Decision && it.site != null }
     val rows =
         options.values
@@ -339,6 +340,7 @@ private fun comparisonOf(ordered: List<TaskStep>): List<OptionRow> {
             .associateBy { it.site!! }
             .values
             .map { OptionRow(it.site!!, price = null, etaMinutes = null, picked = false, skipped = it.reason) }
+    if (rows.size + skipped.size < 2) return emptyList()
     return rows + skipped
 }
 
