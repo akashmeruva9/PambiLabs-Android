@@ -71,6 +71,14 @@ internal fun stepText(step: TaskStep): String {
             stringResource(if (step.reason == SkipReason.Cancelled) R.string.activity_stopped else R.string.step_failed)
         }
 
+        StepKind.Form -> {
+            stringResource(R.string.step_form)
+        }
+
+        StepKind.Receipt -> {
+            stringResource(R.string.step_receipt)
+        }
+
         StepKind.Unknown -> {
             site?.let { stringResource(R.string.step_action_other, it) } ?: stringResource(R.string.step_working_plain)
         }

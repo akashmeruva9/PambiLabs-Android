@@ -56,4 +56,15 @@ class ReviewViewModelTest {
             vm.onClose()
             assertTrue((vm.uiState.value as ReviewUiState.Ready).failed)
         }
+
+    @Test
+    fun `the number the page showed goes with the close`() =
+        runTest {
+            coEvery { repo.open("t1") } returns ReviewOpen.Ready(pass)
+            coEvery { repo.close("t1", "DARPG/E/2026/0004567") } returns true
+            val vm = vm()
+            vm.onClose("DARPG/E/2026/0004567")
+            coVerify(exactly = 1) { repo.close("t1", "DARPG/E/2026/0004567") }
+            assertEquals(ReviewUiState.Finished, vm.uiState.value)
+        }
 }

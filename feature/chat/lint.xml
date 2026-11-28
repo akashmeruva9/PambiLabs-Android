@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The chat's strings are being translated in parts (the government form cards first, in Hindi and Telugu);
+     until the rest are done, a string without a translation falls back to English, as elsewhere in the app. -->
+<lint>
+    <issue id="MissingTranslation" severity="ignore" />
+</lint>

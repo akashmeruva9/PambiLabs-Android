@@ -63,15 +63,20 @@ class ReviewViewModel
 
         /**
          * The user closed the page, after paying or not. Pambi checks the site itself and tells them in the chat
-         * whether the order went through, so the app never asks.
+         * whether the order went through, so the app never asks. [seenReference] is a government form's
+         * acknowledgement number the app read on the portal's page.
          */
-        fun onClose() {
+        fun onClose(seenReference: String? = null) {
             val ready = state.value as? ReviewUiState.Ready ?: return
             if (ready.sending) return
             state.value = ready.copy(sending = true, failed = false)
             viewModelScope.launch {
                 state.value =
-                    if (reviews.close(taskId)) ReviewUiState.Finished else ready.copy(sending = false, failed = true)
+                    if (reviews.close(taskId, seenReference)) {
+                        ReviewUiState.Finished
+                    } else {
+                        ready.copy(sending = false, failed = true)
+                    }
             }
         }
     }

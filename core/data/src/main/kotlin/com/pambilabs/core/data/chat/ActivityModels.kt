@@ -10,7 +10,52 @@ import java.time.OffsetDateTime
 import kotlin.math.roundToInt
 
 /** What kind of thing Pambi did. [Unknown] is a kind from a newer backend: shown generically, never a crash. */
-enum class StepKind { Plan, Search, Open, Action, Option, Skip, Decision, Thinking, Check, Wait, Done, Failed, Unknown }
+enum class StepKind {
+    Plan,
+    Search,
+    Open,
+    Action,
+    Option,
+    Skip,
+    Decision,
+    Thinking,
+    Check,
+    Wait,
+    Done,
+    Failed,
+
+    /** A government form being filled by voice: one card that fills in ([TaskStep.form]). */
+    Form,
+
+    /** The portal's acknowledgement number, checked on the portal's own page ([TaskStep.receipt]). */
+    Receipt,
+    Unknown,
+}
+
+/** The government form Pambi fills by voice. Unknown portals come as [Other]. */
+enum class GovPortal { Cpgrams, Nch, Other }
+
+/** One field of a [GovForm]: the app names it by [key] in the user's language; [value] is the user's own answer. */
+data class GovFormField(
+    val key: String,
+    val required: Boolean,
+    val filled: Boolean,
+    val value: String?,
+)
+
+data class GovForm(
+    val portal: GovPortal,
+    val complete: Boolean,
+    val fields: List<GovFormField>,
+)
+
+data class GovReceipt(
+    val portal: GovPortal,
+    /** The acknowledgement number exactly as the portal shows it, such as "DARPG/E/2026/0004567". */
+    val reference: String,
+    /** The portal's own status page; only an https page on the portal's site is kept. */
+    val statusUrl: String?,
+)
 
 enum class StepStatus { Running, Done, Failed }
 
@@ -50,6 +95,10 @@ data class TaskStep(
     val waiting: WaitingFor? = null,
     /** The places a [StepKind.Plan] will look at. */
     val sites: List<String> = emptyList(),
+    /** Set on a [StepKind.Form] step. */
+    val form: GovForm? = null,
+    /** Set on a [StepKind.Receipt] step. */
+    val receipt: GovReceipt? = null,
 )
 
 /** Null when the step cannot be placed: it has no task or no position in it. */
@@ -73,8 +122,49 @@ internal fun StepDto.toStep(now: () -> Long): TaskStep? {
         rule = rule?.let(::pickRule),
         waiting = waiting?.let(::waitingFor),
         sites = sites.orEmpty().filter { it.isNotBlank() },
+        form = formOf(),
+        receipt = receiptOf(),
     )
 }
+
+private fun govPortal(value: String?): GovPortal =
+    when (value) {
+        "cpgrams" -> GovPortal.Cpgrams
+        "nch" -> GovPortal.Nch
+        else -> GovPortal.Other
+    }
+
+private fun StepDto.formOf(): GovForm? {
+    if (kind != "form") return null
+    val list =
+        fields.orEmpty().mapNotNull { f ->
+            val key = f.key?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            GovFormField(key, f.required, f.filled, f.value?.takeIf { f.filled && it.isNotBlank() })
+        }
+    return GovForm(govPortal(portal), complete == true, list)
+}
+
+private fun StepDto.receiptOf(): GovReceipt? {
+    if (kind != "receipt") return null
+    val ref = reference?.trim()?.takeIf { it.isNotEmpty() && it.length <= MAX_REFERENCE } ?: return null
+    // Only the portal's own https page opens from the card.
+    val url =
+        statusUrl?.takeIf { u ->
+            site != null && u.startsWith("https://") &&
+                hostOf(u)?.let { it == site || it.endsWith(".$site") } == true
+        }
+    return GovReceipt(govPortal(portal), ref, url)
+}
+
+private fun hostOf(url: String): String? =
+    runCatching {
+        java.net
+            .URI(url)
+            .host
+            ?.lowercase()
+    }.getOrNull()
+
+private const val MAX_REFERENCE = 40
 
 /** A bare number for a price is taken as rupees: 77 is "₹77", 77.5 is "₹77.50". */
 private fun rupees(value: Double): String =
@@ -100,6 +190,8 @@ internal fun stepKind(value: String?): StepKind =
         "wait" -> StepKind.Wait
         "done" -> StepKind.Done
         "failed" -> StepKind.Failed
+        "form" -> StepKind.Form
+        "receipt" -> StepKind.Receipt
         else -> StepKind.Unknown
     }
 

@@ -56,9 +56,10 @@ class CatalogueTest {
 
     @Test
     fun `the civic workflows are government services that stop before the final step`() {
-        val civic = CATALOGUE.filter { it.id in setOf("grievance", "pan_aadhaar", "passport") }
+        val civic =
+            CATALOGUE.filter { it.id in setOf("grievance", "consumer_complaint", "pan_aadhaar", "passport") }
 
-        assertEquals(3, civic.size)
+        assertEquals(4, civic.size)
         civic.forEach {
             assertEquals(WorkflowCategory.Government, it.category, it.id)
             assertTrue(it.available, it.id)

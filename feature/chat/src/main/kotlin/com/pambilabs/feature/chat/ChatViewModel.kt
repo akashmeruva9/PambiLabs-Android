@@ -7,12 +7,19 @@ import androidx.lifecycle.viewModelScope
 import com.pambilabs.core.data.chat.ChatMessage
 import com.pambilabs.core.data.chat.ChatRepository
 import com.pambilabs.core.data.chat.DEFAULT_CHAT
+import com.pambilabs.core.data.chat.GovPortal
+import com.pambilabs.core.data.chat.GovReceipt
 import com.pambilabs.core.data.chat.SendResult
 import com.pambilabs.core.data.location.LocationExplained
+import com.pambilabs.core.data.routines.RoutineLimits
+import com.pambilabs.core.data.routines.RoutineSchedule
+import com.pambilabs.core.data.routines.RoutinesRepository
+import com.pambilabs.core.data.routines.RoutinesResult
 import com.pambilabs.core.data.voice.VoiceRecorder
 import com.pambilabs.core.emergency.EmergencyCheck
 import com.pambilabs.feature.chat.activity.ActivityPhase
 import com.pambilabs.feature.chat.activity.ChatItem
+import com.pambilabs.feature.chat.activity.StatusCheck
 import com.pambilabs.feature.chat.activity.TaskActivity
 import com.pambilabs.feature.chat.activity.Toggle
 import com.pambilabs.feature.chat.activity.buildChatItems
@@ -32,6 +39,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.time.DayOfWeek
+import java.time.LocalTime
 import javax.inject.Inject
 
 /** What the microphone is doing. */
@@ -60,6 +69,8 @@ data class ChatUiState(
     val notice: VoiceNotice? = null,
     /** False until the user has been told why Pambi wants the location. Starts true so nothing flashes up early. */
     val locationExplained: Boolean = true,
+    /** Weekly status checks the user asked for from a receipt card, by acknowledgement number. */
+    val statusChecks: Map<String, StatusCheck> = emptyMap(),
 ) {
     /** The user has had the last word and Pambi has not answered yet: show that it is working on it. */
     val isThinking: Boolean get() = messages.isAwaitingReply()
@@ -80,6 +91,7 @@ class ChatViewModel
         private val recorder: VoiceRecorder,
         private val location: LocationExplained,
         private val emergency: EmergencyCheck,
+        private val routines: RoutinesRepository,
     ) : ViewModel() {
         /** Which chat this screen is: part of the route, so it survives the process being recreated. */
         private val chatId: String = savedStateHandle.get<String>("chatId") ?: DEFAULT_CHAT
@@ -89,6 +101,7 @@ class ChatViewModel
         private var timer: Job? = null
         private val explained = MutableStateFlow(true)
         private val toggles = MutableStateFlow<Map<String, Toggle>>(emptyMap())
+        private val checks = MutableStateFlow<Map<String, StatusCheck>>(emptyMap())
 
         init {
             viewModelScope.launch { explained.value = location.isExplained() }
@@ -109,14 +122,16 @@ class ChatViewModel
                 messages to buildChatItems(messages, steps, open)
             }
 
+        private val explainedAndChecks = combine(explained, checks) { known, set -> known to set }
+
         val uiState: StateFlow<ChatUiState> =
             combine(
                 conversation,
                 input,
                 voice,
                 notice,
-                explained,
-            ) { (messages, items), text, voiceState, voiceNotice, known ->
+                explainedAndChecks,
+            ) { (messages, items), text, voiceState, voiceNotice, (known, statusChecks) ->
                 ChatUiState(
                     messages = messages,
                     items = items,
@@ -124,6 +139,7 @@ class ChatViewModel
                     voice = voiceState,
                     notice = voiceNotice,
                     locationExplained = known,
+                    statusChecks = statusChecks,
                 )
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), ChatUiState())
 
@@ -182,6 +198,29 @@ class ChatViewModel
             notice.value = null
             viewModelScope.launch {
                 if (chat.stopTask(taskId) != SendResult.Delivered) notice.value = VoiceNotice.StopFailed
+            }
+        }
+
+        /**
+         * The user's own tap on a receipt card: a routine that opens the portal's status page every Monday morning
+         * and tells them what it says. Status pages need a security code, so each run stops for the user's take-over;
+         * the routine never gets around it. Nothing is created without this tap.
+         */
+        fun onWeeklyCheck(receipt: GovReceipt) {
+            val ref = receipt.reference
+            if (checks.value[ref] == StatusCheck.Saving || checks.value[ref] == StatusCheck.Set) return
+            checks.update { it + (ref to StatusCheck.Saving) }
+            viewModelScope.launch {
+                val r =
+                    routines.create(
+                        idempotencyKey = "status-check-$ref",
+                        title = statusTitle(receipt).take(RoutineLimits.MAX_TITLE),
+                        prompt = statusPrompt(receipt),
+                        schedule = RoutineSchedule.Weekly(setOf(DayOfWeek.MONDAY), LocalTime.of(STATUS_HOUR, 0)),
+                        enabled = true,
+                    )
+                val state = if (r is RoutinesResult.Success) StatusCheck.Set else StatusCheck.Failed
+                checks.update { it + (ref to state) }
             }
         }
 
@@ -274,3 +313,19 @@ class ChatViewModel
             const val POLL_MS = 4_000L
         }
     }
+
+private const val STATUS_HOUR = 10
+
+/** The routine's name in the list: the number is what the user recognises. */
+internal fun statusTitle(receipt: GovReceipt): String =
+    when (receipt.portal) {
+        GovPortal.Nch -> "Consumer complaint ${receipt.reference}"
+        else -> "Grievance ${receipt.reference}"
+    }
+
+/** What the routine asks Pambi each week. The number was checked on the portal; the page is the portal's own. */
+internal fun statusPrompt(receipt: GovReceipt): String {
+    val where = receipt.statusUrl ?: ""
+    return "Check the status of my complaint ${receipt.reference} on $where and tell me what it says. " +
+        "I will type the security code myself. Do not submit, send or change anything."
+}

@@ -64,7 +64,10 @@ import kotlin.math.roundToInt
 /** The browser state for a review, kept across a screen rotation. */
 @Composable
 internal fun rememberBrowserState(pass: ReviewPass): BrowserState =
-    rememberSaveable(saver = BrowserState.saver) { BrowserState(pass.url) }
+    rememberSaveable(saver = BrowserState.saver) { BrowserState(pass.url) }.also {
+        it.receiptScan = pass.receipt
+        it.receiptHost = pass.host.lowercase()
+    }
 
 /**
  * The merchant's page in Chrome's engine, with what Chrome adds around a page: windows the page opens, its dialogs,

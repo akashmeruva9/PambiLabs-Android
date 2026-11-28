@@ -229,8 +229,9 @@ internal class FakeApi : PambiApi {
     override suspend fun reviewed(
         taskId: String,
         outcome: String,
+        reference: String?,
     ): ApiResult<Unit> {
-        calls += "reviewed:$taskId:$outcome"
+        calls += "reviewed:$taskId:$outcome" + (reference?.let { ":$it" } ?: "")
         return ApiResult.Ok(Unit)
     }
 

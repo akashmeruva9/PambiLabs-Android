@@ -232,4 +232,43 @@
     <string name="chat_suggest_title">Try asking</string>
     <!-- The drawer's way into the health screens -->
     <string name="chats_health">Health and emergency</string>
+
+    <!-- Government forms by voice: the form card and the receipt card in a task's activity. -->
+    <string name="step_form">Filling in your form</string>
+    <string name="step_receipt">Got the acknowledgement number</string>
+    <string name="gov_form_title_cpgrams">Your grievance · CPGRAMS</string>
+    <string name="gov_form_title_nch">Your complaint · National Consumer Helpline</string>
+    <string name="gov_form_title_other">Your form</string>
+    <string name="gov_form_filling">Pambi asks for anything missing, one question at a time</string>
+    <string name="gov_form_ready">Complete. Pambi reads it back before filling it in</string>
+    <string name="gov_form_will_ask">Pambi will ask</string>
+    <string name="gov_field_government">Goes to</string>
+    <string name="gov_field_organisation">Department or state</string>
+    <string name="gov_field_subject">About</string>
+    <string name="gov_field_description">What it says</string>
+    <string name="gov_field_place">Place</string>
+    <string name="gov_field_pincode">PIN code</string>
+    <string name="gov_field_since">Since</string>
+    <string name="gov_field_earlier_reference">Earlier complaint number</string>
+    <string name="gov_field_company">Company</string>
+    <string name="gov_field_sector">Service</string>
+    <string name="gov_field_purchase_date">Bought or paid on</string>
+    <string name="gov_field_amount">Amount</string>
+    <string name="gov_field_order_reference">Order or bill number</string>
+    <string name="gov_field_wants">You want</string>
+    <string name="gov_receipt_title_cpgrams">Grievance registered</string>
+    <string name="gov_receipt_title_nch">Complaint registered</string>
+    <string name="gov_receipt_keep">Keep this number to track it</string>
+    <string name="gov_receipt_copy">Copy the number</string>
+    <string name="gov_receipt_weekly">Check every week</string>
+    <string name="gov_receipt_weekly_set">Pambi will check the status every Monday</string>
+    <string name="gov_receipt_weekly_failed">Couldn\'t set the weekly check. Check your connection and try again.</string>
+    <string name="gov_receipt_status">Open status page</string>
+    <string name="gov_choice_state">State government</string>
+    <string name="gov_choice_central">Central government</string>
+    <string name="gov_choice_refund">A refund</string>
+    <string name="gov_choice_replacement">A replacement</string>
+    <string name="gov_choice_repair">A repair</string>
+    <string name="gov_choice_service">The service fixed</string>
+    <string name="gov_choice_other">Something else</string>
 </resources>

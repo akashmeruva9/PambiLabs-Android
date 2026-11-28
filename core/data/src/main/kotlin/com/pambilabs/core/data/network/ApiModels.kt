@@ -163,6 +163,19 @@ internal data class StepDto(
     val rule: String? = null,
     val waiting: String? = null,
     val at: String? = null,
+    val portal: String? = null,
+    val complete: Boolean? = null,
+    val fields: List<FormFieldDto>? = null,
+    val reference: String? = null,
+    @SerialName("status_url") val statusUrl: String? = null,
+)
+
+@Serializable
+internal data class FormFieldDto(
+    val key: String? = null,
+    val required: Boolean = false,
+    val filled: Boolean = false,
+    val value: String? = null,
 )
 
 @Serializable
@@ -183,6 +196,9 @@ internal data class ReviewSessionDto(
     val cookies: List<ReviewCookieDto> = emptyList(),
     @SerialName("local_storage") val localStorage: Map<String, Map<String, String>> = emptyMap(),
     @SerialName("expires_at") val expiresAt: Double = 0.0,
+    /** Set for a government portal: how its acknowledgement number and confirmation page read. */
+    @SerialName("reference_pattern") val referencePattern: String? = null,
+    @SerialName("receipt_pattern") val receiptPattern: String? = null,
 )
 
 @Serializable
@@ -200,6 +216,8 @@ internal data class ReviewCookieDto(
 @Serializable
 internal data class ReviewedBody(
     val outcome: String,
+    /** A government form's acknowledgement number the app read on the portal's page; left out when none. */
+    val reference: String? = null,
 )
 
 @Serializable

@@ -10,6 +10,10 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.LayoutDirection
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import com.pambilabs.core.data.chat.ChatMessage
+import com.pambilabs.core.data.chat.GovForm
+import com.pambilabs.core.data.chat.GovFormField
+import com.pambilabs.core.data.chat.GovPortal
+import com.pambilabs.core.data.chat.GovReceipt
 import com.pambilabs.core.data.chat.LinkKind
 import com.pambilabs.core.data.chat.MessageLink
 import com.pambilabs.core.data.chat.PickRule
@@ -25,6 +29,7 @@ import com.pambilabs.core.data.chat.TaskStep
 import com.pambilabs.core.data.chat.WaitingFor
 import com.pambilabs.core.designsystem.PambiTheme
 import com.pambilabs.feature.chat.activity.ActivityPhase
+import com.pambilabs.feature.chat.activity.StatusCheck
 import com.pambilabs.feature.chat.activity.Toggle
 import com.pambilabs.feature.chat.activity.buildChatItems
 import org.junit.Rule
@@ -76,6 +81,42 @@ class ChatScreenshotTest {
     }
 
     private fun capture(name: String) = captureScreenRoboImage("screenshots/chat_$name.png")
+
+    @Test fun gov_form_asking_dark() {
+        show(govAsking())
+        capture("gov_form_asking_dark")
+    }
+
+    @Test fun gov_form_asking_light() {
+        show(govAsking(), dark = false)
+        capture("gov_form_asking_light")
+    }
+
+    @Test fun gov_form_review_dark() {
+        show(govReview())
+        capture("gov_form_review_dark")
+    }
+
+    @Test fun gov_receipt_dark() {
+        show(govReceipt())
+        capture("gov_receipt_dark")
+    }
+
+    @Test fun gov_receipt_light() {
+        show(govReceipt(), dark = false)
+        capture("gov_receipt_light")
+    }
+
+    @Test fun gov_receipt_large_font() {
+        RuntimeEnvironment.setFontScale(2f)
+        show(govReceipt(StatusCheck.Set))
+        capture("gov_receipt_large_font")
+    }
+
+    @Test fun gov_form_rtl() {
+        show(govAsking(), direction = LayoutDirection.Rtl)
+        capture("gov_form_rtl")
+    }
 
     @Test fun running_dark() {
         show(running())
@@ -270,3 +311,100 @@ private fun state(
     steps: List<TaskStep>,
     toggles: Map<String, Toggle> = emptyMap(),
 ) = ChatUiState(messages = messages, items = buildChatItems(messages, steps, toggles), locationExplained = true)
+
+private const val GOV_ASK = "Hamare area Gajuwaka mein 3 din se bijli nahi hai. Sarkar ko complaint karni hai."
+private const val GOV_TEXT =
+    "There has been no electricity supply in Ward 12, Gajuwaka, Visakhapatnam for three days. The local " +
+        "office has not responded to calls. Please restore supply and tell us the reason for the outage."
+
+private fun govFields(pin: String?) =
+    listOf(
+        GovFormField("government", true, true, "state"),
+        GovFormField("organisation", true, true, "Andhra Pradesh"),
+        GovFormField("subject", true, true, "electricity supply"),
+        GovFormField("description", true, true, GOV_TEXT),
+        GovFormField("place", true, true, "Gajuwaka, Visakhapatnam"),
+        GovFormField("pincode", true, pin != null, pin),
+        GovFormField("since", false, true, "3 days"),
+        GovFormField("earlier_reference", false, false, null),
+    )
+
+private fun govStep(
+    seq: Int,
+    form: GovForm? = null,
+    receipt: GovReceipt? = null,
+    status: StepStatus = StepStatus.Done,
+) = TaskStep(
+    taskId = "t1",
+    chatId = "c",
+    seq = seq,
+    kind = if (form != null) StepKind.Form else StepKind.Receipt,
+    status = status,
+    atMillis = at(seq * 4),
+    site = if (receipt != null) "pgportal.gov.in" else null,
+    form = form,
+    receipt = receipt,
+)
+
+private val govUser = ChatMessage("u1", Sender.User, "🎤 $GOV_ASK", SendState.Sent, START - 2_000)
+
+private fun govAsking(): ChatUiState {
+    val steps =
+        listOf(
+            s(1, StepKind.Plan, sites = listOf("pgportal.gov.in")),
+            govStep(
+                2,
+                GovForm(GovPortal.Cpgrams, complete = false, govFields(pin = null)),
+                status = StepStatus.Running,
+            ),
+            s(3, StepKind.Wait, StepStatus.Running, waiting = WaitingFor.Question),
+        )
+    val ask = ChatMessage("p1", Sender.Pambi, "What is the PIN code there?", SendState.Sent, at(10))
+    return state(listOf(govUser, ask), steps)
+}
+
+private fun govReview(): ChatUiState {
+    val steps =
+        listOf(
+            s(1, StepKind.Plan, sites = listOf("pgportal.gov.in")),
+            govStep(2, GovForm(GovPortal.Cpgrams, complete = true, govFields(pin = "530026"))),
+            s(3, StepKind.Open, site = "pgportal.gov.in"),
+            s(4, StepKind.Action, site = "pgportal.gov.in", action = StepAction.Login),
+            s(5, StepKind.Action, site = "pgportal.gov.in", action = StepAction.Fill),
+            s(6, StepKind.Wait, StepStatus.Running, site = "pgportal.gov.in", waiting = WaitingFor.Approval),
+        )
+    val reply =
+        ChatMessage(
+            "p1",
+            Sender.Pambi,
+            "Your grievance is filled in on CPGRAMS. Check it and press **Submit** yourself.",
+            SendState.Sent,
+            at(40),
+            link = MessageLink("pambi-review://t1", "Review on the portal", LinkKind.Review),
+        )
+    return state(listOf(govUser, reply), steps)
+}
+
+private fun govReceipt(check: StatusCheck? = null): ChatUiState {
+    val steps =
+        listOf(
+            s(1, StepKind.Plan, sites = listOf("pgportal.gov.in")),
+            govStep(2, GovForm(GovPortal.Cpgrams, complete = true, govFields(pin = "530026"))),
+            s(3, StepKind.Open, site = "pgportal.gov.in"),
+            govStep(
+                4,
+                receipt = GovReceipt(GovPortal.Cpgrams, "GOVAP/E/2026/0004567", "https://pgportal.gov.in/Status"),
+            ),
+            s(5, StepKind.Done),
+        )
+    val reply =
+        ChatMessage(
+            "p1",
+            Sender.Pambi,
+            "Your grievance is registered. The number is **GOVAP/E/2026/0004567**.",
+            SendState.Sent,
+            at(70),
+        )
+    val base = state(listOf(govUser, reply), steps)
+    return if (check != null) base.copy(statusChecks = mapOf("GOVAP/E/2026/0004567" to check)) else base
+}

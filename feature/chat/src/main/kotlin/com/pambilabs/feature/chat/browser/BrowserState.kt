@@ -17,6 +17,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.setValue
 import androidx.core.net.toUri
+import com.pambilabs.core.data.review.ReceiptPatterns
 
 /** Why the page cannot be shown. */
 internal enum class PageError { Offline, Failed, Certificate, Crashed }
@@ -129,6 +130,15 @@ internal class BrowserState(
     var popup by mutableStateOf<WebView?>(null)
         private set
     var popupHost by mutableStateOf("")
+
+    /** Set for a government form: what its confirmation page and number look like. Not saved: the pass gives it. */
+    var receiptScan: ReceiptPatterns? = null
+
+    /** The portal's host the number may be read on: the review's own site. */
+    var receiptHost: String = ""
+
+    /** The acknowledgement number read on the portal's page after the user submitted, if any. */
+    var seenReference by mutableStateOf<String?>(null)
 
     /** Bumped to replace a WebView whose page process died. */
     var generation by mutableIntStateOf(0)

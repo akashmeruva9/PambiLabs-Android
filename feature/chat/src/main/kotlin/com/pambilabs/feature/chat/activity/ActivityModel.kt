@@ -2,6 +2,8 @@ package com.pambilabs.feature.chat.activity
 
 import androidx.compose.runtime.Immutable
 import com.pambilabs.core.data.chat.ChatMessage
+import com.pambilabs.core.data.chat.GovForm
+import com.pambilabs.core.data.chat.GovReceipt
 import com.pambilabs.core.data.chat.MessageLink
 import com.pambilabs.core.data.chat.PickRule
 import com.pambilabs.core.data.chat.SendState
@@ -83,6 +85,10 @@ data class TaskActivity(
     /** Places side by side, when Pambi found at least two options; empty otherwise. */
     val comparison: List<OptionRow>,
     val waiting: WaitingFor?,
+    /** A government form Pambi is filling by voice, as it stands now. */
+    val form: GovForm? = null,
+    /** The form's acknowledgement number, once checked on the portal. */
+    val receipt: GovReceipt? = null,
 )
 
 /** A row of the conversation. [key] is stable, so the list keeps its place as things change. */
@@ -243,6 +249,8 @@ private fun activityOf(
                 .size,
         comparison = comparisonOf(ordered),
         waiting = if (phase == ActivityPhase.NeedsYou) last?.waiting else null,
+        form = ordered.lastOrNull { it.kind == StepKind.Form }?.form,
+        receipt = ordered.lastOrNull { it.kind == StepKind.Receipt }?.receipt,
     )
 }
 
@@ -273,8 +281,14 @@ private val SITE_KINDS = setOf(StepKind.Open, StepKind.Option, StepKind.Skip, St
 private fun TaskStep.isShown(): Boolean =
     when (kind) {
         StepKind.Unknown -> site != null
+
         StepKind.Done -> false
+
+        // Shown as cards of their own under the steps.
+        StepKind.Form, StepKind.Receipt -> false
+
         StepKind.Thinking -> text != null
+
         else -> true
     }
 

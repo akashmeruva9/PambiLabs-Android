@@ -24,7 +24,38 @@ data class ReviewPass(
     val cookies: List<ReviewCookie>,
     /** origin -> key -> value, restored before the site's own scripts run. */
     val localStorage: Map<String, Map<String, String>>,
+    /** Set for a government portal's form: the app reads the acknowledgement number on the portal's own page. */
+    val receipt: ReceiptPatterns? = null,
 )
+
+/** How a portal's confirmation page and acknowledgement number read, as the backend gives them. */
+data class ReceiptPatterns(
+    val reference: String,
+    val confirmation: String,
+) {
+    private val referenceRegex: Regex? = runCatching { Regex(reference) }.getOrNull()
+    private val confirmationRegex: Regex? =
+        runCatching { Regex(confirmation, RegexOption.IGNORE_CASE) }.getOrNull()
+
+    /**
+     * The acknowledgement number on a page's text, or null. Only a page that reads like a confirmation counts, and the
+     * number nearest those words wins, so an earlier complaint's number typed into the form is not taken for it. The
+     * backend checks the number's shape again before it uses it.
+     */
+    fun find(text: String): String? {
+        val refs = referenceRegex ?: return null
+        val words = confirmationRegex?.find(text) ?: return null
+        return refs
+            .findAll(text)
+            .minByOrNull { kotlin.math.abs(it.range.first - (words.range.last + 1)) }
+            ?.value
+            ?.takeIf { it.length <= MAX_REFERENCE }
+    }
+
+    private companion object {
+        const val MAX_REFERENCE = 40
+    }
+}
 
 sealed interface ReviewOpen {
     data class Ready(
@@ -65,6 +96,10 @@ class ReviewRepository
                                     )
                                 },
                             localStorage = r.value.localStorage,
+                            receipt =
+                                r.value.referencePattern?.let { ref ->
+                                    r.value.receiptPattern?.let { ReceiptPatterns(ref, it) }
+                                },
                         ),
                     )
                 }
@@ -78,6 +113,12 @@ class ReviewRepository
                 }
             }
 
-        /** Tells the backend the user closed the page; Pambi then checks the site for the order itself. True when taken. */
-        suspend fun close(taskId: String): Boolean = api.reviewed(taskId, "closed") is ApiResult.Ok
+        /**
+         * Tells the backend the user closed the page; Pambi then checks the site for the order itself. [reference] is a
+         * government form's acknowledgement number the app read on the portal's page, if any. True when taken.
+         */
+        suspend fun close(
+            taskId: String,
+            reference: String? = null,
+        ): Boolean = api.reviewed(taskId, "closed", reference) is ApiResult.Ok
     }
