@@ -18,6 +18,7 @@ import android.os.Looper
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
+import android.view.accessibility.AccessibilityManager
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationCompat
@@ -472,6 +473,8 @@ class BubbleService : Service() {
         renderBubble()
         val p = ensurePill()
         p.counter.visibility = View.GONE
+        p.youPress.visibility = View.GONE
+        p.text.visibility = View.VISIBLE
         p.text.text = getString(R.string.bubble_menu_title)
         p.secondary.text = getString(R.string.bubble_notification_turn_off)
         p.primary.text = getString(R.string.bubble_action_minimise)
@@ -513,6 +516,8 @@ class BubbleService : Service() {
         renderBubble()
         val p = ensurePill()
         p.counter.visibility = View.GONE
+        p.youPress.visibility = View.GONE
+        p.text.visibility = View.VISIBLE
         p.text.text = getString(R.string.bubble_confirm_off)
         p.secondary.text = getString(R.string.bubble_confirm_keep)
         p.primary.text = getString(R.string.bubble_notification_turn_off)
@@ -572,15 +577,21 @@ class BubbleService : Service() {
             GuideMark(
                 target = null,
                 gesture = if (stale) GuideGesture.Look else step.gesture,
-                label = words,
                 finalAction = step.finalAction && !stale,
-                youPress = getString(R.string.ask_you_press),
             )
         mapTarget()
         val p = ensurePill()
         p.counter.visibility = View.VISIBLE
         pillOutside = null
         p.text.text = words
+        // Voice first: Pambi says the step. Its words show only when the user turned words on, TalkBack is on, the
+        // step has no voice of Pambi's, or it is the "look again" line.
+        val wordsOn =
+            stale || step.audio == null || conversation.state.value.showWords ||
+                getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled == true
+        p.text.visibility = if (wordsOn) View.VISIBLE else View.GONE
+        p.youPress.text = getString(R.string.ask_you_press)
+        p.youPress.visibility = if (step.finalAction && !stale) View.VISIBLE else View.GONE
         p.counter.text = getString(R.string.guide_step_count, g.index + 1, g.steps.size)
         p.secondary.text = getString(R.string.guide_stop)
         p.secondary.setOnClickListener { stopGuide() }
@@ -604,7 +615,13 @@ class BubbleService : Service() {
         placePill(atTop = target != null && target.centerY > now.heightPx / 2)
         val spoken = getString(R.string.guide_step_announce, g.index + 1, g.steps.size, words)
         p.announceForAccessibility(spoken)
-        speaker().speak(words, g.language)
+        if (stale) {
+            speaker().speak(words, g.language)
+        } else {
+            // Pambi's own voice in the session's language, the same as the answers; the phone's voice only if
+            // that audio cannot be had.
+            conversation.speakStep(step) { speaker().speak(words, g.language) }
+        }
         // While the screen is shared, Pambi notices the user's tap and looks again by itself. Never past a final
         // button (Pay, Submit, Send…), never after the last step, and not while typing (the keyboard is a change).
         autoAdvance =
@@ -677,6 +694,8 @@ class BubbleService : Service() {
      */
     private fun onUserTouched() {
         if (!autoAdvance || watcher?.isActive == true) return
+        // The next step will be asked for in a moment: open the server's connections now.
+        conversation.warm()
         val baseline = bus.signature ?: return
         val screen = Screens.geometry(ui)
         val rects = (layer?.decorations().orEmpty()) + listOfNotNull(pillRect())
@@ -724,6 +743,8 @@ class BubbleService : Service() {
 
     private fun removeGuide() {
         stopWatching()
+        conversation.stopStep()
+        speaker?.stop()
         autoAdvance = false
         main.removeCallbacksAndMessages(STALE_TOKEN)
         layer?.let { runCatching { wm.removeView(it) } }
@@ -785,6 +806,7 @@ class BubbleService : Service() {
             onStopSpeaking = conversation::onStopSpeaking,
             onToggleExpanded = conversation::onToggleExpanded,
             onRetry = conversation::onRetry,
+            onToggleWords = conversation::onToggleWords,
             onScamAction = ::onScamAction,
         )
     }

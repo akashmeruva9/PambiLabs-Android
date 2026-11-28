@@ -10,9 +10,6 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.drawable.GradientDrawable
-import android.text.StaticLayout
-import android.text.TextPaint
-import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.MotionEvent
@@ -22,7 +19,6 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.graphics.PathParser
-import androidx.core.graphics.withTranslation
 import com.pambilabs.core.data.screen.GuideGesture
 import com.pambilabs.core.designsystem.PambiPalette
 import com.pambilabs.feature.bubble.capture.PxRect
@@ -39,23 +35,23 @@ internal fun handSideFor(
     room: Int,
 ): HandSide = if (height - target.bottom >= room) HandSide.Below else HandSide.Above
 
+/** Amber for a final button: on the pointer, and solid behind the pill's "You press this". */
+internal val GUIDE_AMBER = Color.rgb(0xF2, 0xB8, 0x4B)
+
 /** What the guide draws for one step. */
 internal data class GuideMark(
     /** The target in this view's pixels, or null (a scroll step, or the model was not sure where). */
     val target: PxRect?,
     val gesture: GuideGesture,
-    /** The step in the user's words, in the label beside the pointer. */
-    val label: String,
-    /** The step is a final button: an amber "You press this" in the label; Pambi never goes past it. */
+    /** The step is a final button: the pointer turns amber (and the pill says "You press this"); Pambi stops there. */
     val finalAction: Boolean,
-    /** The words of that amber chip, in the user's language. */
-    val youPress: String,
 )
 
 /**
  * Points at the target over the user's own app, the way a person beside them would: a hand that taps at the
- * button (or an outline round the field to type in, or an arrow that shows which way to scroll), a soft glow, and a
- * short label with the step in the user's language.
+ * button (or an outline round the field to type in, or an arrow that shows which way to scroll) and a soft glow.
+ * The step's words are in the solid pill (GuidePillView), never on this layer: this window must stay partly
+ * see-through for taps to reach the app, so nothing that has to be read is drawn here.
  *
  * Its window is not touchable (and at most 0.8 opaque), so the user's own tap goes straight through to the real
  * button: Pambi never taps for them. Motions are short (each under 300 ms) and stop when the phone's "Remove
@@ -112,26 +108,12 @@ internal class GuideLayerView(
             color = accent
             strokeCap = Paint.Cap.ROUND
         }
-    private val bubble = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = PambiPalette.Ink.composeArgb() }
-    private val chip = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = AMBER }
-    private val labelText =
-        TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = PambiPalette.Bone.composeArgb()
-            textSize = LABEL_SP * resources.displayMetrics.scaledDensity
-        }
-    private val chipText =
-        TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = PambiPalette.Ink.composeArgb()
-            textSize = CHIP_SP * resources.displayMetrics.scaledDensity
-            isFakeBoldText = true
-        }
 
     /** The hand, from Material's "touch_app" (24 × 24, fingertip near the top). */
     private val hand: Path = PathParser.createPathFromPathData(HAND_PATH)
 
     // Reused on every draw.
     private val box = RectF()
-    private val tmp = RectF()
     private val arrowPath = Path()
     private val matrix = Matrix()
     private val drawnHand = Path()
@@ -140,7 +122,6 @@ internal class GuideLayerView(
     var mark: GuideMark? = null
         set(value) {
             field = value
-            layout = null
             updateMotion()
             invalidate()
         }
@@ -149,16 +130,12 @@ internal class GuideLayerView(
     var target: PxRect?
         get() = mark?.target
         set(value) {
-            mark = mark?.copy(target = value) ?: value?.let { GuideMark(it, GuideGesture.Tap, "", false, "") }
+            mark = mark?.copy(target = value) ?: value?.let { GuideMark(it, GuideGesture.Tap, false) }
         }
 
     /** 0..1 through one motion cycle; frozen at rest when animations are off. */
     private var t = REST
     private var motion: ValueAnimator? = null
-    private var layout: StaticLayout? = null
-
-    /** Where the label was drawn, so the screen watcher can ignore it. */
-    private val labelBounds = RectF()
 
     init {
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -182,15 +159,6 @@ internal class GuideLayerView(
             val (cx, cy) = scrollCentre()
             val half = (SCROLL_DP + GLOW_PAD_DP) * density
             out += PxRect((cx - half).toInt(), (cy - half * 2).toInt(), (cx + half).toInt(), (cy + half * 2).toInt())
-        }
-        if (!labelBounds.isEmpty) {
-            out +=
-                PxRect(
-                    labelBounds.left.toInt(),
-                    labelBounds.top.toInt(),
-                    labelBounds.right.toInt(),
-                    labelBounds.bottom.toInt(),
-                )
         }
         return out
     }
@@ -229,7 +197,8 @@ internal class GuideLayerView(
 
     override fun onDraw(canvas: Canvas) {
         val m = mark ?: return
-        labelBounds.setEmpty()
+        // Amber on a final button (Pay, Submit, Send…): the user decides, and Pambi stops here.
+        tint(if (m.finalAction) GUIDE_AMBER else accent)
         val r = m.target
         if (r != null) {
             val side = handSideFor(r, height, handRoom())
@@ -261,16 +230,25 @@ internal class GuideLayerView(
                     drawHand(canvas, box, side)
                 }
             }
-            drawLabel(canvas, m, anchor = box, handSide = side)
         } else if (m.gesture.isScroll()) {
             val (cx, cy) = scrollCentre()
             drawScroll(canvas, m.gesture, cx, cy)
-            tmp.set(cx, cy - SCROLL_DP * density * 2, cx, cy + SCROLL_DP * density * 2)
-            drawLabel(canvas, m, anchor = tmp, handSide = HandSide.Below)
         }
     }
 
-    private fun handRoom(): Int = ((HAND_DP + GAP_DP + LABEL_ROOM_DP) * density).toInt()
+    private fun handRoom(): Int = ((HAND_DP + GAP_DP) * density).toInt()
+
+    private fun tint(color: Int) {
+        if (ring.color == color) return
+        ring.color = color
+        fill.color = color
+        ripple.color = color
+        caret.color = color
+        glows.forEachIndexed { i, p ->
+            p.color = color
+            p.alpha = glowAlphas[i]
+        }
+    }
 
     private fun scrollCentre(): Pair<Float, Float> = width * SCROLL_X to height / 2f
 
@@ -378,55 +356,6 @@ internal class GuideLayerView(
         }
     }
 
-    /** The step in a small dark bubble, on the side away from the hand; the amber chip first on a final button. */
-    private fun drawLabel(
-        canvas: Canvas,
-        m: GuideMark,
-        anchor: RectF,
-        handSide: HandSide,
-    ) {
-        if (m.label.isBlank()) return
-        val maxW = minOf(LABEL_MAX_DP * density, width - 2 * MARGIN_DP * density).toInt()
-        val pad = LABEL_PAD_DP * density
-        val text =
-            layout ?: StaticLayout.Builder
-                .obtain(m.label, 0, m.label.length, labelText, (maxW - 2 * pad).toInt())
-                .setMaxLines(LABEL_LINES)
-                .setEllipsize(TextUtils.TruncateAt.END)
-                .build()
-                .also { layout = it }
-        var textW = 0f
-        for (i in 0 until text.lineCount) textW = maxOf(textW, text.getLineWidth(i))
-        val chipH = if (m.finalAction) CHIP_H_DP * density else 0f
-        val chipW = if (m.finalAction) chipText.measureText(m.youPress) + CHIP_PAD_DP * density * 2 else 0f
-        val w = maxOf(textW, chipW) + 2 * pad
-        val h = text.height + 2 * pad + if (m.finalAction) chipH + CHIP_GAP_DP * density else 0f
-        val gap = GAP_DP * density
-        // The label goes on the side away from the hand, so the hand never covers it; when both must go above
-        // (a button at the very bottom), the label sits above the hand.
-        val hand = if (m.gesture == GuideGesture.Tap && m.target != null) (HAND_DP + GAP_DP) * density else 0f
-        val aboveHand = if (handSide == HandSide.Above) hand else 0f
-        val above = handSide == HandSide.Below
-        var top = if (above) anchor.top - gap - h else anchor.bottom + gap
-        if (top < MARGIN_DP * density) top = anchor.bottom + gap + (if (handSide == HandSide.Below) hand else 0f)
-        if (top + h > height - MARGIN_DP * density) {
-            top = maxOf(MARGIN_DP * density, anchor.top - gap - h - aboveHand)
-        }
-        val left = (anchor.centerX() - w / 2).coerceIn(MARGIN_DP * density, width - MARGIN_DP * density - w)
-        labelBounds.set(left, top, left + w, top + h)
-        val corner = LABEL_CORNER_DP * density
-        canvas.drawRoundRect(labelBounds, corner, corner, bubble)
-        var y = top + pad
-        if (m.finalAction) {
-            tmp.set(left + pad, y, left + pad + chipW, y + chipH)
-            canvas.drawRoundRect(tmp, chipH / 2, chipH / 2, chip)
-            val baseline = tmp.centerY() - (chipText.descent() + chipText.ascent()) / 2
-            canvas.drawText(m.youPress, tmp.left + CHIP_PAD_DP * density, baseline, chipText)
-            y += chipH + CHIP_GAP_DP * density
-        }
-        canvas.withTranslation(left + pad, y) { text.draw(this) }
-    }
-
     private fun GuideGesture.isScroll() = this == GuideGesture.ScrollUp || this == GuideGesture.ScrollDown
 
     private companion object {
@@ -440,7 +369,6 @@ internal class GuideLayerView(
         const val HAND_TIP_X = 11.5f
         const val HAND_TIP_Y = 5f
         const val GLOW_PAD_DP = 30f
-        const val LABEL_ROOM_DP = 40f
         const val REST = 0.9f
         const val CYCLE_MILLIS = 1_400L
         const val PRESS_END = 0.18f
@@ -461,17 +389,6 @@ internal class GuideLayerView(
         const val CHEVRONS = 3
         const val CHEVRON_GAP = 0.9f
         const val CHEVRON_STROKE_DP = 6f
-        const val LABEL_MAX_DP = 260f
-        const val LABEL_PAD_DP = 12f
-        const val LABEL_CORNER_DP = 16f
-        const val LABEL_SP = 15f
-        const val LABEL_LINES = 2
-        const val MARGIN_DP = 12f
-        const val CHIP_SP = 13f
-        const val CHIP_H_DP = 24f
-        const val CHIP_PAD_DP = 10f
-        const val CHIP_GAP_DP = 8f
-        val AMBER = Color.rgb(0xF2, 0xB8, 0x4B)
         val GLOW_LAYERS = listOf(30f to 18, 20f to 30, 12f to 54)
         const val HAND_PATH =
             "M9 11.24V7.5C9 6.12 10.12 5 11.5 5S14 6.12 14 7.5v3.74c1.21-.81 2-2.18 2-3.74C16 5.01 13.99 3 11.5 3S7 " +
@@ -494,6 +411,9 @@ internal class GuidePillView(
 
     /** "Step 1 of 2", small and muted above the spoken words. */
     val counter: TextView
+
+    /** The amber "You press this" on a final button (Pay, Submit, Send…); hidden otherwise. */
+    val youPress: TextView
     val text: TextView
     val secondary: Button
     val primary: Button
@@ -533,6 +453,27 @@ internal class GuidePillView(
             counter,
             LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply {
                 marginEnd = (6 * density).toInt()
+            },
+        )
+        youPress =
+            TextView(context).apply {
+                setTextColor(PambiPalette.Ink.composeArgb())
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, COUNTER_SP)
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
+                val h = (10 * density).toInt()
+                val v = (4 * density).toInt()
+                setPadding(h, v, h, v)
+                background =
+                    GradientDrawable().apply {
+                        cornerRadius = 12 * density
+                        setColor(GUIDE_AMBER)
+                    }
+                visibility = GONE
+            }
+        addView(
+            youPress,
+            LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply {
+                topMargin = (8 * density).toInt()
             },
         )
         text =

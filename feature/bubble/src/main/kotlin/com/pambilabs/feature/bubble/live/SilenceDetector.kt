@@ -60,7 +60,7 @@ class SilenceDetector(
     }
 
     companion object {
-        const val SILENCE_MILLIS = 1_200L
+        const val SILENCE_MILLIS = 800L
         const val MIN_SPEECH = 1_800
         private const val MAX_THRESHOLD = 6_000
         private const val NOISE_FACTOR = 3

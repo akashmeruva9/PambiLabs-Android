@@ -36,6 +36,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
@@ -83,7 +84,8 @@ internal fun toneColors(tone: Tone): ToneColors {
 
             else -> Color(0xFF2E9E5B).copy(alpha = TINT_LIGHT)
         }
-    return ToneColors(content, surface)
+    // Solid, never see-through: the overlay sits over another app, so a tint is mixed onto the card's own colour.
+    return ToneColors(content, surface.compositeOver(MaterialTheme.colorScheme.surfaceContainerHigh))
 }
 
 private const val TINT_DARK = 0.12f

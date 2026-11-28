@@ -89,13 +89,18 @@
     <string name="live_tuck_away">यह कार्ड छिपाएँ</string>
     <string name="live_bubble_content_description">पूछने पर Pambi आपकी स्क्रीन देख सकता है। बोलने के लिए दबाइए।</string>
     <string name="live_ready">इस स्क्रीन के बारे में पूछिए</string>
-    <string name="live_ready_hint">बबल दबाकर बोलिए, या नीचे से कुछ चुनिए।</string>
     <string name="live_talk">Pambi से बात करें</string>
     <string name="live_listening">सुन रहा हूँ…</string>
     <string name="live_follow_up">और कुछ?</string>
-    <string name="live_listening_hint">आपके रुकते ही मैं जवाब दूँगा।</string>
     <string name="live_error_mic_busy">माइक्रोफ़ोन कोई और ऐप चला रहा है। उसे बंद करके फिर कोशिश कीजिए।</string>
     <string name="live_error_mic_off">Pambi के लिए माइक्रोफ़ोन बंद है। नीचे के बटन इस्तेमाल कीजिए, या सेटिंग में इसकी अनुमति दीजिए।</string>
     <string name="live_error_secure">यह ऐप अपनी स्क्रीन छिपाता है, इसलिए मैं इसे देख नहीं सकता। कुछ नहीं भेजा गया।</string>
     <string name="live_error_capture">अभी आपकी स्क्रीन नहीं दिखी। फिर से कोशिश कीजिए।</string>
+    <string name="live_more">और विकल्प</string>
+    <string name="live_less">विकल्प खुले हैं</string>
+    <string name="live_speaking">बोल रहा हूँ…</string>
+    <string name="live_spoken">बोल दिया</string>
+    <string name="live_no_voice">यह जवाब बोलकर नहीं सुना पाया</string>
+    <string name="live_words_show">शब्द भी दिखाएँ</string>
+    <string name="live_words_hide">सिर्फ़ आवाज़</string>
 </resources>

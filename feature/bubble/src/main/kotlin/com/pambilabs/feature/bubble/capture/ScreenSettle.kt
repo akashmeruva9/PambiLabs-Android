@@ -119,7 +119,7 @@ class ScreenSettle(
 
         /** Still moving: at least this share changed since the last look. */
         const val MOVING = 0.01f
-        const val SETTLE_MILLIS = 700L
+        const val SETTLE_MILLIS = 500L
         const val GIVE_UP_MILLIS = 20_000L
 
         /** The grid cells whose centres fall inside any of [rects] (screen pixels). */

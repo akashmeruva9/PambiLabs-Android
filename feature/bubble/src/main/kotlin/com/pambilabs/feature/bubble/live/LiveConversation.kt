@@ -1,12 +1,15 @@
 package com.pambilabs.feature.bubble.live
 
 import com.pambilabs.core.data.screen.AnswerAudio
+import com.pambilabs.core.data.screen.BubblePrefs
+import com.pambilabs.core.data.screen.GuideStep
 import com.pambilabs.core.data.screen.ScreenAction
 import com.pambilabs.core.data.screen.ScreenAnswer
 import com.pambilabs.core.data.screen.ScreenError
 import com.pambilabs.core.data.screen.ScreenHelpRepository
 import com.pambilabs.core.data.screen.ScreenQuestion
 import com.pambilabs.core.data.screen.ScreenResult
+import com.pambilabs.core.data.screen.SpokenAnswerRef
 import com.pambilabs.core.data.screen.SpokenQuestion
 import com.pambilabs.core.data.voice.AudioPlayer
 import com.pambilabs.core.data.voice.VoiceRecorder
@@ -17,9 +20,11 @@ import com.pambilabs.feature.bubble.CaptureOutcome
 import com.pambilabs.feature.bubble.GuideRequest
 import com.pambilabs.feature.bubble.backendCode
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -94,6 +99,10 @@ data class LiveUiState(
     val open: Boolean = true,
     /** The answer shows in full (it shows three lines until tapped). */
     val expanded: Boolean = false,
+    /** The user asked for the answers as words too. Pambi speaks them; words are off by default. */
+    val showWords: Boolean = false,
+    /** The answer could not be spoken (no voice came): its words show instead. */
+    val voiceFailed: Boolean = false,
 )
 
 /**
@@ -116,6 +125,7 @@ class LiveConversation
         private val bus: BubbleBus,
         private val locale: LocaleManager,
         private val system: BubbleSystem,
+        private val prefs: BubblePrefs,
     ) {
         internal var clock: () -> Long = System::currentTimeMillis
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -124,7 +134,13 @@ class LiveConversation
         val state: StateFlow<LiveUiState> = _state.asStateFlow()
 
         private var picture: CaptureOutcome.Picture? = null
-        private var audio: AnswerAudio? = null
+
+        /** The answer's spoken pieces, fetched as soon as the answer comes, played one after another. */
+        private var clips: List<Deferred<AnswerAudio?>> = emptyList()
+
+        /** Each guide step's line, by audio id, fetched as the guide starts. */
+        private val stepClips = HashMap<String, Deferred<AnswerAudio?>>()
+        private var showWords = false
         private var lastQuestion: ScreenQuestion? = null
         private var lastKey = ""
         private var asking: Job? = null
@@ -135,6 +151,69 @@ class LiveConversation
         private var heardFollowUp = false
 
         private val language: String? get() = locale.currentLanguage()?.backendCode()
+
+        init {
+            scope.launch {
+                prefs.showWords.collect { on ->
+                    showWords = on
+                    _state.update { it.copy(showWords = on) }
+                }
+            }
+        }
+
+        /** "Show words" / "Hide words" in the card's menu. Kept on the phone. */
+        fun onToggleWords() {
+            val on = !showWords
+            showWords = on
+            _state.update { it.copy(showWords = on) }
+            scope.launch { prefs.setShowWords(on) }
+        }
+
+        /**
+         * The user is about to ask (they started speaking, or touched the screen while the guide waits): the server
+         * opens its connections now, which saves about a second on the answer. Sends nothing about the user.
+         */
+        fun warm() {
+            scope.launch { screens.warm() }
+        }
+
+        /**
+         * Says one guide step in Pambi's voice and the session's language (the server made it with the answer).
+         * [fallback] is the phone's own voice, used only when that audio cannot be had.
+         */
+        fun speakStep(
+            step: GuideStep,
+            fallback: () -> Unit,
+        ) {
+            speakingJob?.cancel()
+            player.stop()
+            val ref = step.audio
+            if (ref == null) {
+                fallback()
+                return
+            }
+            speakingJob =
+                scope.launch {
+                    val clip = stepClip(ref).await()
+                    if (clip == null) fallback() else player.play(clip.bytes, clip.mimeType)
+                }
+        }
+
+        /** Stops a step being said (the guide closed or moved on). */
+        fun stopStep() {
+            speakingJob?.cancel()
+            player.stop()
+        }
+
+        private fun stepClip(ref: SpokenAnswerRef): Deferred<AnswerAudio?> = stepClips.getOrPut(ref.id) { fetch(ref) }
+
+        private fun fetch(ref: SpokenAnswerRef): Deferred<AnswerAudio?> =
+            scope.async {
+                when (val r = screens.audio(ref)) {
+                    is ScreenResult.Success -> r.value
+                    is ScreenResult.Failure -> null
+                }
+            }
 
         /** The share has started. */
         fun begin(then: LiveStart) {
@@ -198,6 +277,7 @@ class LiveConversation
             if (answer.steps.isEmpty()) return
             cancelListening()
             onStopSpeaking()
+            answer.steps.mapNotNull { it.audio }.forEach { stepClip(it) }
             bus.showGuide(
                 GuideRequest(
                     sessionId = answer.sessionId,
@@ -249,9 +329,10 @@ class LiveConversation
             recorder.cancel()
             player.stop()
             picture = null
-            audio = null
+            clips = emptyList()
+            stepClips.clear()
             lastQuestion = null
-            _state.value = LiveUiState()
+            _state.value = LiveUiState(showWords = showWords)
         }
 
         // --- listening ---
@@ -268,6 +349,7 @@ class LiveConversation
                 return
             }
             val wasAnswer = _state.value.phase == LivePhase.Answer
+            warm()
             _state.update {
                 it.copy(
                     phase = LivePhase.Listening,
@@ -444,12 +526,15 @@ class LiveConversation
             guideAfter: Boolean,
         ) {
             answer.sessionId.ifBlank { null }?.let { bus.rememberSession(it, clock()) }
-            audio = null
+            // Fetched at once, all together: the first piece plays the moment it is ready.
+            clips = answer.audioParts.map { fetch(it) }
+            stepClips.clear()
             _state.update {
                 it.copy(
                     phase = LivePhase.Answer,
                     answer = answer,
-                    canReplay = answer.audio != null,
+                    canReplay = answer.audioParts.isNotEmpty(),
+                    voiceFailed = answer.audioParts.isEmpty(),
                     expanded = false,
                     problem = null,
                 )
@@ -469,27 +554,24 @@ class LiveConversation
         // --- speaking ---
 
         private fun speak(listenAfter: Boolean) {
-            val ref = _state.value.answer?.audio
+            val parts = clips
             speakingJob?.cancel()
             speakingJob =
                 scope.launch {
-                    if (ref != null) {
-                        val clip =
-                            audio ?: when (val r = screens.audio(ref)) {
-                                is ScreenResult.Success -> r.value.also { audio = it }
-                                is ScreenResult.Failure -> null
-                            }
-                        if (clip == null) {
-                            _state.update { it.copy(canReplay = false) }
-                        } else {
-                            _state.update { it.copy(speaking = true) }
-                            try {
+                    var spoke = 0
+                    if (parts.isNotEmpty()) {
+                        _state.update { it.copy(speaking = true) }
+                        try {
+                            for (part in parts) {
+                                val clip = part.await() ?: continue
                                 player.play(clip.bytes, clip.mimeType)
-                            } finally {
-                                _state.update { it.copy(speaking = false) }
+                                spoke++
                             }
+                        } finally {
+                            _state.update { it.copy(speaking = false) }
                         }
                     }
+                    if (spoke == 0) _state.update { it.copy(canReplay = false, voiceFailed = true) }
                     val s = _state.value
                     if (listenAfter && s.phase == LivePhase.Answer && s.open && bus.guide.value == null) {
                         listen(followUp = true)

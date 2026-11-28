@@ -1,6 +1,7 @@
 package com.pambilabs.feature.bubble.live
 
 import com.pambilabs.core.data.screen.AnswerAudio
+import com.pambilabs.core.data.screen.BubblePrefs
 import com.pambilabs.core.data.screen.GuideGesture
 import com.pambilabs.core.data.screen.GuideStep
 import com.pambilabs.core.data.screen.GuideTarget
@@ -30,8 +31,10 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -123,7 +126,9 @@ class LiveConversationTest {
         coEvery { screens.audio(any()) } returns ScreenResult.Success(AnswerAudio(byteArrayOf(7), "audio/mpeg"))
     }
 
-    private fun live() = LiveConversation(screens, recorder, player, bus, locale, system)
+    private val prefs = mockk<BubblePrefs>(relaxed = true) { every { showWords } returns flowOf(false) }
+
+    private fun live() = LiveConversation(screens, recorder, player, bus, locale, system, prefs)
 
     /** Speaks for [millis] (loud), then goes quiet. */
     private fun speak(millis: Long) = repeat((millis / 100).toInt()) { levels.addLast(9_000) }
@@ -326,5 +331,75 @@ class LiveConversationTest {
             runCurrent()
             assertEquals(LivePhase.Listening, live.state.value.phase)
             assertEquals(3, questions.size, "the same recording is not sent again")
+        }
+
+    @Test
+    fun `the answer is spoken in pieces, in order, and the first plays without waiting for the rest`() =
+        runTest(dispatcher) {
+            val parts = listOf(SpokenAnswerRef("spk-a", "audio/mpeg"), SpokenAnswerRef("spk-b", "audio/mpeg"))
+            answers(ScreenResult.Success(answer().copy(audioParts = parts)))
+            val second = CompletableDeferred<ScreenResult<AnswerAudio>>()
+            coEvery { screens.audio(parts[0]) } returns ScreenResult.Success(AnswerAudio(byteArrayOf(1), "audio/mpeg"))
+            coEvery { screens.audio(parts[1]) } coAnswers { second.await() }
+            val played = mutableListOf<Byte>()
+            coEvery { player.play(any(), any()) } answers { played += firstArg<ByteArray>().single() }
+            val live = live()
+            live.onQuick(ScreenAction.Explain)
+            runCurrent()
+            assertEquals(listOf<Byte>(1), played, "the first sentence plays while the rest is still being made")
+            assertTrue(live.state.value.speaking)
+            second.complete(ScreenResult.Success(AnswerAudio(byteArrayOf(2), "audio/mpeg")))
+            runCurrent()
+            assertEquals(listOf<Byte>(1, 2), played)
+            assertEquals(false, live.state.value.voiceFailed)
+        }
+
+    @Test
+    fun `when no voice comes the words show instead`() =
+        runTest(dispatcher) {
+            answers()
+            coEvery { screens.audio(any()) } returns ScreenResult.Failure(ScreenError.Network)
+            val live = live()
+            live.onQuick(ScreenAction.Explain)
+            runCurrent()
+            assertTrue(live.state.value.voiceFailed)
+            assertEquals(false, live.state.value.canReplay)
+        }
+
+    @Test
+    fun `guide steps are said in Pambi's voice, and in the phone's only when that voice cannot be had`() =
+        runTest(dispatcher) {
+            val voiced = step.copy(audio = SpokenAnswerRef("spk-step", "audio/mpeg"))
+            answers(ScreenResult.Success(answer(steps = listOf(voiced))))
+            coEvery { screens.audio(voiced.audio!!) } returns
+                ScreenResult.Success(AnswerAudio(byteArrayOf(5), "audio/mpeg"))
+            val live = live()
+            live.onQuick(ScreenAction.Explain)
+            runCurrent()
+            live.onShowMe()
+            runCurrent()
+            coVerify(exactly = 1) { screens.audio(voiced.audio!!) }
+            var phone = 0
+            live.speakStep(voiced) { phone++ }
+            runCurrent()
+            coVerify { player.play(match { it.single() == 5.toByte() }, "audio/mpeg") }
+            coVerify(exactly = 1) { screens.audio(voiced.audio!!) }
+            assertEquals(0, phone)
+            live.speakStep(step) { phone++ }
+            assertEquals(1, phone, "no voice of Pambi's for this step: the phone says it")
+        }
+
+    @Test
+    fun `starting to listen warms the server up, and words can be turned on and are kept`() =
+        runTest(dispatcher) {
+            answers()
+            val live = live()
+            live.begin(LiveStart.Listen)
+            runCurrent()
+            coVerify { screens.warm() }
+            live.onToggleWords()
+            runCurrent()
+            assertTrue(live.state.value.showWords)
+            coVerify { prefs.setShowWords(true) }
         }
 }

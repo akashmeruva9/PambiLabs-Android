@@ -421,6 +421,9 @@ internal class OkHttpPambiApi(
                 .build()
         }.parse(ScreenAnswerDto.serializer())
 
+    override suspend fun warmScreen(): ApiResult<Unit> =
+        signedIn { token -> post("v1/screen/warm", EMPTY_BODY, token) }.discard()
+
     override suspend fun endScreenSession(id: String): ApiResult<Unit> =
         signedIn { token -> authorized(urlOf("v1", "screen", "sessions", id), token).delete().build() }.discard()
 

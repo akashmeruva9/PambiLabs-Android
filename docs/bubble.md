@@ -40,27 +40,34 @@ withdraws the `screen_help` consent** (`POST /v1/me/consents/withdraw`), so turn
    the newest frame in memory. **Nothing is sent while the user is quiet.** Its notification says "Sharing your
    screen with Pambi" with **Stop**; the bubble gets an accent ring.
 3. Pambi listens at once. The small card (at most 300dp wide, beside the bubble, no dim, `FLAG_NOT_FOCUSABLE`, so the
-   app underneath keeps working) shows "Listening…" with level bars. Listening ends by itself after ~1.2 s of quiet
-   (`SilenceDetector`, from `MediaRecorder.maxAmplitude` every 100 ms; 29 s cap), or on a tap on the bubble.
+   app underneath keeps working) shows "Listening…" with level bars. Listening ends by itself after ~0.8 s of quiet
+   (`SilenceDetector`, from `MediaRecorder.maxAmplitude` every 100 ms; 29 s cap), or on a tap on the bubble. Listening
+   also sends `POST /v1/screen/warm`, so the server's connections are open by the time the question arrives.
 4. Then a **fresh** frame: Pambi's own windows go see-through for one frame, the newest frame is scaled to longest
    side 1280, checked for black (FLAG_SECURE apps come out black → "This app hides its screen", **nothing uploaded**),
    JPEG'd (≤1 MiB) in memory and sent with the question and the session id, so follow-ups keep context.
-5. The answer shows in the card (three lines, tap for all; replay icon) and is spoken (`GET /v1/audio/{id}`). Then
-   Pambi listens once more for a follow-up ("Anything else?"); nothing said within 6 s → it stops listening and the
-   answer stays. Chips under it are the menu: **Show me** (when there are steps), Call 1930 / Report (scam answers;
-   dial only), Explain, Translate, Is this a scam?, Do this for me. "Stop" and "–" (hide the card; the share goes on)
-   are in its header.
+5. **Voice first.** The answer is spoken, not shown: its pieces (`answer.audio_parts`) are fetched all at once and
+   played in order, so the first sentence starts as soon as it is ready. The card shows only a speaking wave with
+   stop/replay, the scam verdict word when there is one, and **at most one** next step: **Call 1930** (dial only) when
+   a scam is likely, else **Show me** when there are steps. The words show only with More → "Show words too" (kept),
+   with TalkBack on, or when no voice came. Then Pambi listens once more for a follow-up ("Anything else?"); nothing
+   said within 6 s → it stops listening. The header has the live dot, **More** (⋯) and **Stop**. More opens, inside
+   the card, Explain, Translate, Is this a scam?, Report (scam answers), Do this for me, Show words, and Hide this
+   card (the share goes on). Every surface is solid (no see-through backgrounds); tints are mixed onto the card colour.
 6. **Show me**: the card steps aside and the guide is drawn over the real app: a full-screen
    `TYPE_APPLICATION_OVERLAY` with `FLAG_NOT_TOUCHABLE | FLAG_NOT_FOCUSABLE`, window alpha 0.8, cutout mode `ALWAYS`.
    Per step `gesture` (from the backend): **tap** = a hand that taps at the target with a ripple; **type** = a field
    outline with a blinking caret; **scroll_up/down** = gliding chevrons; **look** = a ring. A soft breathing glow and a
-   short dark label with the step in the user's words; on a final button (Pay, Submit, Send…) the label starts with an
-   amber "You press this". Motions are under 300 ms each and stop with "Remove animations". The touchable pill keeps
-   Stop and Next / Done / Look again; the step is spoken with the phone's TTS and announced to TalkBack.
+   pointer turns amber on a final button (Pay, Submit, Send…). Nothing to read is drawn on this layer (its window must
+   stay at most 0.8 opaque for taps to pass through); the solid pill holds the step counter, a solid amber "You press
+   this" on a final button, and Stop and Next / Done / Look again. Motions are under 300 ms each and stop with "Remove
+   animations". Each step is spoken in **Pambi's voice and the session's language** (`steps[].audio`, fetched when the
+   guide starts); the phone's TTS, in the session's language, only if that audio cannot be had. The step's words show
+   in the pill only with words on, TalkBack on, or no voice; it is always announced to TalkBack.
 7. **Looking again by itself** (only while sharing, only for tap and scroll steps, never on a final button or after
    the last step): the pill's window watches for outside touches (Android says only that a touch happened). After the
    user's own touch, `ScreenSettle` compares tiny 24×48 grey signatures of the live frames (made on the phone, never
-   sent; Pambi's own pointer and pill are masked out): once the screen has changed and stayed still for 0.7 s, Pambi
+   sent; Pambi's own pointer and pill are masked out): once the screen has changed and stayed still for 0.5 s, Pambi
    takes a fresh picture, asks for the next step and moves the pointer. Type steps wait for Next (the keyboard is a
    change too).
 8. **Do this for me**: the app opens on a new chat with the suggested request **typed in, not sent**
@@ -143,9 +150,10 @@ signature every 120 ms while the guide watches for the user's tap.
    the bubble gets a ring, the notification says sharing, the small card says "Listening…". Ask in Hindi; stop
    talking: it answers by itself, speaks, then "Anything else?".
 4. Open another app or page, tap the bubble, ask "what is this?": the answer is about the **new** screen.
-5. Settings → "how do I turn on dark mode" → Show me: a hand taps at the target and the label shows the step. Tap the
-   real item **through** the hand: once the next page settles, Pambi looks again by itself and points at the next one.
-   On a Pay/Submit button the label says "You press this" and Pambi stops there.
+5. In a bill app (not Android's Settings, where overlays are hidden) ask "how do I pay this?" → Show me: a hand taps at
+   the target and Pambi says the step in the language you spoke. Tap the real item **through** the hand: once the next
+   page settles, Pambi looks again by itself and points at the next one. On a Pay/Submit button the pointer turns
+   amber, the pill says "You press this", and Pambi stops there.
 6. Open a banking/UPI app (FLAG_SECURE) → ask → "This app hides its screen"; confirm with a proxy that no request
    was made.
 7. Is this a scam? on a fake "KYC expired" SMS → verdict in the card; "Call 1930" opens the dialler (does not call).

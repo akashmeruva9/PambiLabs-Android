@@ -149,6 +149,7 @@ class BubbleScreenshotTest {
         dark: Boolean = true,
         direction: LayoutDirection = LayoutDirection.Ltr,
         hindi: Boolean = true,
+        moreOpen: Boolean = false,
     ) {
         // The sample answers are in Hindi, and so is the app then: the whole card speaks one language.
         if (hindi) RuntimeEnvironment.setQualifiers("+hi")
@@ -160,6 +161,8 @@ class BubbleScreenshotTest {
                     state = state,
                     actions = LiveCardActions(),
                     maxHeight = 520.dp,
+                    screenReaderOn = false,
+                    startWithMoreOpen = moreOpen,
                     modifier = Modifier.align(Alignment.TopEnd).padding(top = 150.dp, end = 60.dp),
                 )
                 Box(
@@ -191,9 +194,28 @@ class BubbleScreenshotTest {
         capture("live_looking_light")
     }
 
+    /** Voice first: Pambi speaks; the card shows that it is speaking and the one next step, no paragraph. */
     @Test fun live_answer_dark() {
-        card(answered)
+        card(answered.copy(speaking = true))
         capture("live_answer_dark")
+    }
+
+    /** The user turned words on (More → Show words too). */
+    @Test fun live_answer_words_dark() {
+        card(answered.copy(showWords = true))
+        capture("live_answer_words_dark")
+    }
+
+    /** No voice came: the words show by themselves. */
+    @Test fun live_voice_failed_light() {
+        card(answered.copy(canReplay = false, voiceFailed = true), dark = false)
+        capture("live_voice_failed_light")
+    }
+
+    /** More, opened: the rest of the menu, one solid row each. */
+    @Test fun live_more_open_dark() {
+        card(answered, moreOpen = true)
+        capture("live_more_open_dark")
     }
 
     @Test fun live_answer_light() {
@@ -202,7 +224,7 @@ class BubbleScreenshotTest {
     }
 
     @Test fun live_answer_expanded_dark() {
-        card(answered.copy(expanded = true, speaking = true))
+        card(answered.copy(expanded = true, showWords = true))
         capture("live_answer_expanded_dark")
     }
 
@@ -228,7 +250,7 @@ class BubbleScreenshotTest {
 
     @Test fun live_answer_large_font() {
         RuntimeEnvironment.setFontScale(2f)
-        card(answered)
+        card(answered.copy(showWords = true))
         capture("live_answer_large_font")
     }
 
@@ -248,6 +270,7 @@ class BubbleScreenshotTest {
         finalAction: Boolean = false,
         pillAtTop: Boolean = true,
         primary: Int = R.string.guide_next,
+        showWords: Boolean = false,
     ) {
         RuntimeEnvironment.setQualifiers("+hi")
         themed(dark = false) {
@@ -275,13 +298,16 @@ class BubbleScreenshotTest {
                                                 )
                                             },
                                         gesture = gesture,
-                                        label = words,
                                         finalAction = finalAction,
-                                        youPress = context.getString(R.string.ask_you_press),
                                     )
                             }
                             val pill = GuidePillView(context)
                             pill.text.text = words
+                            // Voice first: Pambi says the step; its words show when the user turned words on.
+                            pill.text.visibility = if (showWords) android.view.View.VISIBLE else android.view.View.GONE
+                            pill.youPress.text = context.getString(R.string.ask_you_press)
+                            pill.youPress.visibility =
+                                if (finalAction) android.view.View.VISIBLE else android.view.View.GONE
                             pill.counter.text = context.getString(R.string.guide_step_count, 1, 2)
                             pill.secondary.text = context.getString(R.string.guide_stop)
                             pill.primary.text = context.getString(primary)
@@ -320,6 +346,7 @@ class BubbleScreenshotTest {
             NormBox(0.04f, 0.21f, 0.96f, 0.27f),
             "\"Bill month\" वाली पंक्ति दबाइए।",
             pillAtTop = false,
+            showWords = true,
         )
 
     @Test fun guide_type() =

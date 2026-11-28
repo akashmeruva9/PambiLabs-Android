@@ -1,6 +1,7 @@
 package com.pambilabs.core.data.screen
 
 import com.pambilabs.core.data.network.ApiResult
+import com.pambilabs.core.data.network.AudioRefDto
 import com.pambilabs.core.data.network.PambiApi
 import com.pambilabs.core.data.network.ScreenAnswerDto
 import com.pambilabs.core.data.network.ScreenApi
@@ -63,6 +64,10 @@ internal class BackendScreenHelpRepository
                 ApiResult.SignedOut -> ScreenResult.Failure(ScreenError.SignedOut)
             }
 
+        override suspend fun warm() {
+            api.warmScreen()
+        }
+
         override suspend fun endSession(sessionId: String) {
             api.endScreenSession(sessionId)
         }
@@ -118,7 +123,13 @@ internal fun ScreenAnswerDto.toAnswer(): ScreenAnswer {
                 sensitive = sensitivityOf(info?.sensitive),
             ),
         text = answer?.text.orEmpty(),
-        audio = answer?.audio?.takeIf { it.id.isNotBlank() }?.let { SpokenAnswerRef(it.id, it.mime ?: "audio/mpeg") },
+        audio = answer?.audio?.toRef(),
+        audioParts =
+            answer
+                ?.audioParts
+                .orEmpty()
+                .mapNotNull { it.toRef() }
+                .ifEmpty { listOfNotNull(answer?.audio?.toRef()) },
         steps =
             guide
                 ?.steps
@@ -159,8 +170,17 @@ private fun StepGuideDto.toStep(fallbackN: Int): GuideStep? {
         target = guideTarget,
         finalAction = finalAction ?: false,
         gesture = GuideGesture.from(gesture),
+        audio = audio?.toRef(),
     )
 }
+
+private fun AudioRefDto.toRef(): SpokenAnswerRef? =
+    id.takeIf { it.isNotBlank() }?.let {
+        SpokenAnswerRef(
+            it,
+            mime ?: "audio/mpeg",
+        )
+    }
 
 internal fun sensitivityOf(value: String?): Sensitivity =
     when (value) {

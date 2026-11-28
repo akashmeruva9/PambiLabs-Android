@@ -18,6 +18,12 @@ internal class DataStoreBubblePrefs
         override val enabled: Flow<Boolean> = dataStore.data.map { it[ENABLED] ?: false }
         override val consentGiven: Flow<Boolean> = dataStore.data.map { it[CONSENT] ?: false }
 
+        override val showWords: Flow<Boolean> = dataStore.data.map { it[WORDS] ?: false }
+
+        override suspend fun setShowWords(value: Boolean) {
+            dataStore.edit { it[WORDS] = value }
+        }
+
         override suspend fun setEnabled(value: Boolean) {
             dataStore.edit { it[ENABLED] = value }
         }
@@ -29,5 +35,6 @@ internal class DataStoreBubblePrefs
         private companion object {
             val ENABLED = booleanPreferencesKey("bubble_enabled")
             val CONSENT = booleanPreferencesKey("bubble_consent")
+            val WORDS = booleanPreferencesKey("bubble_show_words")
         }
     }

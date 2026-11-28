@@ -5,8 +5,9 @@ import android.speech.tts.TextToSpeech
 import java.util.Locale
 
 /**
- * Says each guide step out loud with the phone's own text-to-speech, so nothing more leaves the phone. When the
- * phone has no voice for the language, the step is still shown and announced to TalkBack; it is just not spoken.
+ * The phone's own text-to-speech, used for a guide step only when Pambi's voice for it (made by the server with the
+ * answer, in the session's language) cannot be had, and for the "look again" line. When the phone has no voice for
+ * the language, the step is still shown and announced to TalkBack; it is just not spoken.
  */
 internal class StepSpeaker(
     context: Context,
@@ -32,6 +33,10 @@ internal class StepSpeaker(
         val ok = tts.setLanguage(locale)
         if (ok == TextToSpeech.LANG_MISSING_DATA || ok == TextToSpeech.LANG_NOT_SUPPORTED) return
         tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, UTTERANCE)
+    }
+
+    fun stop() {
+        runCatching { tts.stop() }
     }
 
     fun shutdown() {

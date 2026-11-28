@@ -1,5 +1,6 @@
 package com.pambilabs.feature.bubble.live
 
+import android.view.accessibility.AccessibilityManager
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
@@ -17,8 +18,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -31,10 +30,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -43,11 +42,16 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -70,7 +74,6 @@ import com.pambilabs.feature.bubble.R
 import com.pambilabs.feature.bubble.ui.BubbleIcons
 import com.pambilabs.feature.bubble.ui.MOTION_MEDIUM
 import com.pambilabs.feature.bubble.ui.MOTION_SHORT
-import com.pambilabs.feature.bubble.ui.ShimmerLines
 import com.pambilabs.feature.bubble.ui.Tone
 import com.pambilabs.feature.bubble.ui.toneColors
 
@@ -87,12 +90,16 @@ data class LiveCardActions(
     val onToggleExpanded: () -> Unit = {},
     val onRetry: () -> Unit = {},
     val onScamAction: (ScamAction) -> Unit = {},
+    val onToggleWords: () -> Unit = {},
 )
 
 /**
- * The small card beside the bubble while the screen is shared. The user's app stays in view and usable around it:
- * the card is at most 300dp wide and only as tall as what it says. One line of state on top (listening, looking,
- * the answer), and the bubble's menu as chips below it.
+ * The small card beside the bubble while the screen is shared. Voice first: Pambi speaks its answers, so the card
+ * shows only what is happening (listening, looking, speaking) and at most one thing to do next (Show me, or Call
+ * 1930 when a scam is likely). Everything else is behind More, and voice covers it anyway ("explain this", "is this
+ * a scam?"). The answer's words show only when the user turned words on, TalkBack is on, or no voice came.
+ *
+ * Solid surfaces only: it sits over another app, so nothing in it is see-through.
  */
 @Composable
 fun LiveCard(
@@ -100,7 +107,11 @@ fun LiveCard(
     actions: LiveCardActions,
     modifier: Modifier = Modifier,
     maxHeight: Dp = Dp.Unspecified,
+    screenReaderOn: Boolean = rememberScreenReaderOn(),
+    startWithMoreOpen: Boolean = false,
 ) {
+    var moreOpen by rememberSaveable { mutableStateOf(startWithMoreOpen) }
+    val words = state.showWords || state.voiceFailed || screenReaderOn
     Surface(
         shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -114,7 +125,7 @@ fun LiveCard(
                 .animateContentSize(tween(MOTION_MEDIUM))
                 .padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 12.dp),
         ) {
-            Header(actions)
+            Header(actions, moreOpen) { moreOpen = !moreOpen }
             Column(Modifier.padding(end = 12.dp)) {
                 AnimatedContent(
                     targetState = state.phase,
@@ -123,13 +134,16 @@ fun LiveCard(
                 ) { phase ->
                     when (phase) {
                         LivePhase.Ready -> Ready(actions)
-                        LivePhase.Listening -> Listening(state)
+                        LivePhase.Listening -> Listening(state, words)
                         LivePhase.Looking -> Looking(state.action)
-                        LivePhase.Answer -> state.answer?.let { Answer(state, it, actions) }
+                        LivePhase.Answer -> state.answer?.let { Answer(state, it, actions, words) }
                         LivePhase.Problem -> Problem(state.problem ?: LiveProblem.Unknown, actions)
                     }
                 }
-                Menu(state, actions, Modifier.padding(top = 12.dp))
+                NextAction(state, actions, Modifier.padding(top = 12.dp))
+                if (moreOpen) {
+                    More(state, actions, Modifier.padding(top = 8.dp)) { moreOpen = false }
+                }
             }
         }
     }
@@ -138,9 +152,13 @@ fun LiveCard(
 private const val MIN_WIDTH = 248
 private const val MAX_WIDTH = 300
 
-/** "● Sharing screen", then Stop and Hide. The dot is the one accent: it means the share is live. */
+/** "● Sharing", then More and Stop. The dot is the one accent: it means the share is live. */
 @Composable
-private fun Header(actions: LiveCardActions) {
+private fun Header(
+    actions: LiveCardActions,
+    moreOpen: Boolean,
+    onMore: () -> Unit,
+) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
         LiveDot()
         Text(
@@ -151,6 +169,18 @@ private fun Header(actions: LiveCardActions) {
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f).padding(start = 8.dp),
         )
+        val moreLabel = stringResource(if (moreOpen) R.string.live_less else R.string.live_more)
+        IconButton(
+            onClick = onMore,
+            modifier = Modifier.size(48.dp).semantics { stateDescription = moreLabel },
+        ) {
+            Icon(
+                if (moreOpen) BubbleIcons.ChevronDown else BubbleIcons.More,
+                contentDescription = stringResource(R.string.live_more),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp),
+            )
+        }
         val stopLabel = stringResource(R.string.live_stop_sharing)
         // Quiet: the live dot is the one accent here. Stopping is easy to find, not shouted.
         TextButton(
@@ -161,14 +191,15 @@ private fun Header(actions: LiveCardActions) {
             Icon(BubbleIcons.Stop, contentDescription = null, modifier = Modifier.size(16.dp))
             Text(stringResource(R.string.live_stop), modifier = Modifier.padding(start = 6.dp))
         }
-        IconButton(onClick = actions.onTuckAway, modifier = Modifier.size(48.dp)) {
-            Icon(
-                BubbleIcons.Minimise,
-                contentDescription = stringResource(R.string.live_tuck_away),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(20.dp),
-            )
-        }
+    }
+}
+
+/** True while TalkBack (or another touch-exploring screen reader) is on: the answer's words then always show. */
+@Composable
+fun rememberScreenReaderOn(): Boolean {
+    val context = LocalContext.current
+    return remember(context) {
+        context.getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled == true
     }
 }
 
@@ -212,19 +243,6 @@ private fun Statement(
     )
 }
 
-@Composable
-private fun Hint(
-    @StringRes text: Int,
-    modifier: Modifier = Modifier,
-) {
-    Text(
-        stringResource(text),
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = modifier,
-    )
-}
-
 // --- the states ---
 
 @Composable
@@ -232,7 +250,6 @@ private fun Ready(actions: LiveCardActions) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
         Column(Modifier.weight(1f)) {
             Statement(R.string.live_ready)
-            Hint(R.string.live_ready_hint, Modifier.padding(top = 4.dp))
         }
         val talk = stringResource(R.string.live_talk)
         Box(
@@ -257,10 +274,13 @@ private fun Ready(actions: LiveCardActions) {
 }
 
 @Composable
-private fun Listening(state: LiveUiState) {
+private fun Listening(
+    state: LiveUiState,
+    words: Boolean,
+) {
     Column(Modifier.padding(top = 4.dp)) {
         val answer = state.answer
-        if (state.followUp && answer != null) {
+        if (words && state.followUp && answer != null) {
             Text(
                 answer.text,
                 style = MaterialTheme.typography.bodyMedium,
@@ -277,7 +297,6 @@ private fun Listening(state: LiveUiState) {
                 Modifier.padding(start = 12.dp),
             )
         }
-        Hint(R.string.live_listening_hint, Modifier.padding(top = 4.dp))
     }
 }
 
@@ -314,15 +333,44 @@ private val BAR_SHAPE = listOf(0.5f, 0.85f, 1f, 0.75f, 0.45f)
 
 @Composable
 private fun Looking(action: ScreenAction?) {
-    Column(Modifier.padding(top = 4.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
+        LookingEye()
         Statement(
-            when (action) {
-                ScreenAction.ScamCheck -> R.string.ask_thinking_scam
-                ScreenAction.Translate -> R.string.ask_thinking_translate
-                else -> R.string.ask_thinking
-            },
+            modifier = Modifier.padding(start = 12.dp),
+            text =
+                when (action) {
+                    ScreenAction.ScamCheck -> R.string.ask_thinking_scam
+                    ScreenAction.Translate -> R.string.ask_thinking_translate
+                    else -> R.string.ask_thinking
+                },
         )
-        ShimmerLines(Modifier.fillMaxWidth().padding(top = 12.dp), lines = 2)
+    }
+}
+
+/** An eye in a soft solid circle that gently breathes while Pambi looks at the screen. */
+@Composable
+private fun LookingEye() {
+    val t = rememberInfiniteTransition(label = "look")
+    val k by t.animateFloat(
+        initialValue = 0.55f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(PULSE_MILLIS), RepeatMode.Reverse),
+        label = "breath",
+    )
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier =
+            Modifier
+                .size(32.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.secondaryContainer),
+    ) {
+        Icon(
+            BubbleIcons.Eye,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(18.dp).alpha(k),
+        )
     }
 }
 
@@ -331,61 +379,126 @@ private fun Answer(
     state: LiveUiState,
     answer: ScreenAnswer,
     actions: LiveCardActions,
+    words: Boolean,
 ) {
     Column(Modifier.padding(top = 4.dp)) {
-        answer.heard?.takeIf { it.isNotBlank() }?.let {
-            Text(
-                stringResource(R.string.ask_quote, it),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(bottom = 6.dp),
+        answer.scam?.let { Verdict(it.verdict, Modifier.padding(bottom = 8.dp)) }
+        Voice(state, actions)
+        if (words) {
+            Words(state, answer, actions, Modifier.padding(top = 8.dp))
+        }
+    }
+}
+
+/** Pambi speaking: a moving wave while it speaks, and one button to stop it or hear it again. */
+@Composable
+private fun Voice(
+    state: LiveUiState,
+    actions: LiveCardActions,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        if (state.canReplay || state.speaking) {
+            Wave(moving = state.speaking)
+        } else {
+            Icon(
+                BubbleIcons.Info,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(22.dp),
             )
         }
-        answer.scam?.let { Verdict(it.verdict, Modifier.padding(bottom = 6.dp)) }
-        Row(verticalAlignment = Alignment.Top) {
-            val shown = stringResource(R.string.ask_section_shown)
-            val hidden = stringResource(R.string.ask_section_hidden)
-            Text(
-                answer.text,
-                style = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp, lineHeight = 24.sp),
-                maxLines = if (state.expanded) Int.MAX_VALUE else ANSWER_LINES,
-                overflow = TextOverflow.Ellipsis,
-                modifier =
-                    Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable(role = Role.Button, onClick = actions.onToggleExpanded)
-                        .semantics {
-                            liveRegion = LiveRegionMode.Polite
-                            stateDescription = if (state.expanded) shown else hidden
-                        },
-            )
-            if (state.canReplay) {
-                IconButton(
-                    onClick = if (state.speaking) actions.onStopSpeaking else actions.onReplay,
-                    modifier = Modifier.size(48.dp),
-                ) {
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier =
-                            Modifier
-                                .size(36.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.secondaryContainer),
-                    ) {
-                        Icon(
-                            if (state.speaking) BubbleIcons.Stop else BubbleIcons.Speaker,
-                            contentDescription =
-                                stringResource(if (state.speaking) R.string.ask_stop_speaking else R.string.ask_replay),
-                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
-                }
+        Text(
+            stringResource(
+                when {
+                    state.speaking -> R.string.live_speaking
+                    state.canReplay -> R.string.live_spoken
+                    else -> R.string.live_no_voice
+                },
+            ),
+            style = MaterialTheme.typography.titleMedium,
+            modifier =
+                Modifier
+                    .weight(1f)
+                    .padding(start = 12.dp)
+                    .semantics { liveRegion = LiveRegionMode.Polite },
+        )
+        if (state.canReplay) {
+            FilledTonalIconButton(
+                onClick = if (state.speaking) actions.onStopSpeaking else actions.onReplay,
+                modifier = Modifier.size(48.dp),
+            ) {
+                Icon(
+                    if (state.speaking) BubbleIcons.Stop else BubbleIcons.Speaker,
+                    contentDescription =
+                        stringResource(if (state.speaking) R.string.ask_stop_speaking else R.string.ask_replay),
+                    modifier = Modifier.size(20.dp),
+                )
             }
         }
+    }
+}
+
+/** A small wave of bars: it moves while Pambi speaks and rests when it is done. */
+@Composable
+private fun Wave(moving: Boolean) {
+    val t = rememberInfiniteTransition(label = "wave")
+    val phase by t.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(WAVE_MILLIS), RepeatMode.Restart),
+        label = "phase",
+    )
+    val strength by animateFloatAsState(if (moving) 1f else 0f, tween(MOTION_MEDIUM), label = "strength")
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.height(28.dp),
+    ) {
+        BAR_SHAPE.forEachIndexed { i, k ->
+            val swing = 0.5f + 0.5f * kotlin.math.sin((phase + i / BAR_SHAPE.size.toFloat()) * 2f * Math.PI.toFloat())
+            // At rest the bars keep a gentle wave shape, so it still reads as "voice".
+            val rest = REST + REST * k
+            val h = (rest + strength * k * swing).coerceIn(rest, 1f)
+            Box(
+                Modifier
+                    .width(4.dp)
+                    .height((28 * h).dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primary),
+            )
+        }
+    }
+}
+
+private const val WAVE_MILLIS = 1_100
+private const val REST = 0.22f
+
+/** The answer as words, for those who turned words on, use TalkBack, or got no voice. */
+@Composable
+private fun Words(
+    state: LiveUiState,
+    answer: ScreenAnswer,
+    actions: LiveCardActions,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier) {
+        val shown = stringResource(R.string.ask_section_shown)
+        val hidden = stringResource(R.string.ask_section_hidden)
+        Text(
+            answer.text,
+            style = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp, lineHeight = 24.sp),
+            maxLines = if (state.expanded) Int.MAX_VALUE else ANSWER_LINES,
+            overflow = TextOverflow.Ellipsis,
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable(role = Role.Button, onClick = actions.onToggleExpanded)
+                    .semantics {
+                        liveRegion = LiveRegionMode.Polite
+                        stateDescription = if (state.expanded) shown else hidden
+                    },
+        )
         answer.caution?.takeIf { it.kind != CautionKind.Other || it.say.isNotBlank() }?.let { c ->
             val tone = toneColors(Tone.Caution)
             Row(
@@ -510,90 +623,141 @@ private fun Problem(
     }
 }
 
-// --- the menu ---
+// --- what to do next ---
 
 /**
- * The bubble's menu as chips: "Show me" is the one filled button when there are steps (and "Call 1930" when a
- * scam is likely); the rest are quiet chips that wrap onto a second line.
+ * At most one thing to do next: "Call 1930" when a scam is likely (dial only; the user presses call), else "Show me"
+ * when there are steps. Everything else is behind More.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Menu(
+private fun NextAction(
     state: LiveUiState,
     actions: LiveCardActions,
     modifier: Modifier = Modifier,
 ) {
-    val answer = state.answer.takeIf { state.phase == LivePhase.Answer }
-    val busy = state.phase == LivePhase.Looking
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(0.dp),
-        modifier = modifier.fillMaxWidth(),
-    ) {
-        if (answer != null && answer.steps.isNotEmpty()) {
+    val answer = state.answer.takeIf { state.phase == LivePhase.Answer } ?: return
+    val call =
+        answer.scam
+            ?.takeIf { it.verdict == ScamVerdict.LikelyScam }
+            ?.actions
+            ?.firstOrNull { it.kind == ScamActionKind.Call && it.target != null }
+    when {
+        call != null -> {
+            val c = toneColors(Tone.Danger)
+            Button(
+                onClick = { actions.onScamAction(call) },
+                shape = CircleShape,
+                colors = ButtonDefaults.buttonColors(containerColor = c.surface, contentColor = c.content),
+                contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
+                modifier = modifier.heightIn(min = 48.dp),
+            ) {
+                Icon(BubbleIcons.Phone, contentDescription = null, modifier = Modifier.size(18.dp))
+                Text(call.label, modifier = Modifier.padding(start = 8.dp), maxLines = 1)
+            }
+        }
+
+        answer.steps.isNotEmpty() -> {
             Button(
                 onClick = actions.onShowMe,
                 shape = CircleShape,
                 contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
-                modifier = Modifier.heightIn(min = 48.dp).padding(vertical = 4.dp),
+                modifier = modifier.heightIn(min = 48.dp),
             ) {
                 Icon(BubbleIcons.Touch, contentDescription = null, modifier = Modifier.size(18.dp))
                 Text(stringResource(R.string.ask_show_me), modifier = Modifier.padding(start = 8.dp))
             }
         }
-        val scam = answer?.scam
-        scam?.actions?.filter { it.target != null }?.forEach { a ->
-            val danger = a.kind == ScamActionKind.Call && scam.verdict == ScamVerdict.LikelyScam
-            Chip(
-                icon = if (a.kind == ScamActionKind.Call) BubbleIcons.Phone else BubbleIcons.OpenLink,
-                label = a.label,
-                tone = if (danger) Tone.Danger else Tone.Neutral,
-                onClick = { actions.onScamAction(a) },
-            )
-        }
-        Chip(BubbleIcons.Info, stringResource(R.string.ask_action_explain), enabled = !busy) {
+    }
+}
+
+/** The rest of the bubble's menu, opened with More: one row each, solid, 48dp tall. */
+@Composable
+private fun More(
+    state: LiveUiState,
+    actions: LiveCardActions,
+    modifier: Modifier = Modifier,
+    close: () -> Unit,
+) {
+    val answer = state.answer.takeIf { state.phase == LivePhase.Answer }
+    val busy = state.phase == LivePhase.Looking
+    Column(modifier.fillMaxWidth()) {
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        MoreRow(BubbleIcons.Info, stringResource(R.string.ask_action_explain), enabled = !busy) {
+            close()
             actions.onQuick(ScreenAction.Explain)
         }
-        Chip(BubbleIcons.Translate, stringResource(R.string.ask_action_translate), enabled = !busy) {
+        MoreRow(BubbleIcons.Translate, stringResource(R.string.ask_action_translate), enabled = !busy) {
+            close()
             actions.onQuick(ScreenAction.Translate)
         }
-        Chip(BubbleIcons.Shield, stringResource(R.string.ask_action_scam), enabled = !busy) {
+        MoreRow(BubbleIcons.Shield, stringResource(R.string.ask_action_scam), enabled = !busy) {
+            close()
             actions.onQuick(ScreenAction.ScamCheck)
         }
+        // A likely scam's other ways out (Report), beside the Call shown above.
+        val scam = answer?.scam
+        scam
+            ?.actions
+            ?.filter { it.target != null }
+            ?.filterNot { it.kind == ScamActionKind.Call && scam.verdict == ScamVerdict.LikelyScam }
+            ?.forEach { a ->
+                MoreRow(if (a.kind == ScamActionKind.Call) BubbleIcons.Phone else BubbleIcons.OpenLink, a.label) {
+                    close()
+                    actions.onScamAction(a)
+                }
+            }
         if (answer?.suggestedGoal?.isNotBlank() == true) {
-            Chip(BubbleIcons.Sparkle, stringResource(R.string.ask_action_do), onClick = actions.onDoForMe)
+            MoreRow(BubbleIcons.Sparkle, stringResource(R.string.ask_action_do)) {
+                close()
+                actions.onDoForMe()
+            }
+        }
+        MoreRow(
+            BubbleIcons.Words,
+            stringResource(if (state.showWords) R.string.live_words_hide else R.string.live_words_show),
+        ) {
+            close()
+            actions.onToggleWords()
+        }
+        MoreRow(BubbleIcons.Minimise, stringResource(R.string.live_tuck_away)) {
+            close()
+            actions.onTuckAway()
         }
     }
 }
 
 @Composable
-private fun Chip(
+private fun MoreRow(
     icon: ImageVector,
     label: String,
-    tone: Tone = Tone.Neutral,
     enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
-    val c = toneColors(tone)
-    AssistChip(
-        onClick = onClick,
-        enabled = enabled,
-        label = { Text(label, maxLines = 1) },
-        leadingIcon = {
-            Icon(
-                icon,
-                contentDescription = null,
-                modifier = Modifier.size(AssistChipDefaults.IconSize),
-                tint = if (tone == Tone.Neutral) MaterialTheme.colorScheme.onSurfaceVariant else c.content,
-            )
-        },
-        shape = CircleShape,
-        colors =
-            if (tone == Tone.Neutral) {
-                AssistChipDefaults.assistChipColors()
-            } else {
-                AssistChipDefaults.assistChipColors(containerColor = c.surface, labelColor = c.content)
-            },
-        border = if (tone == Tone.Neutral) AssistChipDefaults.assistChipBorder(enabled) else null,
-    )
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+                .padding(horizontal = 4.dp)
+                .alpha(if (enabled) 1f else DISABLED_ALPHA),
+    ) {
+        Icon(
+            icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(20.dp),
+        )
+        Text(
+            label,
+            style = MaterialTheme.typography.bodyLarge,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(start = 16.dp),
+        )
+    }
 }
+
+private const val DISABLED_ALPHA = 0.38f

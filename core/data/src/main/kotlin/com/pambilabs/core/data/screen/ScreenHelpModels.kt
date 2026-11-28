@@ -111,6 +111,8 @@ data class GuideStep(
     /** The target is a final button (Pay, Submit, Send...). The user decides; Pambi never presses it. */
     val finalAction: Boolean,
     val gesture: GuideGesture = GuideGesture.Tap,
+    /** The step's line in the session's language and Pambi's voice (the same as the answers). */
+    val audio: SpokenAnswerRef? = null,
 )
 
 enum class CautionKind { FinalStep, SensitiveInput, ScamSuspected, Unsure, Other }
@@ -175,6 +177,8 @@ data class ScreenAnswer(
     val caution: Caution?,
     val suggestedGoal: String?,
     val scam: ScamCheck?,
+    /** The spoken answer in pieces, played one after another; the first can start before the rest is ready. */
+    val audioParts: List<SpokenAnswerRef> = listOfNotNull(audio),
 )
 
 /** Plain reasons a screen question did not work; the screen picks the words and the next step. */

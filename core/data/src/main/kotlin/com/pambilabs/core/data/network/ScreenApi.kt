@@ -18,6 +18,9 @@ internal interface ScreenApi {
         audioMime: String?,
     ): ApiResult<ScreenAnswerDto>
 
+    /** POST /v1/screen/warm: the user started speaking; the server opens its connections now. Best effort. */
+    suspend fun warmScreen(): ApiResult<Unit>
+
     /** DELETE /v1/screen/sessions/{id}: forget the session's turns now. */
     suspend fun endScreenSession(id: String): ApiResult<Unit>
 
@@ -76,6 +79,8 @@ internal data class ScreenInfoDto(
 internal data class AnswerDto(
     val text: String? = null,
     val audio: AudioRefDto? = null,
+    /** The spoken answer in pieces (caution, first sentence, the rest), played in order. */
+    @SerialName("audio_parts") val audioParts: List<AudioRefDto> = emptyList(),
 )
 
 @Serializable
@@ -97,6 +102,8 @@ internal data class StepGuideDto(
     val target: TargetDto? = null,
     @SerialName("final_action") val finalAction: Boolean? = null,
     val gesture: String? = null,
+    /** The step's line spoken in the session's language and voice. */
+    val audio: AudioRefDto? = null,
 )
 
 @Serializable

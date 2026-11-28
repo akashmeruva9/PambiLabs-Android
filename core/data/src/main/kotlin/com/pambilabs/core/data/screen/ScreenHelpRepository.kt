@@ -1,6 +1,7 @@
 package com.pambilabs.core.data.screen
 
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 
 /**
  * Screen help ("Pambi Bubble"): one picture of the screen and a question go to Pambi, and a spoken answer with
@@ -15,6 +16,12 @@ interface ScreenHelpRepository {
 
     /** The spoken answer by its id (held by the server for five minutes). */
     suspend fun audio(ref: SpokenAnswerRef): ScreenResult<AnswerAudio>
+
+    /**
+     * The user started speaking: the server opens its connections to the model and the speech service now, so the
+     * answer does not wait for them. Sends nothing about the user. Best effort.
+     */
+    suspend fun warm() {}
 
     /** Ends the conversation about the screen now, so the server forgets it. Best effort. */
     suspend fun endSession(sessionId: String)
@@ -45,4 +52,9 @@ interface BubblePrefs {
     suspend fun setEnabled(value: Boolean)
 
     suspend fun setConsentGiven(value: Boolean)
+
+    /** True when the user wants the bubble's answers as words too (Pambi speaks them; off by default). */
+    val showWords: Flow<Boolean> get() = flowOf(false)
+
+    suspend fun setShowWords(value: Boolean) {}
 }
