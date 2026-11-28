@@ -205,6 +205,7 @@ fun ChatRoute(
         },
         onQuickReply = { text -> withLocation { viewModel.onQuickReply(text) } },
         onToggleActivity = viewModel::onToggleActivity,
+        onStopTask = viewModel::onStopTask,
         onMenu = onMenu,
         onNewChat = onNewChat,
         modifier = modifier,
@@ -228,6 +229,7 @@ internal fun ChatScreen(
     onQuickReply: (String) -> Unit = {},
     onSuggestion: (String) -> Unit = {},
     onToggleActivity: (taskId: String, phase: ActivityPhase, expanded: Boolean) -> Unit = { _, _, _ -> },
+    onStopTask: (taskId: String) -> Unit = {},
     clock: () -> Long = System::currentTimeMillis,
 ) {
     Column(modifier = modifier.fillMaxSize()) {
@@ -240,8 +242,8 @@ internal fun ChatScreen(
                     state = state,
                     clock = clock,
                     actions =
-                        remember(onRetry, onOpenTask, onOpenLink, onQuickReply, onToggleActivity) {
-                            MessageActions(onRetry, onOpenTask, onOpenLink, onQuickReply, onToggleActivity)
+                        remember(onRetry, onOpenTask, onOpenLink, onQuickReply, onToggleActivity, onStopTask) {
+                            MessageActions(onRetry, onOpenTask, onOpenLink, onQuickReply, onToggleActivity, onStopTask)
                         },
                 )
             }
@@ -510,6 +512,7 @@ private fun VoiceNoticeText(notice: VoiceNotice?) {
             VoiceNotice.Failed -> R.string.chat_voice_failed
             VoiceNotice.MicUnavailable -> R.string.chat_voice_mic_unavailable
             VoiceNotice.PermissionDenied -> R.string.chat_voice_permission_denied
+            VoiceNotice.StopFailed -> R.string.chat_stop_failed
         }
     Text(
         text = stringResource(res),

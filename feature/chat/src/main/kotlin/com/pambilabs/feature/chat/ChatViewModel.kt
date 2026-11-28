@@ -46,8 +46,8 @@ sealed interface VoiceState {
     data object Sending : VoiceState
 }
 
-/** Why a spoken message did not go, so the screen can say so in the user's language. */
-enum class VoiceNotice { TooShort, NoConnection, Failed, MicUnavailable, PermissionDenied }
+/** A short line above the composer. Most are about voice; [StopFailed] is a Stop that did not reach the backend. */
+enum class VoiceNotice { TooShort, NoConnection, Failed, MicUnavailable, PermissionDenied, StopFailed }
 
 @Immutable
 data class ChatUiState(
@@ -175,6 +175,14 @@ class ChatViewModel
             // Clear at once so the field is ready for the next message; the outbox now owns delivery.
             input.update { "" }
             send(text)
+        }
+
+        /** The user tapped Stop on a running task. The task's own steps then show it as stopped. */
+        fun onStopTask(taskId: String) {
+            notice.value = null
+            viewModelScope.launch {
+                if (chat.stopTask(taskId) != SendResult.Delivered) notice.value = VoiceNotice.StopFailed
+            }
         }
 
         fun onRetry(messageId: String) {

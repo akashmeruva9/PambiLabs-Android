@@ -144,6 +144,8 @@
     <string name="activity_expanded">Steps shown</string>
     <string name="activity_collapsed">Steps hidden</string>
     <string name="activity_open_task">Task details</string>
+    <string name="activity_stop">Stop this task</string>
+    <string name="chat_stop_failed">Pambi couldn\'t stop the task. Check your connection and tap Stop again.</string>
     <string name="activity_clock">%1$d:%2$02d</string>
     <string name="activity_duration_seconds">%1$ds</string>
     <string name="activity_duration_minutes">%1$dm %2$ds</string>

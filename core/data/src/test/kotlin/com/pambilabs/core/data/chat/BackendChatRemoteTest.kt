@@ -570,6 +570,19 @@ class BackendChatRemoteTest {
         }
 
     @Test
+    fun `a running task is stopped by the backend's id before any reply has named it`() =
+        runTest {
+            val remote = remote()
+
+            assertEquals(SendResult.Delivered, remote.stopTask("task-9"))
+            assertEquals(listOf("cancel:task-9"), api.calls)
+            api.cancel = ApiResult.Failure(409, "http_409")
+            assertEquals(SendResult.Delivered, remote.stopTask("task-9"))
+            api.cancel = ApiResult.Offline
+            assertEquals(SendResult.Retryable, remote.stopTask("task-9"))
+        }
+
+    @Test
     fun `there are no options to choose because the backend asks in words`() =
         runTest {
             assertEquals(SendResult.Rejected, remote().chooseOption("t", "o"))

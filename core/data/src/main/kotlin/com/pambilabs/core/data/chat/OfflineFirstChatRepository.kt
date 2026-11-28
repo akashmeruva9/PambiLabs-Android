@@ -196,6 +196,8 @@ internal class OfflineFirstChatRepository(
         return result
     }
 
+    override suspend fun stopTask(taskId: String): SendResult = remote.stopTask(taskId)
+
     override suspend fun retry(messageId: String) {
         val message = dao.get(messageId) ?: return
         if (message.sendState != SendStateValue.FAILED) return

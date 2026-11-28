@@ -256,6 +256,31 @@ class ChatViewModelTest {
         }
 
     @Test
+    fun `stop sends the backend's task id, and a stop that did not go through is said`() =
+        runTest {
+            val vm =
+                ChatViewModel(
+                    SavedStateHandle(mapOf("chatId" to "chat-a")),
+                    chat,
+                    recorder,
+                    location,
+                    EmergencyCheck(alerts),
+                )
+            vm.uiState.test {
+                awaitItem()
+                coEvery { chat.stopTask("task-1") } returns SendResult.Delivered
+                vm.onStopTask("task-1")
+                coVerify { chat.stopTask("task-1") }
+                assertNull(vm.uiState.value.notice)
+
+                coEvery { chat.stopTask("task-1") } returns SendResult.Retryable
+                vm.onStopTask("task-1")
+                assertEquals(VoiceNotice.StopFailed, vm.uiState.value.notice)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
     fun `a microphone that cannot start, or a refused permission, is reported`() =
         runTest {
             every { recorder.start() } returns false

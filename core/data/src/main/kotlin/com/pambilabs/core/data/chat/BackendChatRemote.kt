@@ -315,13 +315,16 @@ internal class BackendChatRemote(
                 .read()
                 .chats.values
                 .firstOrNull { it.ownerId == taskId } ?: return SendResult.Rejected
-        return when (val r = api.cancelTask(ref.taskId)) {
+        return stopTask(ref.taskId)
+    }
+
+    override suspend fun stopTask(serverTaskId: String): SendResult =
+        when (val r = api.cancelTask(serverTaskId)) {
             // Already over: stopping it again changes nothing.
             is ApiResult.Failure -> if (r.status == CONFLICT) SendResult.Delivered else r.toSendResult()
 
             else -> r.toSendResult()
         }
-    }
 
     private fun ApiResult<*>.toSendResult(): SendResult =
         when (this) {

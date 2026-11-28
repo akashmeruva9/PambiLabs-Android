@@ -78,6 +78,7 @@ internal class MessageActions(
     val onOpenLink: (MessageLink) -> Unit,
     val onQuickReply: (String) -> Unit,
     val onToggleActivity: (taskId: String, phase: ActivityPhase, expanded: Boolean) -> Unit,
+    val onStopTask: (taskId: String) -> Unit = {},
 )
 
 @Composable
@@ -109,7 +110,7 @@ internal fun MessageList(
                 }
 
                 is ChatItem.Activity -> {
-                    ActivityBlock(item, now, actions.onToggleActivity, actions.onOpenTask)
+                    ActivityBlock(item, now, actions.onToggleActivity, actions.onOpenTask, onStop = actions.onStopTask)
                 }
 
                 is ChatItem.Time -> {

@@ -234,6 +234,8 @@ private class ScriptedRemote : ChatRemote {
 
     override suspend fun cancelTask(taskId: String) = SendResult.Delivered
 
+    override suspend fun stopTask(serverTaskId: String) = SendResult.Delivered
+
     var steps: List<TaskStep>? = null
 
     override suspend fun steps(taskId: String) = steps

@@ -51,6 +51,12 @@ interface ChatRepository {
 
     /** Puts a failed message back in the outbox. */
     suspend fun retry(messageId: String)
+
+    /**
+     * Stops a running task, named by the backend's task id (the id its steps carry). Works before Pambi has sent any
+     * reply for the task. A task that has already ended counts as stopped.
+     */
+    suspend fun stopTask(taskId: String): SendResult
 }
 
 enum class DeleteResult {

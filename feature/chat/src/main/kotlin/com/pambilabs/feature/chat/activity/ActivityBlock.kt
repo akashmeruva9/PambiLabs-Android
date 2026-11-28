@@ -97,6 +97,7 @@ internal fun ActivityBlock(
     onToggle: (taskId: String, phase: ActivityPhase, expanded: Boolean) -> Unit,
     onOpenTask: (String) -> Unit,
     modifier: Modifier = Modifier,
+    onStop: (taskId: String) -> Unit = {},
 ) {
     val activity = item.activity
     Surface(
@@ -125,6 +126,13 @@ internal fun ActivityBlock(
                         ) { Text(stringResource(R.string.activity_open_task)) }
                     }
                 }
+            }
+            // The user is always in control: a running task can be stopped from the chat, even before Pambi has replied.
+            if (!activity.phase.isOver) {
+                TextButton(
+                    onClick = { onStop(activity.taskId) },
+                    modifier = Modifier.padding(start = 4.dp, bottom = 4.dp).heightIn(min = 48.dp),
+                ) { Text(stringResource(R.string.activity_stop)) }
             }
             if (activity.comparison.isNotEmpty()) {
                 Comparison(

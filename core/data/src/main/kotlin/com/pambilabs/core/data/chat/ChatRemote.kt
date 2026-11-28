@@ -99,6 +99,9 @@ interface ChatRemote {
 
     suspend fun cancelTask(taskId: String): SendResult
 
+    /** Stops a task by the backend's own task id. A task that has already ended counts as stopped. */
+    suspend fun stopTask(serverTaskId: String): SendResult
+
     /** Every step of a backend task so far, oldest first; null when they could not be fetched. */
     suspend fun steps(taskId: String): List<TaskStep>?
 }
