@@ -302,6 +302,9 @@ fun PambiNavHost(
                         onOpenBubble = { navController.navigate(BubbleSettingsDestination) },
                         onOpenFamily = { navController.navigate(FamilyDestination) },
                         onBack = if (simpleMode) ({ navController.popBackStack() }) else null,
+                        onOpenScam = { navController.navigate(ScamDestination) },
+                        onOpenHealth = { navController.navigate(HealthDestination()) },
+                        onOpenConnections = { navController.navigateToTab(TopLevelDestination.Vault) },
                     )
                 }
                 composable<BubbleSettingsDestination> {
