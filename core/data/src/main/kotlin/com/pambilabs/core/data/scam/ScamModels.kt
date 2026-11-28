@@ -83,3 +83,88 @@ class ScamAudio(
     val bytes: ByteArray,
     val mimeType: String,
 )
+
+/**
+ * Where "Report it with Pambi" files the report (docs/scam-report.md in the backend). Pambi fills [Chakshu] and
+ * [NcrpSuspect] and stops before Submit; for [NcrpComplaint] (money lost) it only writes the complaint text, after
+ * the user has called 1930.
+ */
+enum class ScamReportPortal(
+    val wire: String,
+    /** Longest description the portal takes. */
+    val maxDescription: Int,
+    /** Shortest description the portal takes. */
+    val minDescription: Int,
+    /** Largest screenshot the portal takes, in bytes. */
+    val maxScreenshot: Int,
+) {
+    Chakshu("chakshu", 500, 30, 2 * 1024 * 1024),
+    NcrpSuspect("ncrp_suspect", 500, 100, 5 * 1024 * 1024),
+    NcrpComplaint("ncrp_complaint", 1500, 200, 5 * 1024 * 1024),
+}
+
+/** How the scam reached the user. */
+enum class ScamMedium(
+    val wire: String,
+) {
+    Call("call"),
+    Sms("sms"),
+    WhatsApp("whatsapp"),
+    Other("other"),
+}
+
+/**
+ * What the user confirmed or typed on the confirm sheet. [sender] and [link] are the full values: the check only
+ * showed them masked. [amount] and [transactionId] are sent only with [moneyLost], and only if the user typed them.
+ */
+data class ScamReportRequest(
+    val portal: ScamReportPortal,
+    val medium: ScamMedium,
+    val sender: String,
+    val link: String,
+    /** The date it came, as YYYY-MM-DD. */
+    val receivedOn: String,
+    val description: String,
+    val moneyLost: Boolean,
+    val amount: String = "",
+    val transactionId: String = "",
+)
+
+/** The report's task started in its own chat; open [chatId] to follow it. */
+data class ScamReportStarted(
+    val chatId: String,
+    val assisted: Boolean,
+    val call1930First: Boolean,
+)
+
+enum class ScamReportError {
+    /** No connection or no answer; safe to try again with the same key. */
+    Network,
+    SignedOut,
+
+    /** The check is older than a day or the server restarted: check the message again. */
+    CheckExpired,
+
+    /** Money was lost: call 1930 first; only the complaint text can be written. */
+    MoneyLost,
+
+    /** Chakshu takes the last 30 days only. */
+    TooOld,
+
+    /** A field the portal would not take (the sender, the link, the description's length). */
+    Invalid,
+
+    /** Five reports today, or the daily task limit. */
+    TooMany,
+    Server,
+}
+
+sealed interface ScamReportResult {
+    data class Started(
+        val value: ScamReportStarted,
+    ) : ScamReportResult
+
+    data class Failed(
+        val error: ScamReportError,
+    ) : ScamReportResult
+}

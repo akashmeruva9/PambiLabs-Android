@@ -6,6 +6,11 @@ import com.pambilabs.core.data.scam.ScamAudio
 import com.pambilabs.core.data.scam.ScamCheck
 import com.pambilabs.core.data.scam.ScamError
 import com.pambilabs.core.data.scam.ScamImage
+import com.pambilabs.core.data.scam.ScamMedium
+import com.pambilabs.core.data.scam.ScamReportError
+import com.pambilabs.core.data.scam.ScamReportPortal
+import com.pambilabs.core.data.scam.ScamReportRequest
+import com.pambilabs.core.data.scam.ScamReportResult
 import com.pambilabs.core.data.scam.ScamRepository
 import com.pambilabs.core.data.scam.ScamResult
 import com.pambilabs.core.data.scam.ScamSource
@@ -19,6 +24,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 import java.util.UUID
 import javax.inject.Inject
 
@@ -35,9 +41,72 @@ data class ScamUiState(
     /** The spoken summary is playing. */
     val speaking: Boolean = false,
     val blockGuideOpen: Boolean = false,
+    /** The "Report it with Pambi" confirm sheet, while it is open. */
+    val report: ReportDraft? = null,
+    /** A report started: open this chat once, then call [ScamViewModel.onReportChatOpened]. */
+    val openChat: String? = null,
 ) {
     val canCheck: Boolean get() = (text.isNotBlank() || image != null) && !readingImage && phase != ScamPhase.Checking
     val canListen: Boolean get() = check?.audioId != null
+}
+
+/**
+ * What will be reported, as the user confirms or edits it. [chosen] is the row they tapped; with [moneyLost] the
+ * report becomes the complaint text for cybercrime.gov.in instead, after a call to 1930.
+ */
+data class ReportDraft(
+    val chosen: ScamReportPortal,
+    val medium: ScamMedium,
+    val sender: String,
+    val link: String,
+    val receivedOn: LocalDate,
+    val today: LocalDate,
+    val description: String,
+    val moneyLost: Boolean = false,
+    val amount: String = "",
+    val transactionId: String = "",
+    /** The checked screenshot can go with the report (saved to the user's Pambi files first). */
+    val canAttach: Boolean = false,
+    /** Off until the user turns it on: saving the screenshot is their choice, never pre-ticked. */
+    val attach: Boolean = false,
+    /** How the check showed the numbers (masked), so the user knows which one to type. */
+    val maskedNumbers: List<String> = emptyList(),
+    val busy: Boolean = false,
+    val error: ScamReportError? = null,
+) {
+    val portal: ScamReportPortal get() = if (moneyLost) ScamReportPortal.NcrpComplaint else chosen
+
+    /** Chakshu acts on the last 30 days only. */
+    val earliest: LocalDate get() =
+        if (portal ==
+            ScamReportPortal.Chakshu
+        ) {
+            today.minusDays(CHAKSHU_DAYS)
+        } else {
+            today.minusYears(1)
+        }
+
+    val descriptionLength: Int get() = description.trim().length
+
+    val canStart: Boolean
+        get() {
+            val p = portal
+            val enough = descriptionLength in p.minDescription..p.maxDescription
+            val who =
+                if (p ==
+                    ScamReportPortal.Chakshu
+                ) {
+                    sender.isNotBlank()
+                } else {
+                    sender.isNotBlank() || link.isNotBlank()
+                }
+            val medium = p != ScamReportPortal.Chakshu || medium != ScamMedium.Other
+            return !busy && enough && who && medium && receivedOn in earliest..today
+        }
+
+    private companion object {
+        const val CHAKSHU_DAYS = 30L
+    }
 }
 
 /**
@@ -65,6 +134,9 @@ class ScamViewModel
         private var idempotencyKey: String? = null
         private var audio: ScamAudio? = null
         private var speech: Job? = null
+
+        // Kept while the same report is retried after no answer, so it is started once.
+        private var reportKey: String? = null
 
         fun onTextChanged(text: String) {
             idempotencyKey = null
@@ -152,6 +224,99 @@ class ScamViewModel
             _uiState.update { it.copy(blockGuideOpen = open) }
         }
 
+        /**
+         * Opens the confirm sheet for [portal], pre-filled from the check: the link as it was found (made
+         * clickable again), today's date and [description], which the screen writes from the verdict's own words.
+         * The full sender number is not known (the check masks it): the user types it.
+         */
+        fun onReportOpen(
+            portal: ScamReportPortal,
+            description: String,
+        ) {
+            val check = _uiState.value.check ?: return
+            if (check.checkId.isBlank()) return
+            reportKey = null
+            val today = LocalDate.now()
+            _uiState.update {
+                it.copy(
+                    report =
+                        ReportDraft(
+                            chosen = portal,
+                            medium =
+                                if (check.foundNumbers.isEmpty() &&
+                                    check.foundLinks.isEmpty()
+                                ) {
+                                    ScamMedium.Call
+                                } else {
+                                    ScamMedium.Sms
+                                },
+                            sender = "",
+                            link =
+                                check.foundLinks
+                                    .firstOrNull()
+                                    ?.let(::refang)
+                                    .orEmpty(),
+                            receivedOn = today,
+                            today = today,
+                            description = description.take(portal.maxDescription),
+                            canAttach = it.image != null,
+                            maskedNumbers = check.foundNumbers,
+                        ),
+                )
+            }
+        }
+
+        fun onReportChange(change: (ReportDraft) -> ReportDraft) {
+            reportKey = null
+            _uiState.update { s -> s.copy(report = s.report?.let { change(it).copy(error = null) }) }
+        }
+
+        fun onReportDismiss() {
+            if (_uiState.value.report?.busy == true) return
+            reportKey = null
+            _uiState.update { it.copy(report = null) }
+        }
+
+        /** Starts the report; on success the chat opens, where the live steps, the code box and the review are. */
+        fun onReportStart() {
+            val state = _uiState.value
+            val draft = state.report ?: return
+            val checkId = state.check?.checkId ?: return
+            if (!draft.canStart) return
+            val key = reportKey ?: UUID.randomUUID().toString().also { reportKey = it }
+            _uiState.update { it.copy(report = draft.copy(busy = true, error = null)) }
+            viewModelScope.launch {
+                val request =
+                    ScamReportRequest(
+                        portal = draft.portal,
+                        medium = draft.medium,
+                        sender = draft.sender,
+                        link = draft.link,
+                        receivedOn = draft.receivedOn.toString(),
+                        description = draft.description,
+                        moneyLost = draft.moneyLost,
+                        amount = draft.amount,
+                        transactionId = draft.transactionId,
+                    )
+                val screenshot = if (draft.canAttach && draft.attach) state.image else null
+                when (val r = repository.report(key, checkId, request, screenshot)) {
+                    is ScamReportResult.Started -> {
+                        reportKey = null
+                        _uiState.update { it.copy(report = null, openChat = r.value.chatId) }
+                    }
+
+                    is ScamReportResult.Failed -> {
+                        if (r.error != ScamReportError.Network) reportKey = null
+                        _uiState.update { s -> s.copy(report = s.report?.copy(busy = false, error = r.error)) }
+                    }
+                }
+            }
+        }
+
+        fun onReportChatOpened() {
+            _uiState.update { it.copy(openChat = null) }
+        }
+
         override fun onCleared() {
             player.stop()
         }
@@ -216,3 +381,13 @@ class ScamViewModel
             const val MAX_TEXT = 4000
         }
     }
+
+/** The link as the check showed it (hxxps://a[.]b) made into a real one, for the portal's form. */
+internal fun refang(link: String): String =
+    link
+        .trim()
+        .replace("[.]", ".")
+        .replace("(.)", ".")
+        .let { if (it.startsWith("hxxp", ignoreCase = true)) "http" + it.substring(HXXP) else it }
+
+private const val HXXP = 4

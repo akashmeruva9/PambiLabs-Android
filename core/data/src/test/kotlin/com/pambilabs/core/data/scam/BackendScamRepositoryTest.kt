@@ -1,13 +1,20 @@
 package com.pambilabs.core.data.scam
 
 import com.pambilabs.core.data.network.ApiResult
+import com.pambilabs.core.data.network.ConnectionsApi
 import com.pambilabs.core.data.network.PambiApi
+import com.pambilabs.core.data.network.SavedFileDto
 import com.pambilabs.core.data.network.ScamActionDto
 import com.pambilabs.core.data.network.ScamApi
 import com.pambilabs.core.data.network.ScamCheckBody
 import com.pambilabs.core.data.network.ScamCheckDto
 import com.pambilabs.core.data.network.ScamFoundDto
 import com.pambilabs.core.data.network.ScamReasonDto
+import com.pambilabs.core.data.network.ScamReportBody
+import com.pambilabs.core.data.network.ScamReportDetailsBody
+import com.pambilabs.core.data.network.ScamReportDto
+import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -18,7 +25,84 @@ import java.util.Base64
 
 class BackendScamRepositoryTest {
     private val api = FakeScamApi()
-    private val repo = BackendScamRepository(api, mockk<PambiApi>(relaxed = true))
+    private val files = mockk<ConnectionsApi>()
+    private val repo = BackendScamRepository(api, mockk<PambiApi>(relaxed = true), files)
+
+    private val request =
+        ScamReportRequest(
+            portal = ScamReportPortal.Chakshu,
+            medium = ScamMedium.Sms,
+            sender = " +91 90000 00001 ",
+            link = "http://sbi-kyc-update.example.in/upd",
+            receivedOn = "2026-11-27",
+            description = "SMS said my SBI account will be blocked today.",
+            moneyLost = false,
+            amount = "999",
+        )
+
+    @Test
+    fun `a report saves the screenshot first and sends only what the user confirmed`() =
+        runTest {
+            coEvery { files.uploadFile("r1-file", "scam-screenshot.jpg", any(), "image/jpeg", any()) } returns
+                ApiResult.Ok(SavedFileDto(id = "fil-1"))
+            api.reportAnswer = ApiResult.Ok(ScamReportDto(chatId = "c-1", portal = "chakshu", assisted = true))
+            val shot = ScamImage("image/jpeg", byteArrayOf(1, 2))
+
+            val r = repo.report("r1", "scm-1", request, shot)
+
+            assertEquals(ScamReportResult.Started(ScamReportStarted("c-1", assisted = true, call1930First = false)), r)
+            assertEquals("scm-1", api.reportCheck)
+            assertEquals("r1", api.key)
+            assertEquals(
+                ScamReportBody(
+                    portal = "chakshu",
+                    details =
+                        ScamReportDetailsBody(
+                            medium = "sms",
+                            sender = "+91 90000 00001",
+                            links = listOf("http://sbi-kyc-update.example.in/upd"),
+                            receivedOn = "2026-11-27",
+                            description = "SMS said my SBI account will be blocked today.",
+                            moneyLost = false,
+                            // An amount typed before switching "money lost" off is not sent.
+                            amount = null,
+                            fileId = "fil-1",
+                        ),
+                ),
+                api.reportSent,
+            )
+        }
+
+    @Test
+    fun `a screenshot the portal cannot take is not uploaded`() =
+        runTest {
+            api.reportAnswer = ApiResult.Ok(ScamReportDto(chatId = "c-2"))
+            val big = ScamImage("image/jpeg", ByteArray(ScamReportPortal.Chakshu.maxScreenshot + 1))
+            repo.report("r2", "scm-1", request, big)
+            repo.report("r3", "scm-1", request, ScamImage("image/webp", byteArrayOf(1)))
+            coVerify(exactly = 0) { files.uploadFile(any(), any(), any(), any(), any()) }
+            assertNull(api.reportSent?.details?.fileId)
+        }
+
+    @Test
+    fun `report errors map to plain kinds`() =
+        runTest {
+            suspend fun failWith(
+                status: Int,
+                code: String?,
+            ): ScamReportResult {
+                api.reportAnswer = ApiResult.Failure(status, code)
+                return repo.report("r", "scm-1", request, null)
+            }
+            assertEquals(ScamReportResult.Failed(ScamReportError.CheckExpired), failWith(404, "not_found"))
+            assertEquals(ScamReportResult.Failed(ScamReportError.MoneyLost), failWith(422, "money_lost_use_1930"))
+            assertEquals(ScamReportResult.Failed(ScamReportError.TooOld), failWith(422, "too_old"))
+            assertEquals(ScamReportResult.Failed(ScamReportError.Invalid), failWith(400, "bad_sender"))
+            assertEquals(ScamReportResult.Failed(ScamReportError.TooMany), failWith(429, "rate_limited"))
+            assertEquals(ScamReportResult.Failed(ScamReportError.Server), failWith(500, null))
+            api.reportAnswer = ApiResult.Offline
+            assertEquals(ScamReportResult.Failed(ScamReportError.Network), repo.report("r", "scm-1", request, null))
+        }
 
     @Test
     fun `an answer maps to the app's types`() =
@@ -126,6 +210,20 @@ private class FakeScamApi : ScamApi {
     var answer: ApiResult<ScamCheckDto> = ApiResult.Offline
     var sent: ScamCheckBody? = null
     var key: String? = null
+    var reportAnswer: ApiResult<ScamReportDto> = ApiResult.Offline
+    var reportSent: ScamReportBody? = null
+    var reportCheck: String? = null
+
+    override suspend fun reportScam(
+        idempotencyKey: String,
+        checkId: String,
+        body: ScamReportBody,
+    ): ApiResult<ScamReportDto> {
+        key = idempotencyKey
+        reportCheck = checkId
+        reportSent = body
+        return reportAnswer
+    }
 
     override suspend fun checkScam(
         idempotencyKey: String,

@@ -3,6 +3,12 @@ package com.pambilabs.feature.scam
 import com.pambilabs.core.data.scam.ScamAudio
 import com.pambilabs.core.data.scam.ScamError
 import com.pambilabs.core.data.scam.ScamImage
+import com.pambilabs.core.data.scam.ScamMedium
+import com.pambilabs.core.data.scam.ScamReportError
+import com.pambilabs.core.data.scam.ScamReportPortal
+import com.pambilabs.core.data.scam.ScamReportRequest
+import com.pambilabs.core.data.scam.ScamReportResult
+import com.pambilabs.core.data.scam.ScamReportStarted
 import com.pambilabs.core.data.scam.ScamRepository
 import com.pambilabs.core.data.scam.ScamResult
 import com.pambilabs.core.data.scam.ScamSource
@@ -28,6 +34,7 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import java.time.LocalDate
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ScamViewModelTest {
@@ -155,5 +162,118 @@ class ScamViewModelTest {
         vm.onImageRemoved()
         assertNull(vm.uiState.value.image)
         assertFalse(vm.uiState.value.canCheck)
+    }
+
+    // --- Report it with Pambi ---
+
+    private val longText = "SMS said my SBI YONO account will be blocked today and asked me to update PAN."
+
+    private fun checked(): ScamViewModel {
+        coEvery { repository.check(any(), any(), any(), any(), any(), any()) } returns
+            ScamResult.Success(Samples.likely)
+        val vm = viewModel()
+        vm.onTextChanged("x")
+        vm.onImagePicked("content://y")
+        vm.onCheck()
+        return vm
+    }
+
+    @Test
+    fun `the sheet is pre-filled from the check, never the message, and needs the full number`() {
+        val vm = checked()
+        vm.onReportOpen(ScamReportPortal.Chakshu, longText)
+        val d = vm.uiState.value.report!!
+        assertEquals(ScamReportPortal.Chakshu, d.portal)
+        assertEquals("https://sbi-kyc-update.in", d.link) // the found link made real again
+        assertEquals("", d.sender) // masked by the check: the user types it
+        assertEquals(LocalDate.now(), d.receivedOn)
+        assertTrue(d.canAttach)
+        assertFalse(d.attach) // never pre-ticked
+        assertFalse(d.canStart)
+
+        vm.onReportChange { it.copy(sender = "+91 90000 00001") }
+        assertTrue(
+            vm.uiState.value.report!!
+                .canStart,
+        )
+        vm.onReportChange { it.copy(receivedOn = LocalDate.now().minusDays(31)) }
+        assertFalse(
+            vm.uiState.value.report!!
+                .canStart,
+        ) // Chakshu: the last 30 days
+    }
+
+    @Test
+    fun `money lost turns the report into the complaint text`() {
+        val vm = checked()
+        vm.onReportOpen(ScamReportPortal.NcrpSuspect, longText)
+        vm.onReportChange { it.copy(link = "https://a.example", moneyLost = true) }
+        val d = vm.uiState.value.report!!
+        assertEquals(ScamReportPortal.NcrpComplaint, d.portal)
+        assertFalse(d.canStart) // 200 characters at least
+        vm.onReportChange { it.copy(description = "x".repeat(210)) }
+        assertTrue(
+            vm.uiState.value.report!!
+                .canStart,
+        )
+    }
+
+    @Test
+    fun `starting sends what the user confirmed and opens the report's chat`() {
+        val vm = checked()
+        val req = slot<ScamReportRequest>()
+        val key = slot<String>()
+        coEvery { repository.report(capture(key), "scm-1", capture(req), image) } returns
+            ScamReportResult.Started(ScamReportStarted("chat-9", assisted = true, call1930First = false))
+        vm.onReportOpen(ScamReportPortal.Chakshu, longText)
+        vm.onReportChange { it.copy(sender = "+91 90000 00001", attach = true) }
+
+        vm.onReportStart()
+
+        assertEquals("chat-9", vm.uiState.value.openChat)
+        assertNull(vm.uiState.value.report)
+        assertEquals("+91 90000 00001", req.captured.sender)
+        assertEquals(LocalDate.now().toString(), req.captured.receivedOn)
+        assertEquals(ScamMedium.Sms, req.captured.medium)
+        vm.onReportChatOpened()
+        assertNull(vm.uiState.value.openChat)
+    }
+
+    @Test
+    fun `a report retried after no answer keeps its key, and errors stay on the sheet`() {
+        val vm = checked()
+        val keys = mutableListOf<String>()
+        coEvery { repository.report(capture(keys), any(), any(), null) } returnsMany
+            listOf(
+                ScamReportResult.Failed(ScamReportError.Network),
+                ScamReportResult.Failed(ScamReportError.CheckExpired),
+            )
+        vm.onReportOpen(ScamReportPortal.Chakshu, longText)
+        vm.onReportChange { it.copy(sender = "9000000001") }
+        vm.onReportStart()
+        assertEquals(
+            ScamReportError.Network,
+            vm.uiState.value.report!!
+                .error,
+        )
+        vm.onReportStart()
+        assertEquals(keys[0], keys[1])
+        assertEquals(
+            ScamReportError.CheckExpired,
+            vm.uiState.value.report!!
+                .error,
+        )
+        assertFalse(
+            vm.uiState.value.report!!
+                .busy,
+        )
+        vm.onReportDismiss()
+        assertNull(vm.uiState.value.report)
+    }
+
+    @Test
+    fun `refang makes a defanged link real`() {
+        assertEquals("https://a.b.in/x", refang("hxxps://a[.]b(.)in/x"))
+        assertEquals("https://ok.in", refang("https://ok.in"))
     }
 }

@@ -78,4 +78,57 @@
     <string name="scam_edit_message">Change the message</string>
     <string name="scam_open_pambi">Open Pambi</string>
     <string name="scam_cannot_open">No app on this phone can open that.</string>
+
+    <!-- Report it with Pambi (backend docs/scam-report.md) -->
+    <string name="scam_report_row_chakshu">Pambi reports it on Chakshu</string>
+    <string name="scam_report_row_cybercrime">Pambi reports it to cybercrime.gov.in</string>
+    <string name="scam_report_row_hint">Pambi fills the form; you check it and press Submit</string>
+    <string name="scam_report_title">Report it with Pambi</string>
+    <string name="scam_report_title_complaint">Write my complaint</string>
+    <string name="scam_report_on_chakshu">On Chakshu, Sanchar Saathi (Government of India)</string>
+    <string name="scam_report_on_cybercrime">On cybercrime.gov.in, Report Suspect</string>
+    <string name="scam_report_on_complaint">For cybercrime.gov.in, after you call 1930</string>
+    <string name="scam_report_what">What will be reported</string>
+    <string name="scam_report_chakshu_scope">Chakshu is for fraud calls, SMS and WhatsApp from the last 30 days, when no money was lost.</string>
+    <string name="scam_report_how">How did it come?</string>
+    <string name="scam_report_medium_call">Call</string>
+    <string name="scam_report_medium_sms">SMS</string>
+    <string name="scam_report_medium_whatsapp">WhatsApp</string>
+    <string name="scam_report_medium_other">Other</string>
+    <string name="scam_report_sender">Number or SMS sender it came from</string>
+    <string name="scam_report_sender_hint">Type it in full. The check showed it as …%1$s</string>
+    <string name="scam_report_link">Link in the message</string>
+    <string name="scam_report_link_hint">Only reported, never opened. Leave it empty if there was none.</string>
+    <string name="scam_report_when">When did it come?</string>
+    <string name="scam_report_today">Today</string>
+    <string name="scam_report_yesterday">Yesterday</string>
+    <string name="scam_report_pick_date">Pick a date</string>
+    <string name="scam_report_date_ok">OK</string>
+    <string name="scam_report_description">What happened</string>
+    <string name="scam_report_description_template">I received a suspected scam (%1$s). %2$s I am reporting it so it can be stopped.</string>
+    <plurals name="scam_report_description_short">
+        <item quantity="one">At least %1$d character for this portal (%2$d now)</item>
+        <item quantity="other">At least %1$d characters for this portal (%2$d now)</item>
+    </plurals>
+    <string name="scam_report_description_count">%1$d / %2$d</string>
+    <string name="scam_report_money_lost">I lost money</string>
+    <string name="scam_report_money_lost_hint">Then call 1930 first. Pambi writes your complaint; you file it.</string>
+    <string name="scam_report_call_1930">Call 1930 now</string>
+    <string name="scam_report_1930_why">Calling 1930 in the first hours is what can stop the money. A report online does not replace the call.</string>
+    <string name="scam_report_amount">Amount lost in rupees (optional)</string>
+    <string name="scam_report_transaction">Transaction or UTR number (optional)</string>
+    <string name="scam_report_attach">Attach my screenshot</string>
+    <string name="scam_report_attach_hint">It is saved to your Pambi files so Pambi can attach it.</string>
+    <string name="scam_report_note">Pambi fills the official form in a chat. You type the code sent to your phone and the letters in the picture, check the form, and press Submit yourself.</string>
+    <string name="scam_report_note_complaint">Pambi writes the complaint text. You file it yourself on cybercrime.gov.in.</string>
+    <string name="scam_report_start">Start the report</string>
+    <string name="scam_report_start_complaint">Write my complaint</string>
+    <string name="scam_report_cancel">Not now</string>
+    <string name="scam_report_error_network">No connection. Check your internet and try again.</string>
+    <string name="scam_report_error_expired">This check has expired. Check the message again, then report it.</string>
+    <string name="scam_report_error_money_lost">Money was lost: call 1930 first, then use Write my complaint.</string>
+    <string name="scam_report_error_too_old">Chakshu takes reports from the last 30 days only. Use cybercrime.gov.in instead.</string>
+    <string name="scam_report_error_invalid">Check the number, the link and the length of what happened, then try again.</string>
+    <string name="scam_report_error_too_many">You have started many reports today. Try again tomorrow.</string>
+    <string name="scam_report_error_server">Pambi could not start the report. Try again in a minute, or open the portal below.</string>
 </resources>

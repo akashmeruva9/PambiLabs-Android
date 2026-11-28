@@ -51,6 +51,7 @@ import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -83,6 +84,7 @@ import com.pambilabs.core.data.scam.ScamAction
 import com.pambilabs.core.data.scam.ScamActionKind
 import com.pambilabs.core.data.scam.ScamCheck
 import com.pambilabs.core.data.scam.ScamError
+import com.pambilabs.core.data.scam.ScamReportPortal
 import com.pambilabs.core.data.scam.ScamVerdict
 import com.pambilabs.core.designsystem.SecureWindowEffect
 import com.pambilabs.core.designsystem.mirrorInRtl
@@ -97,9 +99,16 @@ fun ScamRoute(
     onBack: (() -> Unit)?,
     onOpenChat: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    onOpenReportChat: ((String) -> Unit)? = null,
     viewModel: ScamViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    // A report started: its chat shows the live steps, the code box, the take-over and the review.
+    LaunchedEffect(state.openChat) {
+        val chat = state.openChat ?: return@LaunchedEffect
+        viewModel.onReportChatOpened()
+        onOpenReportChat?.invoke(chat)
+    }
     // The message or screenshot may show someone's OTP or account number: no screenshots, hidden in recents.
     SecureWindowEffect()
     val context = LocalContext.current
@@ -109,7 +118,7 @@ fun ScamRoute(
             if (uri != null) viewModel.onImagePicked(uri.toString())
         }
     val actions =
-        remember(viewModel, onBack, onOpenChat) {
+        remember(viewModel, onBack, onOpenChat, onOpenReportChat) {
             ScamActions(
                 onBack = onBack,
                 onText = viewModel::onTextChanged,
@@ -125,6 +134,20 @@ fun ScamRoute(
                 onBlockGuide = viewModel::onBlockGuide,
                 onOpenChat = onOpenChat,
                 onAction = { action -> context.perform(action, cannotOpen, viewModel::onBlockGuide) },
+                onReport = if (onOpenReportChat != null) viewModel::onReportOpen else null,
+                report =
+                    ReportActions(
+                        onChange = viewModel::onReportChange,
+                        onStart = viewModel::onReportStart,
+                        onDismiss = viewModel::onReportDismiss,
+                        onCall1930 = {
+                            context.perform(
+                                ScamAction("lost_money_1930", ScamActionKind.Call, "", "tel:1930"),
+                                cannotOpen,
+                                viewModel::onBlockGuide,
+                            )
+                        },
+                    ),
             )
         }
     ScamScreen(state = state, actions = actions, modifier = modifier)
@@ -144,6 +167,9 @@ internal data class ScamActions(
     val onBlockGuide: (Boolean) -> Unit,
     val onOpenChat: (() -> Unit)?,
     val onAction: (ScamAction) -> Unit,
+    /** Opens "Report it with Pambi" for a portal, with the description to start from; null hides those rows. */
+    val onReport: ((ScamReportPortal, String) -> Unit)? = null,
+    val report: ReportActions? = null,
 )
 
 /** Calls open the dialler with the number filled in; the user presses call. Pambi never calls by itself. */
@@ -208,6 +234,9 @@ internal fun ScamScreen(
             }
         }
         if (state.blockGuideOpen) BlockGuide(onClose = { actions.onBlockGuide(false) })
+        val draft = state.report
+        val check = state.check
+        if (draft != null && check != null && actions.report != null) ReportSheet(draft, check, actions.report)
     }
 }
 
@@ -482,7 +511,15 @@ private fun ColumnScope.Verdict(
     if (check.actions.isNotEmpty()) {
         Spacer(Modifier.height(12.dp))
         SectionLabel(stringResource(R.string.scam_what_to_do))
-        Actions(check.actions, actions.onAction)
+        val description = reportDescription(check)
+        val onReport = actions.onReport
+        val reportable = onReport != null && check.checkId.isNotBlank() && check.verdict != ScamVerdict.NoSigns
+        Actions(
+            check.actions,
+            actions.onAction,
+            reports = if (reportable) REPORT_PORTALS else emptyList(),
+            onReport = { portal -> onReport?.invoke(portal, description) },
+        )
     }
     // The degraded note above already says the check was not complete.
     val reasons = if (check.degraded) check.reasons.filter { it.code != "could_not_check_fully" } else check.reasons
@@ -609,7 +646,7 @@ private fun CautionNote(text: String) {
 }
 
 @Composable
-private fun typeLabel(check: ScamCheck): String? {
+internal fun typeLabel(check: ScamCheck): String? {
     if (check.verdict == ScamVerdict.NoSigns) return null
     val res =
         when (check.scamType) {
@@ -658,6 +695,8 @@ private fun Bullet(
 private fun Actions(
     list: List<ScamAction>,
     onAction: (ScamAction) -> Unit,
+    reports: List<ScamReportPortal> = emptyList(),
+    onReport: (ScamReportPortal) -> Unit = {},
 ) {
     val advice = list.filter { it.kind == ScamActionKind.Advice }
     val callFirst = list.firstOrNull()?.kind == ScamActionKind.Call
@@ -673,7 +712,7 @@ private fun Actions(
             advice.forEach { Bullet(it.label, ScamIcons.Check, MaterialTheme.colorScheme.onSurfaceVariant) }
         }
     }
-    if (rows.isNotEmpty()) {
+    if (rows.isNotEmpty() || reports.isNotEmpty()) {
         Column(
             modifier =
                 Modifier
@@ -681,7 +720,15 @@ private fun Actions(
                     .clip(RoundedCornerShape(20.dp))
                     .background(MaterialTheme.colorScheme.surfaceContainerLow),
         ) {
-            rows.forEachIndexed { i, a -> ActionRow(a, onAction) { if (i != rows.lastIndex) RowDivider() } }
+            // Money first (1930), then "Pambi reports it", then the plain "open the portal" rows.
+            val calls = rows.filter { it.kind == ScamActionKind.Call }
+            val rest = rows.filter { it.kind != ScamActionKind.Call }
+            calls.forEach { a -> ActionRow(a, onAction) { RowDivider() } }
+            reports.forEachIndexed { i, p ->
+                ReportRow(p, onReport)
+                if (i != reports.lastIndex || rest.isNotEmpty()) RowDivider()
+            }
+            rest.forEachIndexed { i, a -> ActionRow(a, onAction) { if (i != rest.lastIndex) RowDivider() } }
         }
     }
 }
@@ -714,6 +761,32 @@ private fun ActionRow(
     )
     after()
 }
+
+/** "Report it with Pambi" for one portal: Pambi fills the form, the user checks it and presses Submit. */
+@Composable
+private fun ReportRow(
+    portal: ScamReportPortal,
+    onReport: (ScamReportPortal) -> Unit,
+) {
+    LinkRow(
+        icon = ScamIcons.Shield,
+        tint = MaterialTheme.colorScheme.primary,
+        title =
+            stringResource(
+                if (portal ==
+                    ScamReportPortal.Chakshu
+                ) {
+                    R.string.scam_report_row_chakshu
+                } else {
+                    R.string.scam_report_row_cybercrime
+                },
+            ),
+        subtitle = stringResource(R.string.scam_report_row_hint),
+        onClick = { onReport(portal) },
+    )
+}
+
+internal val REPORT_PORTALS = listOf(ScamReportPortal.Chakshu, ScamReportPortal.NcrpSuspect)
 
 /** A tappable row: an icon in a soft circle, a title, an optional muted line, and a chevron. */
 @Composable

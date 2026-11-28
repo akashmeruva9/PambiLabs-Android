@@ -13,7 +13,44 @@ internal interface ScamApi {
         idempotencyKey: String,
         body: ScamCheckBody,
     ): ApiResult<ScamCheckDto>
+
+    /**
+     * 202: Report it with Pambi (docs/app-api.md, `POST /v1/scam/check/{id}/report`). A task fills the official
+     * form in its own chat and stops before Submit.
+     */
+    suspend fun reportScam(
+        idempotencyKey: String,
+        checkId: String,
+        body: ScamReportBody,
+    ): ApiResult<ScamReportDto>
 }
+
+@Serializable
+internal data class ScamReportBody(
+    val portal: String,
+    val details: ScamReportDetailsBody,
+)
+
+@Serializable
+internal data class ScamReportDetailsBody(
+    val medium: String,
+    val sender: String? = null,
+    val links: List<String> = emptyList(),
+    @SerialName("received_on") val receivedOn: String? = null,
+    val description: String,
+    @SerialName("money_lost") val moneyLost: Boolean = false,
+    val amount: String? = null,
+    @SerialName("transaction_id") val transactionId: String? = null,
+    @SerialName("file_id") val fileId: String? = null,
+)
+
+@Serializable
+internal data class ScamReportDto(
+    @SerialName("chat_id") val chatId: String? = null,
+    val portal: String? = null,
+    val assisted: Boolean? = null,
+    @SerialName("call_1930_first") val call1930First: Boolean? = null,
+)
 
 @Serializable
 internal data class ScamCheckBody(

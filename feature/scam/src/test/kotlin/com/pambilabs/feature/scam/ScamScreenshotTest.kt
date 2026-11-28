@@ -172,4 +172,98 @@ class ScamScreenshotTest {
         show(result(Samples.likely).copy(blockGuideOpen = true))
         capture("block_guide_dark")
     }
+
+    // --- Report it with Pambi ---
+
+    private val reportActions = ReportActions(onChange = {}, onStart = {}, onDismiss = {}, onCall1930 = {})
+
+    private fun draft(
+        portal: com.pambilabs.core.data.scam.ScamReportPortal =
+            com.pambilabs.core.data.scam.ScamReportPortal.Chakshu,
+    ) = ReportDraft(
+        chosen = portal,
+        medium = com.pambilabs.core.data.scam.ScamMedium.Sms,
+        sender = "+91 90000 00001",
+        link = "https://sbi-kyc-update.in",
+        receivedOn = java.time.LocalDate.of(2026, 11, 27),
+        today = java.time.LocalDate.of(2026, 11, 28),
+        description =
+            "I received a suspected scam (Fake bank or KYC update). The link uses a bank's name, but it is not " +
+                "the bank's real website. I am reporting it so it can be stopped.",
+        canAttach = true,
+        maskedNumbers = listOf("xxxxxx0001"),
+    )
+
+    private fun showForm(
+        d: ReportDraft,
+        dark: Boolean = false,
+        language: String? = null,
+    ) {
+        compose.setContent {
+            PambiTheme(darkTheme = dark) {
+                Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxSize()) {
+                    InLanguage(language) { ReportForm(d, Samples.likely, reportActions) }
+                }
+            }
+        }
+        compose.waitForIdle()
+    }
+
+    @Test fun likely_scam_report_rows_light() {
+        compose.setContent {
+            PambiTheme(darkTheme = false) {
+                Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
+                    ScamScreen(
+                        state = result(Samples.likely),
+                        actions = noActions.copy(onReport = { _, _ -> }, report = reportActions),
+                    )
+                }
+            }
+        }
+        compose.waitForIdle()
+        compose.onNodeWithTag(SCAM_SCREEN_TAG).performTouchInput { swipeUp() }
+        compose.waitForIdle()
+        capture("likely_scam_report_rows_light")
+    }
+
+    @Test fun report_sheet_light() {
+        showForm(draft())
+        capture("report_sheet_light")
+    }
+
+    @Test fun report_sheet_dark() {
+        showForm(draft(), dark = true)
+        capture("report_sheet_dark")
+    }
+
+    @Test fun report_sheet_hindi_light() {
+        val hindi =
+            "मुझे एक संदिग्ध धोखा मिला (नकली बैंक या KYC अपडेट)। लिंक में बैंक का नाम है, पर यह बैंक की असली वेबसाइट " +
+                "नहीं है। मैं इसे रिपोर्ट कर रहा हूँ ताकि इसे रोका जा सके।"
+        showForm(
+            draft(com.pambilabs.core.data.scam.ScamReportPortal.NcrpSuspect).copy(description = hindi),
+            language = "hi",
+        )
+        capture("report_sheet_hindi_light")
+    }
+
+    @Test fun report_sheet_money_lost_dark() {
+        showForm(draft(com.pambilabs.core.data.scam.ScamReportPortal.NcrpSuspect).copy(moneyLost = true), dark = true)
+        capture("report_sheet_money_lost_dark")
+    }
+
+    @Test fun report_sheet_error_light() {
+        showForm(
+            draft().copy(sender = "", error = com.pambilabs.core.data.scam.ScamReportError.CheckExpired),
+        )
+        compose.onNodeWithTag(REPORT_FORM_TAG).performTouchInput { swipeUp() }
+        compose.waitForIdle()
+        capture("report_sheet_error_light")
+    }
+
+    @Test fun report_sheet_large_font() {
+        RuntimeEnvironment.setFontScale(2f)
+        showForm(draft())
+        capture("report_sheet_large_font")
+    }
 }
