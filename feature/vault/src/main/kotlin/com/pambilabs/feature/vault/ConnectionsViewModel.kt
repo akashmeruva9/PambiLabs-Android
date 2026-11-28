@@ -44,17 +44,34 @@ data class LoginForm(
     val canSave: Boolean get() = username.isNotBlank() && password.isNotEmpty() && !isSaving
 }
 
-/** Adding a saved password or detail. The value is held only while the sheet is open. */
+/** A field of [SecretForm] that must be filled in before saving. */
+enum class SecretFormProblem { NoName, NoPassword }
+
+/**
+ * Adding a saved password: a name, an optional username (or email or phone) and the password. The username and
+ * password are held only while the sheet is open.
+ */
 data class SecretForm(
-    val label: String = "",
-    val value: String = "",
-    val hint: String = "",
+    val name: String = "",
+    val username: String = "",
+    val password: String = "",
+    val showPassword: Boolean = false,
     val isSaving: Boolean = false,
     val error: ConnectionsError? = null,
+    /** Fields the user left empty, shown once they tap Save. */
+    val problems: Set<SecretFormProblem> = emptySet(),
     /** Kept for a retry after no answer, so the backend does not save it twice; new after any other answer. */
     val attemptKey: String = UUID.randomUUID().toString(),
 ) {
-    val canSave: Boolean get() = label.isNotBlank() && value.isNotEmpty() && !isSaving
+    val canSave: Boolean get() = name.isNotBlank() && password.isNotEmpty() && !isSaving
+
+    /** What is missing, before anything is sent. */
+    val missing: Set<SecretFormProblem>
+        get() =
+            buildSet {
+                if (name.isBlank()) add(SecretFormProblem.NoName)
+                if (password.isEmpty()) add(SecretFormProblem.NoPassword)
+            }
 }
 
 /** Naming a picked document before it is uploaded. */
@@ -386,23 +403,54 @@ class ConnectionsViewModel
 
         fun onAddSecretClicked() = _uiState.update { it.copy(secretForm = SecretForm()) }
 
-        fun onSecretLabelChanged(v: String) = editSecret { it.copy(label = v.take(ConnectionLimits.MAX_SECRET_LABEL)) }
+        fun onSecretNameChanged(v: String) =
+            editSecret {
+                it.copy(
+                    name = v.take(ConnectionLimits.MAX_SECRET_NAME),
+                    problems =
+                        it.problems - SecretFormProblem.NoName,
+                )
+            }
 
-        fun onSecretValueChanged(v: String) = editSecret { it.copy(value = v.take(ConnectionLimits.MAX_SECRET_VALUE)) }
+        fun onSecretUsernameChanged(v: String) =
+            editSecret { it.copy(username = v.take(ConnectionLimits.MAX_SECRET_USERNAME)) }
 
-        fun onSecretHintChanged(v: String) = editSecret { it.copy(hint = v.take(ConnectionLimits.MAX_SECRET_HINT)) }
+        fun onSecretPasswordChanged(v: String) =
+            editSecret {
+                it.copy(
+                    password = v.take(ConnectionLimits.MAX_SECRET_PASSWORD),
+                    problems = it.problems - SecretFormProblem.NoPassword,
+                )
+            }
+
+        fun onSecretShowPasswordToggled() = editSecret { it.copy(showPassword = !it.showPassword) }
 
         fun onSecretDismissed() = _uiState.update { it.copy(secretForm = null) }
 
         private fun editSecret(change: (SecretForm) -> SecretForm) =
             _uiState.update { s -> s.secretForm?.let { s.copy(secretForm = change(it).copy(error = null)) } ?: s }
 
+        /**
+         * Checks the form before the biometric prompt, so the user is not asked to confirm a save that cannot
+         * happen. Marks what is missing and returns false; true when the form can be saved.
+         */
+        fun checkSecretForm(): Boolean {
+            val form = _uiState.value.secretForm ?: return false
+            if (form.isSaving) return false
+            val missing = form.missing
+            if (missing.isNotEmpty()) {
+                _uiState.update { s -> s.copy(secretForm = s.secretForm?.copy(problems = missing)) }
+                return false
+            }
+            return true
+        }
+
         fun onSecretSave() {
             val form = _uiState.value.secretForm ?: return
-            if (!form.canSave) return
-            _uiState.update { it.copy(secretForm = form.copy(isSaving = true, error = null)) }
+            if (!checkSecretForm()) return
+            _uiState.update { it.copy(secretForm = form.copy(isSaving = true, error = null, showPassword = false)) }
             viewModelScope.launch {
-                when (val r = repository.addSecret(form.attemptKey, form.label, form.value, form.hint)) {
+                when (val r = repository.addSecret(form.attemptKey, form.name, form.username, form.password)) {
                     is ConnectionsResult.Success -> {
                         _uiState.update { it.copy(secretForm = null) }
                         loadSecrets()

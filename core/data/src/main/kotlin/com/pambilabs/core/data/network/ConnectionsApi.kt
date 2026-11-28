@@ -37,11 +37,12 @@ internal interface ConnectionsApi {
 
     suspend fun secrets(): ApiResult<List<SavedSecretDto>>
 
+    /** A saved password: its name, an optional username (empty for none), and the password. */
     suspend fun addSecret(
         idempotencyKey: String,
-        label: String,
-        value: String,
-        hint: String,
+        name: String,
+        username: String,
+        password: String,
     ): ApiResult<SavedSecretDto>
 
     suspend fun deleteSecret(id: String): ApiResult<Unit>
@@ -126,16 +127,21 @@ internal data class SecretsDto(
 @Serializable
 internal data class SavedSecretDto(
     val id: String,
+    val name: String? = null,
+    /** Older backends send only the name, as `label`. */
     val label: String? = null,
+    /** For display only, like "ak•••@gmail.com"; the full username never comes back. Null when none is saved. */
+    @SerialName("username_masked") val usernameMasked: String? = null,
     val hint: String? = null,
     @SerialName("created_at") val createdAt: String? = null,
 )
 
 @Serializable
 internal data class NewSecretBody(
-    val label: String,
-    val value: String,
-    val hint: String,
+    val name: String,
+    /** Left out when the user gave none. */
+    val username: String? = null,
+    val password: String,
 )
 
 @Serializable

@@ -81,11 +81,11 @@ internal class BackendConnectionsRepository
 
         override suspend fun addSecret(
             idempotencyKey: String,
-            label: String,
-            value: String,
-            hint: String,
+            name: String,
+            username: String,
+            password: String,
         ): ConnectionsResult<SavedSecret> =
-            api.addSecret(idempotencyKey, label.trim(), value, hint.trim()).toResult { it.toSecret() }
+            api.addSecret(idempotencyKey, name.trim(), username.trim(), password).toResult { it.toSecret() }
 
         override suspend fun deleteSecret(id: String): ConnectionsResult<Unit> = api.deleteSecret(id).toResult { }
 
@@ -273,7 +273,13 @@ private fun ConnectionDto.toConnection(): Connection {
 }
 
 private fun SavedSecretDto.toSecret(): SavedSecret =
-    SavedSecret(id, label.orEmpty(), hint.orEmpty(), BackendConnectionsRepository.parseTime(createdAt))
+    SavedSecret(
+        id = id,
+        name = name ?: label.orEmpty(),
+        usernameMasked = usernameMasked?.ifBlank { null },
+        note = hint.orEmpty(),
+        createdAt = BackendConnectionsRepository.parseTime(createdAt),
+    )
 
 private fun SavedFileDto.toFile(): SavedFile =
     SavedFile(

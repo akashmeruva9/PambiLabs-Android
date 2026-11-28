@@ -81,7 +81,10 @@ fun VaultRoute(
             base.copy(
                 onOpenBills = onOpenBills,
                 onLoginSave = confirmed(connectionsViewModel::onLoginSave),
-                onSecretSave = confirmed(connectionsViewModel::onSecretSave),
+                // What is missing is shown before the prompt, so the user never confirms a save that can't happen.
+                onSecretSave = {
+                    if (connectionsViewModel.checkSecretForm()) confirmed(connectionsViewModel::onSecretSave)()
+                },
                 onFileSave = confirmed(connectionsViewModel::onFileSave),
             )
         }

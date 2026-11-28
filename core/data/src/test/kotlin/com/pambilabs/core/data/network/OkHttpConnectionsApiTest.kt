@@ -129,29 +129,51 @@ class OkHttpConnectionsApiTest {
         }
 
     @Test
-    fun `a saved detail is posted with an idempotency key, and the list never has values`() =
+    fun `a saved password is posted as name, username and password, and the list never has them`() =
         runBlocking {
             server.enqueue(
                 json(
-                    """{"id":"s1","label":"IRCTC password","hint":"for irctc.co.in","created_at":"2026-11-26T10:00:00+00:00"}""",
+                    """{"id":"s1","name":"SBI net banking","username_masked":"ak•••@gmail.com","hint":"",""" +
+                        """"created_at":"2026-11-26T10:00:00+00:00","label":"SBI net banking","new_field":1}""",
                     201,
                 ),
             )
-            server.enqueue(json("""{"secrets":[{"id":"s1","label":"IRCTC password","hint":null,"created_at":null}]}"""))
+            server.enqueue(
+                json(
+                    """{"secrets":[{"id":"s1","name":"SBI net banking","username_masked":"ak•••@gmail.com",""" +
+                        """"hint":"","created_at":null,"label":"SBI net banking"}]}""",
+                ),
+            )
 
-            val added = api().addSecret("k1", "IRCTC password", "hunter2", "for irctc.co.in") as ApiResult.Ok
+            val added =
+                api().addSecret("k1", "SBI net banking", "akash@gmail.com", "hunter2") as ApiResult.Ok
             val listed = api().secrets() as ApiResult.Ok
 
             assertEquals("s1", added.value.id)
-            assertEquals(listOf(SavedSecretDto("s1", "IRCTC password", null, null)), listed.value)
+            assertEquals("ak•••@gmail.com", added.value.usernameMasked)
+            assertEquals(
+                listOf(SavedSecretDto("s1", "SBI net banking", "SBI net banking", "ak•••@gmail.com", "", null)),
+                listed.value,
+            )
             val post = server.takeRequest()
             assertEquals("POST", post.method)
             assertEquals("/v1/me/secrets", post.path)
             assertEquals("k1", post.getHeader("Idempotency-Key"))
             assertEquals(
-                """{"label":"IRCTC password","value":"hunter2","hint":"for irctc.co.in"}""",
+                """{"name":"SBI net banking","username":"akash@gmail.com","password":"hunter2"}""",
                 post.body.readUtf8(),
             )
+        }
+
+    @Test
+    fun `a password with no username leaves the username out, and an older backend's label is read`() =
+        runBlocking {
+            server.enqueue(json("""{"id":"s2","label":"FF number","hint":"IndiGo","created_at":null}""", 201))
+
+            val added = api().addSecret("k2", "FF number", "", "6E123") as ApiResult.Ok
+
+            assertEquals(SavedSecretDto("s2", null, "FF number", null, "IndiGo", null), added.value)
+            assertEquals("""{"name":"FF number","password":"6E123"}""", server.takeRequest().body.readUtf8())
         }
 
     @Test
@@ -159,7 +181,7 @@ class OkHttpConnectionsApiTest {
         runBlocking {
             server.enqueue(json("""{"detail":"That looks like a card number."}""", 422))
 
-            val result = api().addSecret("k1", "Card", "4111111111111111", "")
+            val result = api().addSecret("k1", "Card", "", "4111111111111111")
 
             assertEquals(ApiResult.Failure(422, null), result)
         }

@@ -60,7 +60,7 @@ class ConnectionsViewModelTest {
         )
     private val gmailOn = gmail.copy(mail = MailAccess(true, "a•••@gmail.com", true, null))
     private val links = ConnectionLinks()
-    private val pan = SavedSecret("s1", "PAN", "for forms", null)
+    private val pan = SavedSecret("s1", "IRCTC", "ak•••@gmail.com", "", null)
     private val resume = SavedFile("f1", "Resume", "cv.pdf", "application/pdf", 2048, null)
     private val picked = PickedFile("content://doc/1", "My CV.pdf", "application/pdf", 2048)
 
@@ -211,13 +211,14 @@ class ConnectionsViewModelTest {
     }
 
     @Test
-    fun `a saved detail the backend refuses keeps the form open with the reason and a fresh attempt key`() {
+    fun `a saved password the backend refuses keeps the form open with the reason and a fresh attempt key`() {
         coEvery { repository.addSecret(any(), any(), any(), any()) } returns
             ConnectionsResult.Failure(ConnectionsError.NeverStored)
         val vm = loaded()
         vm.onAddSecretClicked()
-        vm.onSecretLabelChanged("Card")
-        vm.onSecretValueChanged("4111 1111 1111 1111")
+        vm.onSecretNameChanged("Bank")
+        vm.onSecretUsernameChanged("4111 1111 1111 1111")
+        vm.onSecretPasswordChanged("pass")
         val firstKey =
             vm.uiState.value.secretForm!!
                 .attemptKey // Non-null: just opened.
@@ -231,13 +232,13 @@ class ConnectionsViewModelTest {
     }
 
     @Test
-    fun `a saved detail that got no answer is retried with the same key, so it is never saved twice`() {
+    fun `a saved password that got no answer is retried with the same key, so it is never saved twice`() {
         coEvery { repository.addSecret(any(), any(), any(), any()) } returns
             ConnectionsResult.Failure(ConnectionsError.Network)
         val vm = loaded()
         vm.onAddSecretClicked()
-        vm.onSecretLabelChanged("PAN")
-        vm.onSecretValueChanged("ABCDE1234F")
+        vm.onSecretNameChanged("IRCTC")
+        vm.onSecretPasswordChanged("Tr@in2026")
         val key =
             vm.uiState.value.secretForm!!
                 .attemptKey // Non-null: just opened.
@@ -252,17 +253,92 @@ class ConnectionsViewModelTest {
     }
 
     @Test
-    fun `a saved detail closes the form and the list is read again`() {
-        coEvery { repository.addSecret(any(), "PAN", "ABCDE1234F", "") } returns ConnectionsResult.Success(pan)
+    fun `a saved password sends its name, username and password, closes the form and reads the list again`() {
+        coEvery { repository.addSecret(any(), "IRCTC", "akash@gmail.com", "Tr@in2026") } returns
+            ConnectionsResult.Success(pan)
         val vm = loaded()
         vm.onAddSecretClicked()
-        vm.onSecretLabelChanged("PAN")
-        vm.onSecretValueChanged("ABCDE1234F")
+        vm.onSecretNameChanged("IRCTC")
+        vm.onSecretUsernameChanged("akash@gmail.com")
+        vm.onSecretPasswordChanged("Tr@in2026")
 
         vm.onSecretSave()
 
         assertNull(vm.uiState.value.secretForm)
         coVerify(exactly = 2) { repository.secrets() }
+    }
+
+    @Test
+    fun `the username is optional`() {
+        coEvery { repository.addSecret(any(), "FF number", "", "6E123") } returns ConnectionsResult.Success(pan)
+        val vm = loaded()
+        vm.onAddSecretClicked()
+        vm.onSecretNameChanged("FF number")
+        vm.onSecretPasswordChanged("6E123")
+
+        assertTrue(vm.checkSecretForm())
+        vm.onSecretSave()
+
+        assertNull(vm.uiState.value.secretForm)
+    }
+
+    @Test
+    fun `a missing name or password is shown before anything is sent, and clears as the user types`() {
+        val vm = loaded()
+        vm.onAddSecretClicked()
+        vm.onSecretUsernameChanged("akash@gmail.com")
+
+        assertFalse(vm.checkSecretForm())
+        vm.onSecretSave()
+
+        assertEquals(
+            setOf(SecretFormProblem.NoName, SecretFormProblem.NoPassword),
+            vm.uiState.value.secretForm!!
+                .problems, // Non-null: still open.
+        )
+        vm.onSecretNameChanged("SBI")
+        assertEquals(
+            setOf(SecretFormProblem.NoPassword),
+            vm.uiState.value.secretForm!!
+                .problems, // Non-null: still open.
+        )
+        coVerify(exactly = 0) { repository.addSecret(any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `the password can be shown while typing and is hidden again on save`() {
+        coEvery { repository.addSecret(any(), any(), any(), any()) } returns
+            ConnectionsResult.Failure(ConnectionsError.Network)
+        val vm = loaded()
+        vm.onAddSecretClicked()
+        vm.onSecretNameChanged("SBI")
+        vm.onSecretPasswordChanged("pw")
+        vm.onSecretShowPasswordToggled()
+        assertTrue(
+            vm.uiState.value.secretForm!!
+                .showPassword, // Non-null: just opened.
+        )
+
+        vm.onSecretSave()
+
+        assertFalse(
+            vm.uiState.value.secretForm!!
+                .showPassword, // Non-null: a failure keeps it open.
+        )
+    }
+
+    @Test
+    fun `fields are cut to the backend's limits`() {
+        val vm = loaded()
+        vm.onAddSecretClicked()
+        vm.onSecretNameChanged("n".repeat(100))
+        vm.onSecretUsernameChanged("u".repeat(300))
+        vm.onSecretPasswordChanged("p".repeat(600))
+
+        val form = vm.uiState.value.secretForm!! // Non-null: just opened.
+        assertEquals(40, form.name.length)
+        assertEquals(256, form.username.length)
+        assertEquals(512, form.password.length)
     }
 
     @Test
@@ -333,7 +409,8 @@ class ConnectionsViewModelTest {
         vm.onAddLoginClicked(zepto)
         vm.onLoginPasswordChanged("typed")
         vm.onAddSecretClicked()
-        vm.onSecretValueChanged("typed too")
+        vm.onSecretUsernameChanged("typed")
+        vm.onSecretPasswordChanged("typed too")
 
         vm.onLocked()
 

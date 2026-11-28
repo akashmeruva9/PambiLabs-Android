@@ -39,17 +39,28 @@
     <string name="connections_login_password">Password</string>
 
     <!-- Section: saved passwords and details -->
-    <string name="connections_secrets_intro">For forms, like a frequent-flyer number or a PAN. Pambi only sees the name you give it, and types the value in for you.</string>
+    <string name="connections_secrets_intro">Logins Pambi can type in for you when a task needs them. Pambi only sees the name you give each one, never the username or the password.</string>
     <string name="connections_secrets_empty">Nothing saved yet.</string>
-    <string name="connections_secrets_add">Add a password or detail</string>
-    <string name="connections_secret_added">Added %1$s</string>
-    <string name="connections_secret_form_title">Save a password or detail</string>
-    <string name="connections_secret_label">Name, like \"IRCTC password\"</string>
-    <string name="connections_secret_value">Password or detail</string>
-    <string name="connections_secret_hint">Where it\'s used (optional)</string>
+    <string name="connections_secrets_add">Add a password</string>
+    <string name="connections_secret_form_title">Save a password</string>
+    <string name="connections_secret_name">Name, like IRCTC</string>
+    <string name="connections_secret_username">Username, email or phone</string>
+    <string name="connections_secret_username_optional">Optional. Leave it empty if the site only asks for a password.</string>
+    <string name="connections_secret_password">Password</string>
+    <string name="connections_secret_name_missing">Give it a name, like IRCTC or SBI net banking.</string>
+    <string name="connections_secret_password_missing">Enter the password you want Pambi to keep.</string>
+    <string name="connections_secret_show_password">Show password</string>
+    <string name="connections_secret_hide_password">Hide password</string>
+    <string name="connections_secret_no_username">No username</string>
+    <string name="connections_secret_password_saved">Saved · encrypted</string>
+    <string name="connections_secret_added_label">Added</string>
+    <string name="connections_secret_note">Note</string>
+    <string name="connections_secret_write_only">A saved password can\'t be shown again, not even to you. To change it, delete it and save it again.</string>
+    <string name="connections_secret_delete">Delete password</string>
     <string name="connections_secret_never">Pambi never stores card numbers, CVVs, UPI PINs, ATM PINs or Aadhaar numbers.</string>
-    <string name="connections_secret_remove_title">Remove %1$s?</string>
-    <string name="connections_secret_remove_body">Pambi won\'t be able to use it any more. You can save it again later.</string>
+    <string name="connections_secret_remove_title">Delete the password for %1$s?</string>
+    <string name="connections_secret_remove_confirm">Delete</string>
+    <string name="connections_secret_remove_body">Pambi won\'t be able to type it in for you any more. You can save it again later.</string>
 
     <!-- Section: files -->
     <string name="connections_files_intro">Documents Pambi can attach to a form for you, like a resume or a photo. Pambi can attach them, never read them.</string>
@@ -79,7 +90,7 @@
     <string name="connections_error_never_stored">This looks like a card number, CVV, UPI PIN, ATM PIN or Aadhaar number. Pambi never stores these, to keep your money safe. Save something else instead.</string>
     <string name="connections_error_too_large">This file is bigger than 10 MB. Choose a smaller file, or a smaller photo or PDF of it.</string>
     <string name="connections_error_type">Pambi can keep PDF, JPEG, PNG or WebP files. Choose one of those.</string>
-    <string name="connections_error_secrets_full">You\'ve saved 50 items, the most there can be. Remove one to add another.</string>
+    <string name="connections_error_secrets_full">You\'ve saved 50 passwords, the most there can be. Delete one to add another.</string>
     <string name="connections_error_files_full">You\'ve saved 30 files, the most there can be. Remove one to add another.</string>
     <string name="connections_error_empty_file">This file is empty. Choose another file.</string>
     <string name="connections_error_unreadable">Pambi couldn\'t open this file. Choose it again, or pick another.</string>

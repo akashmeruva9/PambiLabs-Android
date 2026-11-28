@@ -41,12 +41,16 @@ interface ConnectionsRepository {
 
     suspend fun secrets(): ConnectionsResult<List<SavedSecret>>
 
-    /** [idempotencyKey] stays the same when the same attempt is retried after no answer. */
+    /**
+     * Saves a password: a [name], an optional [username] (email or phone too; empty for none) and the [password].
+     * Write-only: the password never comes back and the username only masked. [idempotencyKey] stays the same when
+     * the same attempt is retried after no answer.
+     */
     suspend fun addSecret(
         idempotencyKey: String,
-        label: String,
-        value: String,
-        hint: String,
+        name: String,
+        username: String,
+        password: String,
     ): ConnectionsResult<SavedSecret>
 
     suspend fun deleteSecret(id: String): ConnectionsResult<Unit>

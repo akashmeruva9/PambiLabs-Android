@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -37,16 +38,19 @@ import java.time.Instant
 class ConnectionsScreenshotTest {
     @get:Rule val compose = createComposeRule()
 
+    private val current = mutableStateOf(sample())
+
     private fun show(
         dark: Boolean,
         state: ConnectionsUiState = sample(),
         direction: LayoutDirection = LayoutDirection.Ltr,
     ) {
+        current.value = state
         compose.setContent {
             CompositionLocalProvider(LocalLayoutDirection provides direction) {
                 PambiTheme(darkTheme = dark) {
                     Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
-                        ConnectionsScreen(state = state, actions = noActions(), onPickFile = {})
+                        ConnectionsScreen(state = current.value, actions = noActions(), onPickFile = {})
                     }
                 }
             }
@@ -76,6 +80,76 @@ class ConnectionsScreenshotTest {
         show(dark = true)
         compose.onNodeWithText("Passwords").performClick()
         capture("passwords_dark")
+    }
+
+    @Test fun passwords_light() {
+        show(dark = false)
+        compose.onNodeWithText("Passwords").performClick()
+        capture("passwords_light")
+    }
+
+    @Test fun passwords_rtl() {
+        show(dark = true, direction = LayoutDirection.Rtl)
+        compose.onNodeWithText("Passwords").performClick()
+        capture("passwords_rtl")
+    }
+
+    @Test fun passwords_large_font() {
+        RuntimeEnvironment.setFontScale(2f)
+        show(dark = false)
+        compose.onNodeWithText("Passwords").performClick()
+        capture("passwords_large_font")
+    }
+
+    @Test fun password_details_dark() {
+        show(dark = true)
+        compose.onNodeWithText("Passwords").performClick()
+        compose.onNodeWithText("IRCTC").performClick()
+        compose.waitForIdle()
+        capture("password_details_dark")
+    }
+
+    @Test fun password_details_old_light() {
+        show(dark = false)
+        compose.onNodeWithText("Passwords").performClick()
+        compose.onNodeWithText("Frequent flyer number").performClick()
+        compose.waitForIdle()
+        capture("password_details_old_light")
+    }
+
+    /** The add sheet as it opens from the Passwords tab. */
+    private fun showAddSheet(
+        dark: Boolean,
+        form: SecretForm,
+    ) {
+        show(dark)
+        compose.onNodeWithText("Passwords").performClick()
+        current.value = current.value.copy(secretForm = form)
+        compose.waitForIdle()
+    }
+
+    @Test fun password_add_dark() {
+        showAddSheet(dark = true, SecretForm(name = "IRCTC", username = "akash@gmail.com", password = "Tr@in2026"))
+        capture("password_add_dark")
+    }
+
+    @Test fun password_add_shown_light() {
+        showAddSheet(
+            dark = false,
+            SecretForm(name = "IRCTC", username = "9876543210", password = "Tr@in2026", showPassword = true),
+        )
+        capture("password_add_shown_light")
+    }
+
+    @Test fun password_add_missing_light() {
+        showAddSheet(dark = false, SecretForm(problems = setOf(SecretFormProblem.NoName, SecretFormProblem.NoPassword)))
+        capture("password_add_missing_light")
+    }
+
+    @Test fun password_add_large_font() {
+        RuntimeEnvironment.setFontScale(2f)
+        showAddSheet(dark = true, SecretForm(name = "SBI net banking", username = "rajesh_k", password = "pw"))
+        capture("password_add_large_font")
     }
 
     @Test fun files_light() {
@@ -253,8 +327,10 @@ internal fun sample(): ConnectionsUiState {
                 loaded = true,
                 items =
                     listOf(
-                        SavedSecret("sec-1", "Frequent flyer number", "Air India", soon),
-                        SavedSecret("sec-2", "PAN", "for forms", soon),
+                        SavedSecret("sec-1", "IRCTC", "ak\u2022\u2022\u2022@gmail.com", "", soon),
+                        SavedSecret("sec-2", "SBI net banking", "\u2022\u2022\u2022\u2022\u20223210", "", soon),
+                        // Saved before usernames: a name and a password only, with its old note.
+                        SavedSecret("sec-3", "Frequent flyer number", null, "Air India", soon),
                     ),
             ),
         files =
@@ -275,9 +351,10 @@ internal fun noActions() =
         onLoginSave = {},
         onLoginDismissed = {},
         onAddSecret = {},
-        onSecretLabel = {},
-        onSecretValue = {},
-        onSecretHint = {},
+        onSecretName = {},
+        onSecretUsername = {},
+        onSecretPassword = {},
+        onSecretShowPassword = {},
         onSecretSave = {},
         onSecretDismissed = {},
         onRemoveSecret = {},

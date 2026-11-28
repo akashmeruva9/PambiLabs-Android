@@ -192,20 +192,42 @@ class BackendConnectionsRepositoryTest {
                 )
             for ((status, error) in cases) {
                 api.addSecret = ApiResult.Failure(status, null)
-                assertEquals(ConnectionsResult.Failure(error), repo.addSecret("k", "l", "v", ""))
+                assertEquals(ConnectionsResult.Failure(error), repo.addSecret("k", "n", "", "p"))
             }
             api.addSecret = ApiResult.Offline
-            assertEquals(ConnectionsResult.Failure(ConnectionsError.Network), repo.addSecret("k", "l", "v", ""))
+            assertEquals(ConnectionsResult.Failure(ConnectionsError.Network), repo.addSecret("k", "n", "", "p"))
             api.addSecret = ApiResult.SignedOut
-            assertEquals(ConnectionsResult.Failure(ConnectionsError.SignedOut), repo.addSecret("k", "l", "v", ""))
+            assertEquals(ConnectionsResult.Failure(ConnectionsError.SignedOut), repo.addSecret("k", "n", "", "p"))
         }
 
     @Test
-    fun `a saved detail's label and hint are trimmed but its value is sent exactly`() =
+    fun `a saved password's name and username are trimmed but the password is sent exactly`() =
         runTest {
-            repo.addSecret("k1", "  PAN ", " ABCDE1234F ", " for forms ")
+            repo.addSecret("k1", "  SBI net banking ", " akash@gmail.com ", " pass word ")
 
-            assertEquals(listOf("addSecret:k1|PAN| ABCDE1234F |for forms"), api.calls)
+            assertEquals(listOf("addSecret:k1|SBI net banking|akash@gmail.com| pass word "), api.calls)
+        }
+
+    @Test
+    fun `saved passwords map their masked username, and older entries read as a name with no username`() =
+        runTest {
+            api.secrets =
+                ApiResult.Ok(
+                    listOf(
+                        SavedSecretDto("s1", "SBI", "SBI", "ak•••@gmail.com", "", "2026-11-26T10:00:00Z"),
+                        SavedSecretDto("s2", label = "FF number", hint = "IndiGo"),
+                        SavedSecretDto("s3", name = "Blank", usernameMasked = " "),
+                    ),
+                )
+
+            val got = (repo.secrets() as ConnectionsResult.Success).value
+
+            assertEquals(
+                SavedSecret("s1", "SBI", "ak•••@gmail.com", "", Instant.parse("2026-11-26T10:00:00Z")),
+                got[0],
+            )
+            assertEquals(SavedSecret("s2", "FF number", null, "IndiGo", null), got[1])
+            assertNull(got[2].usernameMasked)
         }
 
     @Test
@@ -339,15 +361,17 @@ private class FakeConnectionsApi : ConnectionsApi {
         return ApiResult.Ok(Unit)
     }
 
-    override suspend fun secrets(): ApiResult<List<SavedSecretDto>> = ApiResult.Ok(emptyList())
+    var secrets: ApiResult<List<SavedSecretDto>> = ApiResult.Ok(emptyList())
+
+    override suspend fun secrets(): ApiResult<List<SavedSecretDto>> = secrets
 
     override suspend fun addSecret(
         idempotencyKey: String,
-        label: String,
-        value: String,
-        hint: String,
+        name: String,
+        username: String,
+        password: String,
     ): ApiResult<SavedSecretDto> {
-        calls += "addSecret:$idempotencyKey|$label|$value|$hint"
+        calls += "addSecret:$idempotencyKey|$name|$username|$password"
         return addSecret
     }
 

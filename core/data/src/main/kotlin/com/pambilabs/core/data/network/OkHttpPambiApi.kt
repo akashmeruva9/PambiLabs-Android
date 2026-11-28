@@ -285,14 +285,17 @@ internal class OkHttpPambiApi(
 
     override suspend fun addSecret(
         idempotencyKey: String,
-        label: String,
-        value: String,
-        hint: String,
+        name: String,
+        username: String,
+        password: String,
     ): ApiResult<SavedSecretDto> =
         signedIn { token ->
             post(
                 "v1/me/secrets",
-                json.encode(NewSecretBody.serializer(), NewSecretBody(label, value, hint)),
+                json.encode(
+                    NewSecretBody.serializer(),
+                    NewSecretBody(name, username.ifEmpty { null }, password),
+                ),
                 token,
                 idempotencyKey,
             )

@@ -69,11 +69,17 @@ data class Connection(
     val isLinked: Boolean get() = if (isMail) mail?.connected == true else isWebSite && hasLogin
 }
 
-/** A saved password or detail. The value never comes back from the backend; only its label and hint do. */
+/**
+ * A saved password: a name, an optional username (or email or phone) and the password. The password never comes back
+ * from the backend, and the username only masked. Entries saved before usernames have a name and a password only.
+ */
 data class SavedSecret(
     val id: String,
-    val label: String,
-    val hint: String,
+    val name: String,
+    /** For display only, like "ak•••@gmail.com" or "•••••3210"; null when no username is saved. */
+    val usernameMasked: String?,
+    /** A note saved with older entries; empty for new ones. */
+    val note: String,
     val createdAt: Instant?,
 )
 
@@ -116,7 +122,7 @@ enum class ConnectionsError {
     /** Not a PDF, JPEG, PNG or WebP file. */
     UnsupportedType,
 
-    /** The limit of saved items is reached (30 files, 50 details). */
+    /** The limit of saved items is reached (30 files, 50 passwords). */
     Full,
 
     /** The file has nothing in it. */
@@ -150,9 +156,9 @@ sealed interface ConnectionsResult<out T> {
 object ConnectionLimits {
     const val MAX_USERNAME = 256
     const val MAX_PASSWORD = 256
-    const val MAX_SECRET_LABEL = 40
-    const val MAX_SECRET_VALUE = 512
-    const val MAX_SECRET_HINT = 120
+    const val MAX_SECRET_NAME = 40
+    const val MAX_SECRET_USERNAME = 256
+    const val MAX_SECRET_PASSWORD = 512
     const val MAX_FILE_LABEL = 40
     const val MAX_FILE_NAME = 120
     const val MAX_FILE_BYTES: Long = 10L * 1024 * 1024

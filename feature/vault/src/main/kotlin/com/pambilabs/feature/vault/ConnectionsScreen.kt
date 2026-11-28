@@ -123,9 +123,10 @@ internal data class ConnectionsActions(
     val onLoginSave: () -> Unit,
     val onLoginDismissed: () -> Unit,
     val onAddSecret: () -> Unit,
-    val onSecretLabel: (String) -> Unit,
-    val onSecretValue: (String) -> Unit,
-    val onSecretHint: (String) -> Unit,
+    val onSecretName: (String) -> Unit,
+    val onSecretUsername: (String) -> Unit,
+    val onSecretPassword: (String) -> Unit,
+    val onSecretShowPassword: () -> Unit,
     val onSecretSave: () -> Unit,
     val onSecretDismissed: () -> Unit,
     val onRemoveSecret: (SavedSecret) -> Unit,
@@ -156,9 +157,10 @@ internal data class ConnectionsActions(
                 onLoginSave = vm::onLoginSave,
                 onLoginDismissed = vm::onLoginDismissed,
                 onAddSecret = vm::onAddSecretClicked,
-                onSecretLabel = vm::onSecretLabelChanged,
-                onSecretValue = vm::onSecretValueChanged,
-                onSecretHint = vm::onSecretHintChanged,
+                onSecretName = vm::onSecretNameChanged,
+                onSecretUsername = vm::onSecretUsernameChanged,
+                onSecretPassword = vm::onSecretPasswordChanged,
+                onSecretShowPassword = vm::onSecretShowPasswordToggled,
                 onSecretSave = vm::onSecretSave,
                 onSecretDismissed = vm::onSecretDismissed,
                 onRemoveSecret = vm::onRemoveSecretClicked,
@@ -209,6 +211,9 @@ internal fun ConnectionsScreen(
     // The app or site whose details are open, by its key; the sheet always shows its latest state.
     var openKey by rememberSaveable { mutableStateOf<String?>(null) }
     val open = state.connections.items.firstOrNull { it.key() == openKey }
+    // The saved password whose details are open, by ID; gone when it is removed.
+    var openSecretId by rememberSaveable { mutableStateOf<String?>(null) }
+    val openSecret = state.secrets.items.firstOrNull { it.id == openSecretId }
     // A sign-in came back: show the Apps tab with that account's details open.
     LaunchedEffect(state.openSite) {
         val site = state.openSite ?: return@LaunchedEffect
@@ -252,7 +257,7 @@ internal fun ConnectionsScreen(
                 }
 
                 ConnectionsTab.Passwords -> {
-                    passwordsTab(state, actions, dates)
+                    passwordsTab(state, actions, onOpen = { openSecretId = it.id })
                 }
 
                 ConnectionsTab.Files -> {
@@ -270,6 +275,9 @@ internal fun ConnectionsScreen(
             actions = actions,
             onClose = { openKey = null },
         )
+    }
+    if (openSecret != null) {
+        SecretDetails(openSecret, dates, actions, onClose = { openSecretId = null })
     }
     Sheets(state, actions)
     state.confirming?.let { ConfirmRemoval(it, actions) }
@@ -669,7 +677,7 @@ internal fun DetailLine(
 private fun LazyListScope.passwordsTab(
     state: ConnectionsUiState,
     actions: ConnectionsActions,
-    dates: DateTimeFormatter,
+    onOpen: (SavedSecret) -> Unit,
 ) {
     item(key = "secrets-note") { PambiInfoNote(stringResource(R.string.connections_secrets_intro)) }
     if (!sectionStatus("secrets", state.secrets, null, actions.onRetrySecrets)) return
@@ -686,20 +694,76 @@ private fun LazyListScope.passwordsTab(
         return
     }
     group("secrets", R.string.connections_group_saved, state.secrets.items) { secret, last ->
-        ItemRow(
-            icon = ConnectionsIcons.Key,
-            title = secret.label,
-            subtitle =
-                listOfNotNull(
-                    secret.hint.ifBlank { null },
-                    secret.createdAt?.let { stringResource(R.string.connections_secret_added, dates.format(it)) },
-                ).joinToString(" · "),
+        PambiListRow(
+            title = secret.name,
+            onClick = { onOpen(secret) },
+            leading = { PambiIconAvatar(ConnectionsIcons.Key, size = 40.dp) },
+            subtitle = secret.usernameMasked?.isolated() ?: stringResource(R.string.connections_secret_no_username),
             last = last,
-            removeLabel = stringResource(R.string.connections_remove_named, secret.label),
-            onRemove = { actions.onRemoveSecret(secret) },
+            subtitleMaxLines = 1,
         )
     }
     item(key = "secrets-add") { AddButton(R.string.connections_secrets_add, onClick = actions.onAddSecret) }
+}
+
+/**
+ * A masked username keeps its own direction inside right-to-left text, so "•••••3210" does not show as "3210•••••".
+ * First-strong isolate: an email or phone reads left to right, a username in Urdu right to left.
+ */
+private fun String.isolated(): String = "\u2068$this\u2069"
+
+/** A saved password: its name, masked username and date, and Delete. The password is never shown: it is write-only. */
+@Composable
+private fun SecretDetails(
+    secret: SavedSecret,
+    dates: DateTimeFormatter,
+    actions: ConnectionsActions,
+    onClose: () -> Unit,
+) {
+    SecureSheet(onDismiss = onClose) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            PambiIconAvatar(ConnectionsIcons.Key, size = 52.dp, accent = true)
+            Column(modifier = Modifier.padding(start = 14.dp)) {
+                Text(
+                    secret.name,
+                    style = MaterialTheme.typography.headlineSmall,
+                    modifier = Modifier.semantics { heading() },
+                )
+                Text(
+                    secret.usernameMasked?.isolated() ?: stringResource(R.string.connections_secret_no_username),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        PambiGroupedCard {
+            DetailLine(
+                stringResource(R.string.connections_detail_password),
+                stringResource(R.string.connections_secret_password_saved),
+                ok = true,
+            )
+            secret.createdAt?.let {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                DetailLine(stringResource(R.string.connections_secret_added_label), dates.format(it), ok = false)
+            }
+            if (secret.note.isNotBlank()) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                DetailLine(stringResource(R.string.connections_secret_note), secret.note, ok = false)
+            }
+        }
+        PambiInfoNote(stringResource(R.string.connections_secret_write_only))
+        PambiGroupedCard {
+            PambiActionRow(
+                icon = ConnectionsIcons.Delete,
+                label = stringResource(R.string.connections_secret_delete),
+                danger = true,
+                onClick = {
+                    onClose()
+                    actions.onRemoveSecret(secret)
+                },
+            )
+        }
+    }
 }
 
 // --- files ---
@@ -1028,24 +1092,50 @@ private fun Sheets(
         SecureSheet(onDismiss = actions.onSecretDismissed) {
             Text(stringResource(R.string.connections_secret_form_title), style = MaterialTheme.typography.titleLarge)
             Field(
-                form.label,
-                actions.onSecretLabel,
-                R.string.connections_secret_label,
-                capitalization = KeyboardCapitalization.Sentences,
+                form.name,
+                actions.onSecretName,
+                R.string.connections_secret_name,
+                capitalization = KeyboardCapitalization.Words,
+                error =
+                    if (SecretFormProblem.NoName in form.problems) R.string.connections_secret_name_missing else null,
+            )
+            // Plain text: a username can be an email, a phone number or a name, so no keyboard is forced.
+            Field(
+                form.username,
+                actions.onSecretUsername,
+                R.string.connections_secret_username,
+                autoCorrect = false,
+                supporting = R.string.connections_secret_username_optional,
             )
             Field(
-                form.value,
-                actions.onSecretValue,
-                R.string.connections_secret_value,
+                form.password,
+                actions.onSecretPassword,
+                R.string.connections_secret_password,
                 KeyboardType.Password,
-                secret = true,
-            )
-            Field(
-                form.hint,
-                actions.onSecretHint,
-                R.string.connections_secret_hint,
-                capitalization = KeyboardCapitalization.Sentences,
+                secret = !form.showPassword,
+                autoCorrect = false,
                 onDone = actions.onSecretSave,
+                error =
+                    if (SecretFormProblem.NoPassword in form.problems) {
+                        R.string.connections_secret_password_missing
+                    } else {
+                        null
+                    },
+                trailing = {
+                    IconButton(onClick = actions.onSecretShowPassword) {
+                        Icon(
+                            if (form.showPassword) ConnectionsIcons.VisibilityOff else ConnectionsIcons.Visibility,
+                            contentDescription =
+                                stringResource(
+                                    if (form.showPassword) {
+                                        R.string.connections_secret_hide_password
+                                    } else {
+                                        R.string.connections_secret_show_password
+                                    },
+                                ),
+                        )
+                    }
+                },
             )
             Text(
                 stringResource(R.string.connections_secret_never),
@@ -1053,9 +1143,10 @@ private fun Sheets(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             FormError(form.error, R.string.connections_error_secrets_full)
+            // Save stays tappable so an empty field gets a message instead of a silent grey button.
             SaveButtons(
                 R.string.connections_save,
-                form.canSave,
+                !form.isSaving,
                 form.isSaving,
                 actions.onSecretSave,
                 actions.onSecretDismissed,
@@ -1136,19 +1227,36 @@ private fun Field(
     keyboardType: KeyboardType = KeyboardType.Text,
     capitalization: KeyboardCapitalization = KeyboardCapitalization.None,
     secret: Boolean = false,
+    autoCorrect: Boolean = !secret && keyboardType == KeyboardType.Text,
     onDone: (() -> Unit)? = null,
+    @StringRes error: Int? = null,
+    @StringRes supporting: Int? = null,
+    trailing: (@Composable () -> Unit)? = null,
 ) {
+    val below = error ?: supporting
     OutlinedTextField(
         value = value,
         onValueChange = onChange,
         label = { Text(stringResource(label)) },
         singleLine = true,
+        isError = error != null,
+        supportingText =
+            below?.let {
+                {
+                    Text(
+                        stringResource(it),
+                        modifier =
+                            if (error != null) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier,
+                    )
+                }
+            },
+        trailingIcon = trailing,
         visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
         keyboardOptions =
             KeyboardOptions(
                 capitalization = capitalization,
                 keyboardType = keyboardType,
-                autoCorrectEnabled = !secret && keyboardType == KeyboardType.Text,
+                autoCorrectEnabled = autoCorrect,
                 imeAction = if (onDone != null) ImeAction.Done else ImeAction.Next,
             ),
         keyboardActions = KeyboardActions(onDone = { onDone?.invoke() }),
@@ -1206,9 +1314,9 @@ private fun ConfirmRemoval(
 
             is PendingRemoval.Secret -> {
                 Triple(
-                    stringResource(R.string.connections_secret_remove_title, pending.secret.label),
+                    stringResource(R.string.connections_secret_remove_title, pending.secret.name),
                     stringResource(R.string.connections_secret_remove_body),
-                    stringResource(R.string.connections_remove),
+                    stringResource(R.string.connections_secret_remove_confirm),
                 )
             }
 
