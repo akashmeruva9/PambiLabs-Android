@@ -76,4 +76,57 @@
     <string name="scam_edit_message">मैसेज बदलें</string>
     <string name="scam_open_pambi">Pambi खोलें</string>
     <string name="scam_cannot_open">इस फ़ोन पर कोई ऐप इसे नहीं खोल सकता।</string>
+
+    <!-- Pambi से रिपोर्ट करें -->
+    <string name="scam_report_row_chakshu">Pambi चक्षु पर रिपोर्ट करे</string>
+    <string name="scam_report_row_cybercrime">Pambi cybercrime.gov.in पर रिपोर्ट करे</string>
+    <string name="scam_report_row_hint">Pambi फ़ॉर्म भरता है; आप जाँचकर सबमिट दबाते हैं</string>
+    <string name="scam_report_title">Pambi से रिपोर्ट करें</string>
+    <string name="scam_report_title_complaint">मेरी शिकायत लिखें</string>
+    <string name="scam_report_on_chakshu">चक्षु, संचार साथी (भारत सरकार) पर</string>
+    <string name="scam_report_on_cybercrime">cybercrime.gov.in पर, संदिग्ध की रिपोर्ट</string>
+    <string name="scam_report_on_complaint">cybercrime.gov.in के लिए, 1930 पर कॉल के बाद</string>
+    <string name="scam_report_what">क्या रिपोर्ट होगा</string>
+    <string name="scam_report_chakshu_scope">चक्षु पिछले 30 दिनों की धोखाधड़ी वाली कॉल, SMS और WhatsApp के लिए है, जब पैसे नहीं गए हों।</string>
+    <string name="scam_report_how">यह कैसे आया?</string>
+    <string name="scam_report_medium_call">कॉल</string>
+    <string name="scam_report_medium_sms">SMS</string>
+    <string name="scam_report_medium_whatsapp">WhatsApp</string>
+    <string name="scam_report_medium_other">और कुछ</string>
+    <string name="scam_report_sender">जिस नंबर या SMS भेजने वाले से आया</string>
+    <string name="scam_report_sender_hint">पूरा नंबर लिखें। जाँच में यह …%1$s दिखा था</string>
+    <string name="scam_report_link">मैसेज में लिंक</string>
+    <string name="scam_report_link_hint">सिर्फ़ रिपोर्ट होगा, खोला नहीं जाएगा। लिंक न हो तो खाली छोड़ें।</string>
+    <string name="scam_report_when">यह कब आया?</string>
+    <string name="scam_report_today">आज</string>
+    <string name="scam_report_yesterday">कल</string>
+    <string name="scam_report_pick_date">तारीख चुनें</string>
+    <string name="scam_report_date_ok">ठीक है</string>
+    <string name="scam_report_description">क्या हुआ</string>
+    <string name="scam_report_description_template">मुझे एक संदिग्ध धोखा मिला (%1$s)। %2$s मैं इसे रिपोर्ट कर रहा/रही हूँ ताकि इसे रोका जा सके।</string>
+    <plurals name="scam_report_description_short">
+        <item quantity="one">इस पोर्टल के लिए कम से कम %1$d अक्षर (अभी %2$d)</item>
+        <item quantity="other">इस पोर्टल के लिए कम से कम %1$d अक्षर (अभी %2$d)</item>
+    </plurals>
+    <string name="scam_report_description_count">%1$d / %2$d</string>
+    <string name="scam_report_money_lost">मेरे पैसे कट गए</string>
+    <string name="scam_report_money_lost_hint">तो पहले 1930 पर कॉल करें। Pambi आपकी शिकायत लिखेगा; दर्ज आप करेंगे।</string>
+    <string name="scam_report_call_1930">अभी 1930 पर कॉल करें</string>
+    <string name="scam_report_1930_why">पहले कुछ घंटों में 1930 पर कॉल करने से ही पैसे रुक सकते हैं। ऑनलाइन रिपोर्ट कॉल की जगह नहीं लेती।</string>
+    <string name="scam_report_amount">कितने रुपये गए (वैकल्पिक)</string>
+    <string name="scam_report_transaction">ट्रांज़ैक्शन या UTR नंबर (वैकल्पिक)</string>
+    <string name="scam_report_attach">मेरा स्क्रीनशॉट जोड़ें</string>
+    <string name="scam_report_attach_hint">यह आपकी Pambi फ़ाइलों में सेव होगा ताकि Pambi इसे जोड़ सके।</string>
+    <string name="scam_report_note">Pambi चैट में सरकारी फ़ॉर्म भरता है। फ़ोन पर आया कोड और तस्वीर के अक्षर आप लिखेंगे, फ़ॉर्म जाँचेंगे और सबमिट खुद दबाएँगे।</string>
+    <string name="scam_report_note_complaint">Pambi शिकायत का टेक्स्ट लिखता है। उसे cybercrime.gov.in पर आप खुद दर्ज करते हैं।</string>
+    <string name="scam_report_start">रिपोर्ट शुरू करें</string>
+    <string name="scam_report_start_complaint">मेरी शिकायत लिखें</string>
+    <string name="scam_report_cancel">अभी नहीं</string>
+    <string name="scam_report_error_network">इंटरनेट नहीं है। कनेक्शन देखकर फिर कोशिश करें।</string>
+    <string name="scam_report_error_expired">यह जाँच पुरानी हो गई है। मैसेज फिर से जाँचें, फिर रिपोर्ट करें।</string>
+    <string name="scam_report_error_money_lost">पैसे कट गए हैं: पहले 1930 पर कॉल करें, फिर "मेरी शिकायत लिखें" चुनें।</string>
+    <string name="scam_report_error_too_old">चक्षु सिर्फ़ पिछले 30 दिनों की रिपोर्ट लेता है। इसकी जगह cybercrime.gov.in चुनें।</string>
+    <string name="scam_report_error_invalid">नंबर, लिंक और "क्या हुआ" की लंबाई जाँचकर फिर कोशिश करें।</string>
+    <string name="scam_report_error_too_many">आज आपने कई रिपोर्ट शुरू की हैं। कल फिर कोशिश करें।</string>
+    <string name="scam_report_error_server">Pambi रिपोर्ट शुरू नहीं कर सका। एक मिनट बाद कोशिश करें, या नीचे पोर्टल खोलें।</string>
 </resources>

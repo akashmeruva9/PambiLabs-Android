@@ -18,4 +18,16 @@ interface ScamRepository {
 
     /** The spoken summary, or null when it is gone (it is held for a few minutes) or could not be fetched. */
     suspend fun audio(audioId: String): ScamAudio?
+
+    /**
+     * Report it with Pambi: starts a task that fills the official form for the check [checkId] and stops before
+     * Submit. [screenshot], when given, is first saved to the user's Pambi files so the task can attach it.
+     * [idempotencyKey] stays the same when the same attempt is retried after no answer.
+     */
+    suspend fun report(
+        idempotencyKey: String,
+        checkId: String,
+        request: ScamReportRequest,
+        screenshot: ScamImage?,
+    ): ScamReportResult
 }

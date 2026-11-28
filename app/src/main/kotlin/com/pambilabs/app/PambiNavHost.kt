@@ -285,6 +285,8 @@ fun PambiNavHost(
                         onBack = { navController.popBackStack() },
                         // A call is described in a new chat, by voice or text; the agent checks it there.
                         onOpenChat = { openChat(newChatId(), null) },
+                        // "Report it with Pambi" started a task in its own chat: follow it there.
+                        onOpenReportChat = { chatId -> openChat(chatId, null) },
                     )
                 }
                 composable<VaultDestination> {

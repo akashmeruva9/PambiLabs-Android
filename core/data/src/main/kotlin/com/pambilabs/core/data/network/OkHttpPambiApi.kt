@@ -434,6 +434,20 @@ internal class OkHttpPambiApi(
             post("v1/scam/check", json.encode(ScamCheckBody.serializer(), body), token, idempotencyKey)
         }.parse(ScamCheckDto.serializer())
 
+    override suspend fun reportScam(
+        idempotencyKey: String,
+        checkId: String,
+        body: ScamReportBody,
+    ): ApiResult<ScamReportDto> =
+        postJson(
+            idempotencyKey,
+            json.encode(ScamReportBody.serializer(), body),
+            "scam",
+            "check",
+            checkId,
+            "report",
+        ).parse(ScamReportDto.serializer())
+
     // --- health (docs/app-api.md, "Health: prescriptions, medicine reminders, emergency") ---
 
     override suspend fun health(): ApiResult<HealthDto> =

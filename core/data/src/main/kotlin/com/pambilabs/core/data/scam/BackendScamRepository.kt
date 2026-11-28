@@ -1,12 +1,15 @@
 package com.pambilabs.core.data.scam
 
 import com.pambilabs.core.data.network.ApiResult
+import com.pambilabs.core.data.network.ConnectionsApi
 import com.pambilabs.core.data.network.PambiApi
 import com.pambilabs.core.data.network.ScamActionDto
 import com.pambilabs.core.data.network.ScamApi
 import com.pambilabs.core.data.network.ScamCheckBody
 import com.pambilabs.core.data.network.ScamCheckDto
 import com.pambilabs.core.data.network.ScamImageBody
+import com.pambilabs.core.data.network.ScamReportBody
+import com.pambilabs.core.data.network.ScamReportDetailsBody
 import java.net.URI
 import java.util.Base64
 import javax.inject.Inject
@@ -16,6 +19,7 @@ internal class BackendScamRepository
     constructor(
         private val api: ScamApi,
         private val pambi: PambiApi,
+        private val files: ConnectionsApi,
     ) : ScamRepository {
         override suspend fun check(
             idempotencyKey: String,
@@ -41,6 +45,85 @@ internal class BackendScamRepository
             }
         }
 
+        override suspend fun report(
+            idempotencyKey: String,
+            checkId: String,
+            request: ScamReportRequest,
+            screenshot: ScamImage?,
+        ): ScamReportResult {
+            // The portals take a JPEG or PNG only, within their size limit; anything else is left for the task to ask.
+            val attach =
+                screenshot?.takeIf {
+                    it.mimeType in SCREENSHOT_TYPES && it.bytes.size <= request.portal.maxScreenshot
+                }
+            val fileId =
+                if (attach == null) {
+                    null
+                } else {
+                    val ext = if (attach.mimeType == "image/png") "png" else "jpg"
+                    when (
+                        val r =
+                            files.uploadFile(
+                                "$idempotencyKey-file",
+                                "scam-screenshot.$ext",
+                                SCREENSHOT_LABEL,
+                                attach.mimeType,
+                                attach.bytes,
+                            )
+                    ) {
+                        is ApiResult.Ok -> r.value.id
+                        ApiResult.Offline -> return ScamReportResult.Failed(ScamReportError.Network)
+                        ApiResult.SignedOut -> return ScamReportResult.Failed(ScamReportError.SignedOut)
+                        is ApiResult.Failure -> null // the report still goes; the task asks for a file
+                    }
+                }
+            val body =
+                ScamReportBody(
+                    portal = request.portal.wire,
+                    details =
+                        ScamReportDetailsBody(
+                            medium = request.medium.wire,
+                            sender = request.sender.trim().takeIf { it.isNotEmpty() },
+                            links = listOfNotNull(request.link.trim().takeIf { it.isNotEmpty() }),
+                            receivedOn = request.receivedOn,
+                            description = request.description.trim(),
+                            moneyLost = request.moneyLost,
+                            amount = request.amount.trim().takeIf { request.moneyLost && it.isNotEmpty() },
+                            transactionId =
+                                request.transactionId.trim().takeIf { request.moneyLost && it.isNotEmpty() },
+                            fileId = fileId,
+                        ),
+                )
+            return when (val r = api.reportScam(idempotencyKey, checkId, body)) {
+                is ApiResult.Ok -> {
+                    val chat = r.value.chatId
+                    if (chat.isNullOrBlank()) {
+                        ScamReportResult.Failed(ScamReportError.Server)
+                    } else {
+                        ScamReportResult.Started(
+                            ScamReportStarted(
+                                chatId = chat,
+                                assisted = r.value.assisted ?: (request.portal != ScamReportPortal.NcrpComplaint),
+                                call1930First = r.value.call1930First == true || request.moneyLost,
+                            ),
+                        )
+                    }
+                }
+
+                is ApiResult.Failure -> {
+                    ScamReportResult.Failed(reportErrorFor(r.status, r.code))
+                }
+
+                ApiResult.Offline -> {
+                    ScamReportResult.Failed(ScamReportError.Network)
+                }
+
+                ApiResult.SignedOut -> {
+                    ScamReportResult.Failed(ScamReportError.SignedOut)
+                }
+            }
+        }
+
         override suspend fun audio(audioId: String): ScamAudio? =
             when (val r = pambi.spokenReply(audioId)) {
                 is ApiResult.Ok -> ScamAudio(r.value.bytes, r.value.mimeType)
@@ -52,6 +135,25 @@ private const val TOO_MANY = 429
 private const val TOO_LARGE = 413
 private const val UNSUPPORTED = 415
 private const val UNREADABLE = 422
+
+private val SCREENSHOT_TYPES = setOf("image/jpeg", "image/png")
+private const val SCREENSHOT_LABEL = "Scam screenshot"
+private const val NOT_FOUND = 404
+
+internal fun reportErrorFor(
+    status: Int,
+    code: String?,
+): ScamReportError =
+    when {
+        code == "money_lost_use_1930" -> ScamReportError.MoneyLost
+        code == "too_old" -> ScamReportError.TooOld
+        status == NOT_FOUND -> ScamReportError.CheckExpired
+        status == TOO_MANY -> ScamReportError.TooMany
+        status in CLIENT_ERRORS -> ScamReportError.Invalid
+        else -> ScamReportError.Server
+    }
+
+private val CLIENT_ERRORS = 400..499
 
 internal fun errorFor(status: Int): ScamError =
     when (status) {

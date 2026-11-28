@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.content.IntentCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import com.pambilabs.core.data.screen.AppIntents
 import com.pambilabs.core.data.session.SessionRepository
 import com.pambilabs.core.designsystem.PambiTheme
 import dagger.hilt.android.AndroidEntryPoint
@@ -67,12 +68,29 @@ class ScamShareActivity : AppCompatActivity() {
                         true -> {
                             val viewModel: ScamViewModel = hiltViewModel()
                             LaunchedEffect(viewModel) { viewModel.onShared(shared.text, shared.image) }
-                            ScamRoute(onBack = ::finish, onOpenChat = null, modifier = inset, viewModel = viewModel)
+                            ScamRoute(
+                                onBack = ::finish,
+                                onOpenChat = null,
+                                modifier = inset,
+                                onOpenReportChat = ::openReportChat,
+                                viewModel = viewModel,
+                            )
                         }
                     }
                 }
             }
         }
+    }
+
+    /** The report runs in a chat in the main app: open it there, where the code box and the review are. */
+    private fun openReportChat(chatId: String) {
+        packageManager.getLaunchIntentForPackage(packageName)?.let { launch ->
+            launch
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                .putExtra(AppIntents.EXTRA_OPEN_CHAT, chatId)
+            runCatching { startActivity(launch) }
+        }
+        finish()
     }
 
     private fun openPambi() {
