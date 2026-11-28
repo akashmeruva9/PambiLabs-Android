@@ -18,33 +18,54 @@ import android.os.Looper
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
+import androidx.core.net.toUri
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.pambilabs.core.data.screen.AppIntents
+import com.pambilabs.core.data.screen.GuideGesture
+import com.pambilabs.core.data.screen.ScamAction
+import com.pambilabs.core.data.screen.ScamActionKind
 import com.pambilabs.core.data.screen.ScreenHelpRepository
+import com.pambilabs.core.designsystem.PambiTheme
 import com.pambilabs.feature.bubble.BubbleBus
 import com.pambilabs.feature.bubble.BubbleController
 import com.pambilabs.feature.bubble.BubbleSystem
 import com.pambilabs.feature.bubble.GuideRequest
 import com.pambilabs.feature.bubble.R
-import com.pambilabs.feature.bubble.ask.AskViewModel
-import com.pambilabs.feature.bubble.ask.CaptureActivity
 import com.pambilabs.feature.bubble.capture.BoxMapper
 import com.pambilabs.feature.bubble.capture.GuideFreshness
+import com.pambilabs.feature.bubble.capture.PxRect
+import com.pambilabs.feature.bubble.capture.ScreenSettle
 import com.pambilabs.feature.bubble.capture.Screens
+import com.pambilabs.feature.bubble.live.LiveCard
+import com.pambilabs.feature.bubble.live.LiveCardActions
+import com.pambilabs.feature.bubble.live.LiveConversation
+import com.pambilabs.feature.bubble.live.LiveStart
+import com.pambilabs.feature.bubble.live.LiveUiState
+import com.pambilabs.feature.bubble.live.OverlayComposeView
+import com.pambilabs.feature.bubble.live.ShareActivity
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
+import java.util.UUID
 import javax.inject.Inject
 
 /**
- * Keeps the bubble on screen while it is switched on, and draws the guide over other apps.
+ * Keeps the bubble on screen while it is switched on, the small live card beside it while the screen is shared,
+ * and the guide (a hand pointing at what to tap) over other apps.
  *
  * A foreground service (type specialUse) only so that phone makers' battery savers don't remove the bubble. While
- * idle it does nothing at all: no polling, no capture, no timers. A picture is taken only when the user taps.
+ * idle it does nothing at all: no polling, no capture, no timers. The screen is shared only after the user taps the
+ * bubble and agrees in Android's own dialog (see LiveScreenService).
  */
 @AndroidEntryPoint
 class BubbleService : Service() {
@@ -55,6 +76,8 @@ class BubbleService : Service() {
     @Inject lateinit var system: BubbleSystem
 
     @Inject lateinit var screens: ScreenHelpRepository
+
+    @Inject lateinit var conversation: LiveConversation
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val main = Handler(Looper.getMainLooper())
@@ -81,6 +104,17 @@ class BubbleService : Service() {
     private var speaker: StepSpeaker? = null
     private var snap: ValueAnimator? = null
 
+    // The live card.
+    private var card: OverlayComposeView? = null
+    private var cardParams: WindowManager.LayoutParams? = null
+    private var liveNow = false
+    private var cardOpen = true
+    private var capturingNow = false
+
+    // Watching the screen after the user's touch during the guide, to look again by itself.
+    private var watcher: Job? = null
+    private var autoAdvance = false
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
@@ -88,16 +122,30 @@ class BubbleService : Service() {
         wm = ui.getSystemService(WindowManager::class.java)
         startInForeground()
         scope.launch {
-            combine(bus.bubbleHidden, bus.guide, bus.minimised) { hidden, g, min -> Triple(hidden, g, min) }
-                .collect { (hidden, g, min) ->
-                    guide = g
-                    hiddenNow = hidden
-                    if (minimisedNow && !min) restoreFromTab()
-                    minimisedNow = min
-                    if (g != null) renderGuide() else removeGuide()
-                    renderBubble()
+            combine(
+                bus.bubbleHidden,
+                bus.guide,
+                bus.minimised,
+                bus.live,
+                conversation.state,
+            ) { hidden, g, min, live, s ->
+                Overlay(hidden, g, min, live, s)
+            }.collect { o ->
+                val guideChanged = guide != o.guide
+                guide = o.guide
+                hiddenNow = o.hidden
+                if (minimisedNow && !o.minimised) restoreFromTab()
+                minimisedNow = o.minimised
+                liveNow = o.live
+                cardOpen = o.state.open
+                if (guideChanged) {
+                    if (o.guide != null) renderGuide() else removeGuide()
                 }
+                renderBubble()
+                renderCard()
+            }
         }
+        scope.launch { bus.capturing.collect { setCapturing(it) } }
     }
 
     override fun onStartCommand(
@@ -121,10 +169,13 @@ class BubbleService : Service() {
         super.onConfigurationChanged(newConfig)
         bubbleParams?.let { snapToEdge(it, animate = false) }
         placeTab()
+        placeCard()
         if (guide != null) renderGuide()
     }
 
     override fun onDestroy() {
+        stopWatching()
+        removeCard()
         scope.cancel()
         main.removeCallbacksAndMessages(null)
         snap?.cancel()
@@ -194,6 +245,7 @@ class BubbleService : Service() {
             if (show && bubble == null) addBubble()
             val wasShown = bubble?.visibility == View.VISIBLE
             bubble?.visibility = if (show) View.VISIBLE else View.GONE
+            bubble?.live = liveNow
             if (show && !wasShown) {
                 bubble?.undock()
                 scheduleDock()
@@ -218,7 +270,9 @@ class BubbleService : Service() {
                 object : BubbleView.Listener {
                     override fun onTouchStart() = main.removeCallbacks(dockLater)
 
-                    override fun onTap() = openPanel(followUp = false)
+                    override fun onTap() {
+                        if (liveNow) conversation.onBubbleTap() else openShare(LiveStart.Listen)
+                    }
 
                     override fun onLongPress() = showMenu()
 
@@ -232,6 +286,7 @@ class BubbleService : Service() {
                         params.x += dx
                         params.y += dy
                         bubble?.let { runCatching { wm.updateViewLayout(it, params) } }
+                        placeCard()
                         dismiss?.hot = overDismissTarget(params)
                     }
 
@@ -259,7 +314,8 @@ class BubbleService : Service() {
         main.postDelayed(dockLater, DOCK_AFTER_MILLIS)
     }
 
-    private val dockLater = Runnable { bubble?.dock() }
+    /** The bubble stays out in full while its card is open beside it. */
+    private val dockLater = Runnable { if (card?.view?.visibility != View.VISIBLE) bubble?.dock() }
 
     private fun snapToEdge(
         params: WindowManager.LayoutParams,
@@ -274,6 +330,7 @@ class BubbleService : Service() {
         if (!animate) {
             params.x = target
             bubble?.let { runCatching { wm.updateViewLayout(it, params) } }
+            placeCard()
             scheduleDock()
             return
         }
@@ -283,6 +340,7 @@ class BubbleService : Service() {
                 addUpdateListener {
                     params.x = it.animatedValue as Int
                     bubble?.let { v -> runCatching { wm.updateViewLayout(v, params) } }
+                    placeCard()
                 }
                 start()
             }
@@ -373,16 +431,12 @@ class BubbleService : Service() {
         runCatching { wm.updateViewLayout(v, params) }
     }
 
-    private fun openPanel(followUp: Boolean) {
+    /** Android's "Start sharing?" dialog, through a see-through activity; the share starts if the user agrees. */
+    private fun openShare(then: LiveStart) {
         val launchedAt = System.currentTimeMillis()
-        bus.hideBubble(true)
-        val intent =
-            Intent(this, CaptureActivity::class.java)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
-                .putExtra(AskViewModel.EXTRA_FOLLOW_UP, followUp)
-        runCatching { startActivity(intent) }
+        runCatching { startActivity(ShareActivity.intent(this, then)) }
         // MIUI / HyperOS silently refuses to open an activity from the background without its own pop-up switch.
-        // If the panel did not come up, bring the bubble back and say which switch to turn on.
+        // If the dialog did not come up, bring the bubble back and say which switch to turn on.
         main.postDelayed({
             if (bus.panelOpenedAtMillis < launchedAt) {
                 bus.hideBubble(false)
@@ -512,12 +566,20 @@ class BubbleService : Service() {
             }
         val now = Screens.geometry(ui)
         val stale = GuideFreshness.isStale(g.capturedAtMillis, System.currentTimeMillis(), g.captured, now)
-        mapTarget()
         val last = g.index == g.steps.lastIndex
+        val words = if (stale) getString(R.string.guide_stale) else step.say
+        l.mark =
+            GuideMark(
+                target = null,
+                gesture = if (stale) GuideGesture.Look else step.gesture,
+                label = words,
+                finalAction = step.finalAction && !stale,
+                youPress = getString(R.string.ask_you_press),
+            )
+        mapTarget()
         val p = ensurePill()
         p.counter.visibility = View.VISIBLE
         pillOutside = null
-        val words = if (stale) getString(R.string.guide_stale) else step.say
         p.text.text = words
         p.counter.text = getString(R.string.guide_step_count, g.index + 1, g.steps.size)
         p.secondary.text = getString(R.string.guide_stop)
@@ -543,6 +605,14 @@ class BubbleService : Service() {
         val spoken = getString(R.string.guide_step_announce, g.index + 1, g.steps.size, words)
         p.announceForAccessibility(spoken)
         speaker().speak(words, g.language)
+        // While the screen is shared, Pambi notices the user's tap and looks again by itself. Never past a final
+        // button (Pay, Submit, Send…), never after the last step, and not while typing (the keyboard is a change).
+        autoAdvance =
+            liveNow && !stale && !step.finalAction && !(last && !g.moreSteps) &&
+            step.gesture in setOf(GuideGesture.Tap, GuideGesture.ScrollUp, GuideGesture.ScrollDown)
+        stopWatching()
+        bus.watchScreen = autoAdvance
+        if (autoAdvance) pillOutside = { onUserTouched() }
         // One check when the ring would go stale, then the user is told to look again. No polling.
         main.removeCallbacksAndMessages(STALE_TOKEN)
         if (!stale) {
@@ -566,27 +636,95 @@ class BubbleService : Service() {
         val origin = IntArray(2)
         l.getLocationOnScreen(origin)
         val t = step?.target
-        l.target =
+        val mapped =
             if (!stale && t != null && t.drawable) {
                 BoxMapper.map(t.box, g.captured, now, origin[0], origin[1])
             } else {
                 null
             }
+        l.mark = l.mark?.copy(target = mapped)
     }
 
+    /** A fresh look for the next step: on the live share if it is on, otherwise share the screen first. */
     private fun lookAgain() {
-        bus.showGuide(null)
-        openPanel(followUp = true)
+        stopWatching()
+        if (liveNow) {
+            conversation.onLookAgain()
+        } else {
+            bus.showGuide(null)
+            openShare(LiveStart.LookAgain)
+        }
     }
 
     private fun stopGuide() {
+        stopWatching()
+        if (liveNow) {
+            // The card comes back with the last answer; the conversation goes on.
+            conversation.onGuideClosed()
+            return
+        }
         val id = guide?.sessionId
         bus.showGuide(null)
         bus.forgetSession()
         if (id != null) scope.launch { screens.endSession(id) }
     }
 
+    // --- looking again by itself ---
+
+    /**
+     * The user touched the screen somewhere outside the pill (Android says only that, not where). Watch the screen:
+     * once it has changed and settled, look again for the next step. Nothing is sent until then.
+     */
+    private fun onUserTouched() {
+        if (!autoAdvance || watcher?.isActive == true) return
+        val baseline = bus.signature ?: return
+        val screen = Screens.geometry(ui)
+        val rects = (layer?.decorations().orEmpty()) + listOfNotNull(pillRect())
+        val mask = ScreenSettle.maskFor(rects, screen.widthPx, screen.heightPx, baseline.cols, baseline.rows)
+        val settle = ScreenSettle(baseline, mask)
+        val start = android.os.SystemClock.uptimeMillis()
+        watcher =
+            scope.launch {
+                while (true) {
+                    delay(WATCH_EVERY_MILLIS)
+                    val frame = bus.signature ?: continue
+                    when (settle.feed(frame, android.os.SystemClock.uptimeMillis() - start)) {
+                        ScreenSettle.Verdict.Settled -> {
+                            watcher = null
+                            lookAgain()
+                            return@launch
+                        }
+
+                        ScreenSettle.Verdict.GaveUp -> {
+                            watcher = null
+                            return@launch
+                        }
+
+                        else -> {
+                            Unit
+                        }
+                    }
+                }
+            }
+    }
+
+    private fun stopWatching() {
+        watcher?.cancel()
+        watcher = null
+        bus.watchScreen = false
+        bus.signature = null
+    }
+
+    private fun pillRect(): PxRect? {
+        val v = pill ?: return null
+        val at = IntArray(2)
+        v.getLocationOnScreen(at)
+        return PxRect(at[0], at[1], at[0] + v.width, at[1] + v.height)
+    }
+
     private fun removeGuide() {
+        stopWatching()
+        autoAdvance = false
         main.removeCallbacksAndMessages(STALE_TOKEN)
         layer?.let { runCatching { wm.removeView(it) } }
         layer = null
@@ -596,6 +734,123 @@ class BubbleService : Service() {
     }
 
     private fun speaker(): StepSpeaker = speaker ?: StepSpeaker(this).also { speaker = it }
+
+    // --- the live card ---
+
+    private fun renderCard() {
+        val show =
+            liveNow && cardOpen && guide == null && !menuOpen && !confirmingOff && !hiddenNow && !minimisedNow
+        if (!show) {
+            card?.view?.visibility = View.GONE
+            if (!liveNow) removeCard()
+            return
+        }
+        if (card == null) addCard()
+        card?.view?.visibility = if (capturingNow) View.INVISIBLE else View.VISIBLE
+        bubble?.undock()
+        placeCard()
+    }
+
+    private fun addCard() {
+        val host = OverlayComposeView(ui)
+        val params =
+            overlayParams(
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+            )
+        val maxHeight = Screens.geometry(ui).heightPx * CARD_MAX_HEIGHT / resources.displayMetrics.density
+        host.create {
+            PambiTheme {
+                val state by conversation.state.collectAsStateWithLifecycle(LiveUiState())
+                LiveCard(state = state, actions = cardActions, maxHeight = maxHeight.dp)
+            }
+        }
+        runCatching { wm.addView(host.view, params) }.onSuccess {
+            card = host
+            cardParams = params
+            placeCard()
+        }
+    }
+
+    private val cardActions by lazy {
+        LiveCardActions(
+            onTalk = conversation::onBubbleTap,
+            onStop = bus::stopSharing,
+            onTuckAway = conversation::onTuckAway,
+            onQuick = conversation::onQuick,
+            onShowMe = conversation::onShowMe,
+            onDoForMe = ::handOff,
+            onReplay = conversation::onReplay,
+            onStopSpeaking = conversation::onStopSpeaking,
+            onToggleExpanded = conversation::onToggleExpanded,
+            onRetry = conversation::onRetry,
+            onScamAction = ::onScamAction,
+        )
+    }
+
+    /** Beside the bubble, on the side with room, top-aligned with it (or bottom-aligned low on the screen). */
+    private fun placeCard() {
+        val v = card ?: return
+        val params = cardParams ?: return
+        val b = bubbleParams ?: return
+        val screen = Screens.geometry(ui)
+        val edge = BubbleLayout.nearestEdge(b.x, b.width, screen.widthPx)
+        val low = b.y + b.height / 2 > screen.heightPx / 2
+        params.gravity =
+            (if (low) Gravity.BOTTOM else Gravity.TOP) or (if (edge == Edge.Right) Gravity.END else Gravity.START)
+        params.x = b.width + dp(CARD_GAP_DP)
+        params.y = if (low) (screen.heightPx - b.y - b.height).coerceAtLeast(0) else b.y.coerceAtLeast(0)
+        runCatching { wm.updateViewLayout(v.view, params) }
+    }
+
+    private fun removeCard() {
+        card?.let {
+            runCatching { wm.removeView(it.view) }
+            it.destroy()
+        }
+        card = null
+        cardParams = null
+    }
+
+    /** For the moment a picture is taken, Pambi's own windows go see-through so they are not in it. */
+    private fun setCapturing(capturing: Boolean) {
+        capturingNow = capturing
+        val state = if (capturing) View.INVISIBLE else View.VISIBLE
+        listOfNotNull(bubble, tab, pill, layer).forEach { if (it.visibility != View.GONE) it.visibility = state }
+        card?.view?.let { if (it.visibility != View.GONE) it.visibility = state }
+        if (!capturing) {
+            renderBubble()
+            renderCard()
+        }
+    }
+
+    /** "Do this for me": the app opens on a new chat with the request typed in. The user reads it and sends it. */
+    private fun handOff() {
+        val goal = conversation.handOff() ?: return
+        val launch = packageManager.getLaunchIntentForPackage(packageName) ?: return
+        launch
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            .putExtra(AppIntents.EXTRA_OPEN_CHAT, UUID.randomUUID().toString())
+            .putExtra(AppIntents.EXTRA_CHAT_DRAFT, goal)
+        runCatching { startActivity(launch) }
+        // Pambi's own app is in front now: there is no screen to help with.
+        bus.stopSharing()
+    }
+
+    private fun onScamAction(action: ScamAction) {
+        val target = action.target ?: return
+        val intent =
+            when (action.kind) {
+                // Dial only: the user presses call themselves.
+                ScamActionKind.Call -> Intent(Intent.ACTION_DIAL, target.toUri())
+
+                ScamActionKind.OpenUrl -> Intent(Intent.ACTION_VIEW, target.toUri())
+
+                else -> return
+            }
+        runCatching { startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    }
 
     // --- the pill ---
 
@@ -662,6 +917,9 @@ class BubbleService : Service() {
         private const val PILL_TOP_DP = 56f
         private const val PILL_BOTTOM_DP = 64f
         private const val PILL_MAX_DP = 560f
+        private const val CARD_GAP_DP = 4f
+        private const val CARD_MAX_HEIGHT = 0.6f
+        private const val WATCH_EVERY_MILLIS = 150L
         private val STALE_TOKEN = Any()
 
         /** At most this opaque, so taps pass through to the app underneath (InputManager's limit is 0.8). */
@@ -670,3 +928,11 @@ class BubbleService : Service() {
         internal fun intent(context: Context) = Intent(context, BubbleService::class.java)
     }
 }
+
+private data class Overlay(
+    val hidden: Boolean,
+    val guide: GuideRequest?,
+    val minimised: Boolean,
+    val live: Boolean,
+    val state: LiveUiState,
+)

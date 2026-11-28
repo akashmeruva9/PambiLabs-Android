@@ -1,0 +1,66 @@
+package com.pambilabs.feature.bubble.live
+
+import com.pambilabs.feature.bubble.live.SilenceDetector.Verdict
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
+
+class SilenceDetectorTest {
+    /** Feeds one level per 100 ms and returns the first verdict that is not Continue, with its time. */
+    private fun run(
+        detector: SilenceDetector,
+        until: Long = 40_000,
+        levels: (Long) -> Int,
+    ): Pair<Verdict, Long> {
+        var t = 0L
+        while (t < until) {
+            t += 100
+            val v = detector.feed(levels(t), t)
+            if (v != Verdict.Continue) return v to t
+        }
+        return Verdict.Continue to t
+    }
+
+    @Test
+    fun `a question ends after a short quiet`() {
+        val (v, at) = run(SilenceDetector(noSpeechMillis = 8_000)) { t -> if (t in 400..2_000) 9_000 else 300 }
+        assertEquals(Verdict.Done, v)
+        assertEquals(2_000 + SilenceDetector.SILENCE_MILLIS, at)
+    }
+
+    @Test
+    fun `short pauses between words do not end it`() {
+        val speech = { t: Long -> if (t <= 3_000 && (t / 100) % 8 != 0L) 9_000 else 300 }
+        val (v, at) = run(SilenceDetector(noSpeechMillis = 8_000), levels = speech)
+        assertEquals(Verdict.Done, v)
+        assertEquals(3_000 + SilenceDetector.SILENCE_MILLIS, at)
+    }
+
+    @Test
+    fun `nothing said gives up without sending`() {
+        val (v, at) = run(SilenceDetector(noSpeechMillis = 6_000)) { 300 }
+        assertEquals(Verdict.NothingSaid, v)
+        assertEquals(6_000, at)
+    }
+
+    @Test
+    fun `one bump on the phone is not speech`() {
+        val (v, _) = run(SilenceDetector(noSpeechMillis = 6_000)) { t -> if (t == 1_000L) 20_000 else 300 }
+        assertEquals(Verdict.NothingSaid, v)
+    }
+
+    @Test
+    fun `a noisy room needs a louder voice`() {
+        // Traffic at 2,500: below the floor × 3, so it is not speech; the voice at 9,000 is.
+        val noisy = SilenceDetector(noSpeechMillis = 6_000)
+        assertEquals(Verdict.NothingSaid, run(noisy) { 2_500 }.first)
+        val talking = SilenceDetector(noSpeechMillis = 6_000)
+        assertEquals(Verdict.Done, run(talking) { t -> if (t in 500..1_500) 9_000 else 2_500 }.first)
+    }
+
+    @Test
+    fun `it never listens past the limit`() {
+        val (v, at) = run(SilenceDetector(noSpeechMillis = 6_000, maxMillis = 29_000)) { 9_000 }
+        assertEquals(Verdict.Done, v)
+        assertEquals(29_000, at)
+    }
+}

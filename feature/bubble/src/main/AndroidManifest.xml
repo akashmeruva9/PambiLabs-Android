@@ -9,8 +9,11 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <!-- Keeps the bubble alive while it is switched on; it does no work while idle. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
-    <!-- One picture of the screen, only on the user's tap, after Android's own consent dialog. -->
+    <!-- The live screen share, only after the user's tap and Android's own consent dialog, until they stop it. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+    <!-- Listening to the user's question while another app is in front, during the share only. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- The bubble's notification, with its Turn off button. Asked for when the bubble is first turned on. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
@@ -21,23 +24,24 @@
             android:foregroundServiceType="specialUse">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Floating assistant bubble the user turned on. Tapping it opens screen help: one screenshot (after the system MediaProjection consent) and a spoken question, answered with on-screen guidance. Idle otherwise: no capture, no polling." />
+                android:value="Floating assistant bubble the user turned on. Tapping it starts screen help: a screen share (after the system MediaProjection consent) and spoken questions, answered with on-screen guidance. Idle otherwise: no capture, no polling." />
         </service>
 
+        <!-- The live screen share. Frames stay in memory; one is sent only when the user asks something. -->
         <service
-            android:name=".capture.CaptureService"
+            android:name=".capture.LiveScreenService"
             android:exported="false"
-            android:foregroundServiceType="mediaProjection" />
+            android:foregroundServiceType="mediaProjection|microphone" />
 
-        <!-- Transparent: the answer panel over the app the user asked about. Not in recents, its own task. -->
+        <!-- Draws nothing: asks for the microphone and the screen share, then starts the share. Not in recents. -->
         <activity
-            android:name=".ask.CaptureActivity"
+            android:name=".live.ShareActivity"
             android:excludeFromRecents="true"
             android:exported="false"
             android:launchMode="singleTask"
+            android:noHistory="true"
             android:taskAffinity="com.pambilabs.bubble"
-            android:theme="@style/Theme.Pambi.Bubble.Panel"
-            android:windowSoftInputMode="adjustResize"
+            android:theme="@style/Theme.Pambi.Bubble.Share"
             tools:ignore="DiscouragedApi" />
     </application>
 </manifest>

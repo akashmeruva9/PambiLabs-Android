@@ -1,7 +1,9 @@
 package com.pambilabs.feature.bubble
 
+import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -26,6 +28,9 @@ import javax.inject.Singleton
 interface BubbleSystem {
     fun canDrawOverlays(): Boolean
 
+    /** The microphone may be used (the user allowed it). */
+    fun micAllowed(): Boolean
+
     /** Xiaomi, Redmi and POCO (MIUI / HyperOS) need one more switch for the panel to open from the bubble. */
     fun needsXiaomiPopupSwitch(): Boolean
 
@@ -47,6 +52,10 @@ internal class AndroidBubbleSystem
         @ApplicationContext private val context: Context,
     ) : BubbleSystem {
         override fun canDrawOverlays(): Boolean = Settings.canDrawOverlays(context)
+
+        override fun micAllowed(): Boolean =
+            ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+                PackageManager.PERMISSION_GRANTED
 
         override fun needsXiaomiPopupSwitch(): Boolean =
             Build.MANUFACTURER.lowercase() in setOf("xiaomi", "redmi", "poco")
@@ -81,11 +90,12 @@ class BubbleController
         @ApplicationScope private val scope: CoroutineScope,
     ) {
         /**
-         * Turning off from anywhere also takes back the screen-help consent (DPDP: withdrawing is as easy as giving),
+         * Turning off from anywhere also stops a live screen share, and takes back the screen-help consent (DPDP: withdrawing is as easy as giving),
          * so turning on again shows the notice again. The bubble goes away at once; the server is told in the
          * background, and a failure there does not keep the bubble on.
          */
         fun turnOff() {
+            bus.stopSharing()
             system.stopBubble()
             bus.minimise(false)
             bus.showGuide(null)

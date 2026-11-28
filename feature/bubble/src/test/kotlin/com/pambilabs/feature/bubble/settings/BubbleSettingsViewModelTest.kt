@@ -58,6 +58,8 @@ class BubbleSettingsViewModelTest {
 
         override fun canDrawOverlays() = overlay
 
+        override fun micAllowed() = true
+
         override fun needsXiaomiPopupSwitch() = true
 
         override fun startBubble() {

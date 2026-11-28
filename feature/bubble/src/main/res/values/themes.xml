@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- The answer panel's window: see-through, so the user's own app stays visible behind the sheet. -->
-    <style name="Theme.Pambi.Bubble.Panel" parent="Theme.AppCompat.DayNight.NoActionBar">
+    <!-- The share prompt's window: see-through and empty; only Android's own dialogs show. -->
+    <style name="Theme.Pambi.Bubble.Share" parent="Theme.AppCompat.DayNight.NoActionBar">
         <item name="android:windowIsTranslucent">true</item>
         <item name="android:windowBackground">@android:color/transparent</item>
         <item name="android:windowNoTitle">true</item>

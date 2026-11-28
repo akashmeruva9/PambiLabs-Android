@@ -2,8 +2,8 @@ package com.pambilabs.feature.bubble.capture
 
 import com.pambilabs.core.data.screen.NormBox
 import com.pambilabs.core.data.screen.ScreenGeometry
-import com.pambilabs.feature.bubble.service.ArrowSide
-import com.pambilabs.feature.bubble.service.arrowSideFor
+import com.pambilabs.feature.bubble.service.HandSide
+import com.pambilabs.feature.bubble.service.handSideFor
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -58,9 +58,9 @@ class FrameMathTest {
     }
 
     @Test
-    fun `the arrow goes where there is room`() {
-        assertEquals(ArrowSide.Above, arrowSideFor(PxRect(0, 2000, 100, 2100), 2400))
-        assertEquals(ArrowSide.Below, arrowSideFor(PxRect(0, 100, 100, 200), 2400))
+    fun `the hand goes below the target unless there is no room there`() {
+        assertEquals(HandSide.Above, handSideFor(PxRect(0, 2100, 100, 2200), 2400, room = 300))
+        assertEquals(HandSide.Below, handSideFor(PxRect(0, 100, 100, 200), 2400, room = 300))
     }
 
     // --- staleness ---

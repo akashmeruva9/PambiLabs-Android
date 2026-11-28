@@ -74,6 +74,25 @@ internal class BubbleView(
         }
     private val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = PambiPalette.Signal.composeArgb() }
 
+    private val liveRing =
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = LIVE_RING_DP * density
+            color = PambiPalette.Signal.composeArgb()
+        }
+
+    /** True while the screen is shared: an accent ring says Pambi can see the screen (when asked). */
+    var live: Boolean = false
+        set(value) {
+            if (field == value) return
+            field = value
+            contentDescription =
+                context.getString(
+                    if (value) R.string.live_bubble_content_description else R.string.bubble_content_description,
+                )
+            invalidate()
+        }
+
     /** The edge the window sits on, so docking slides the right way. */
     var edge: Edge = Edge.Right
         set(value) {
@@ -169,6 +188,7 @@ internal class BubbleView(
         val cy = height / 2f
         canvas.drawCircle(cx, cy, r, disc)
         canvas.drawCircle(cx, cy, r - density / 2f, hairline)
+        if (live) canvas.drawCircle(cx, cy, r + LIVE_RING_DP * density / 2f, liveRing)
         // The "p" and its dot, from the logo's geometry (see PambiMark), scaled to the disc.
         val k = d / 100f
         val ox = cx - r
@@ -245,6 +265,7 @@ internal class BubbleView(
         /** The visible disc. */
         const val DISC_DP = 48f
         const val DOCKED_ALPHA = 0.7f
+        private const val LIVE_RING_DP = 2.5f
         private const val DOCK_MILLIS = 220L
         private const val SHADOW_BLUR_DP = 3f
         private const val SHADOW_DY_DP = 1f

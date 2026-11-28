@@ -6,7 +6,7 @@
     <string name="bubble_intro_title">Stuck on a screen? Ask Pambi.</string>
     <string name="bubble_intro_body">Turn on the Pambi bubble. It floats over your apps. Tap it when a screen confuses you, ask in your own words, and Pambi shows you where to tap.</string>
     <string name="bubble_section_what">What happens when you tap it</string>
-    <string name="bubble_notice_picture">Pambi takes one picture of your screen, only when you tap the bubble. Android asks you each time.</string>
+    <string name="bubble_notice_picture">When you tap the bubble, Android asks to share your screen. While you share, Pambi looks only when you ask something, and a ring on the bubble shows it is on.</string>
     <string name="bubble_notice_sent">The picture and your question go to Pambi only to answer you. They are processed in India and not kept.</string>
     <string name="bubble_notice_secure">Banking and payment screens that hide themselves stay hidden. Pambi can\'t see them.</string>
     <string name="bubble_notice_never">Pambi never presses buttons for you. It points; you decide.</string>
@@ -42,7 +42,6 @@
     <string name="bubble_notification_title">Pambi bubble is on</string>
     <string name="bubble_notification_text">Tap the bubble on any screen to ask about it.</string>
     <string name="bubble_notification_turn_off">Turn off</string>
-    <string name="bubble_capture_notification">Pambi is taking one picture of your screen</string>
     <string name="bubble_confirm_off">Turn off the bubble?</string>
     <string name="bubble_confirm_keep">Keep</string>
     <string name="bubble_xiaomi_hint_title">Tapping the bubble did nothing?</string>
@@ -54,19 +53,7 @@
     <string name="guide_step_announce">Step %1$d of %2$d. %3$s</string>
     <string name="guide_stale">The screen has changed. Tap Look again.</string>
 
-    <!-- The panel that answers. -->
-    <string name="ask_brand" translatable="false">Pambi</string>
-    <string name="ask_close">Close</string>
-    <string name="ask_minimise">Minimise the bubble</string>
-    <string name="ask_prompt">Ask me about this screen</string>
-    <string name="ask_prompt_hint">Tap the mic and speak in your own language, or pick one below.</string>
-    <string name="ask_listening">Listening… speak now</string>
-    <string name="ask_listening_hint">Tap the mic again when you\'re done.</string>
-    <string name="ask_mic_start">Start speaking</string>
-    <string name="ask_mic_stop">Stop and send</string>
-    <string name="ask_type_instead">Type instead</string>
-    <string name="ask_type_hint">Type your question</string>
-    <string name="ask_send">Send</string>
+    <!-- Words the live card and the guide share. -->
     <string name="ask_action_explain">Explain</string>
     <string name="ask_action_translate">Translate</string>
     <string name="ask_action_scam">Is this a scam?</string>
@@ -74,29 +61,12 @@
     <string name="ask_thinking">Looking at your screen…</string>
     <string name="ask_thinking_scam">Checking for signs of a scam…</string>
     <string name="ask_thinking_translate">Reading it in your language…</string>
-    <string name="ask_you_asked">You asked: %1$s</string>
     <string name="ask_replay">Play again</string>
     <string name="ask_stop_speaking">Stop speaking</string>
-    <string name="ask_steps">Steps</string>
-    <string name="ask_step_number">Step %1$d</string>
     <string name="ask_show_me">Show me on screen</string>
-    <string name="ask_ask_again">Ask something else</string>
-    <string name="ask_caution_final">Before you press</string>
-    <string name="ask_caution_sensitive">Keep this private</string>
-    <string name="ask_caution_scam">Be careful</string>
-    <string name="ask_caution_unsure">Pambi isn\'t sure</string>
-    <string name="ask_caution_other">Please note</string>
     <string name="ask_scam_likely">Likely scam</string>
     <string name="ask_scam_suspicious">Be careful</string>
     <string name="ask_scam_no_signs">No scam signs found</string>
-    <string name="ask_scam_no_signs_note">That doesn\'t mean it is safe. If in doubt, ask someone you trust, or call 1930.</string>
-    <string name="ask_scam_first_look">First look only. Pambi\'s full scam check isn\'t available right now.</string>
-    <string name="ask_scam_why">Why we think so</string>
-    <string name="ask_scam_what_to_do">What to do</string>
-    <string name="ask_secure_title">This app hides its screen</string>
-    <string name="ask_secure_body">Banking and payment apps hide their screens to keep you safe, so Pambi can\'t see it. Nothing was sent. You can read the words to Pambi in the app and it will explain.</string>
-    <string name="ask_capture_failed_title">I couldn\'t take a picture</string>
-    <string name="ask_capture_failed_body">Nothing was sent. Tap the bubble to try again.</string>
     <string name="ask_error_network">No connection. Check your internet and try again.</string>
     <string name="ask_error_not_heard">I didn\'t catch that. Please say it again, a little closer to the phone.</string>
     <string name="ask_error_too_large">The picture is too big to send. Please try again.</string>
@@ -104,18 +74,31 @@
     <string name="ask_error_consent">Screen help is turned off. Turn it on again in Pambi\'s Settings.</string>
     <string name="ask_error_signed_out">Please open Pambi and sign in again.</string>
     <string name="ask_error_unavailable">Pambi couldn\'t look right now. Please try again in a moment.</string>
-    <string name="ask_error_mic">The microphone is busy. Close other apps that use it, or type instead.</string>
     <string name="ask_error_unknown">That didn\'t work. Please try again.</string>
     <string name="ask_try_again">Try again</string>
-    <string name="ask_handoff_title">Pambi will do this for you</string>
-    <string name="ask_handoff_label">What should Pambi do?</string>
-    <string name="ask_handoff_note">Pambi works on it in a new chat and stops before anything is paid, sent or submitted. You check it and confirm in the app. The picture of your screen is not sent.</string>
-    <string name="ask_handoff_start">Start</string>
-    <string name="ask_handoff_back">Back</string>
-    <string name="ask_nothing_kept">Your screen picture is not kept.</string>
     <string name="ask_quote">“%1$s”</string>
     <string name="ask_you_press">You press this</string>
     <string name="ask_section_shown">Shown</string>
     <string name="ask_section_hidden">Hidden</string>
     <string name="guide_step_count">Step %1$d of %2$d</string>
+
+    <!-- The live screen share and its card beside the bubble. -->
+    <string name="live_channel_name">Screen sharing with Pambi</string>
+    <string name="live_notification_title">Sharing your screen with Pambi</string>
+    <string name="live_notification_text">Pambi looks only when you ask. Tap Stop to end.</string>
+    <string name="live_stop">Stop</string>
+    <string name="live_stop_sharing">Stop sharing your screen</string>
+    <string name="live_sharing">Sharing your screen</string>
+    <string name="live_tuck_away">Hide this card</string>
+    <string name="live_bubble_content_description">Pambi can see your screen when you ask. Tap to talk.</string>
+    <string name="live_ready">Ask me about this screen</string>
+    <string name="live_ready_hint">Tap the bubble and speak, or pick one below.</string>
+    <string name="live_talk">Talk to Pambi</string>
+    <string name="live_listening">Listening…</string>
+    <string name="live_follow_up">Anything else?</string>
+    <string name="live_listening_hint">I\'ll answer when you stop speaking.</string>
+    <string name="live_error_mic_busy">The microphone is busy. Close other apps that use it and try again.</string>
+    <string name="live_error_mic_off">The microphone is off for Pambi. Use the buttons below, or allow it in Settings.</string>
+    <string name="live_error_secure">This app hides its screen, so I can\'t see it. Nothing was sent.</string>
+    <string name="live_error_capture">I couldn\'t see your screen just now. Please try again.</string>
 </resources>

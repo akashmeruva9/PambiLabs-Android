@@ -4,13 +4,16 @@ import com.pambilabs.core.data.screen.GuideStep
 import com.pambilabs.core.data.screen.ScreenGeometry
 import com.pambilabs.core.data.screen.ScreenPicture
 import com.pambilabs.core.i18n.SupportedLanguage
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** What one capture gave. A picture lives only in memory, and only until the question is answered. */
+/** What one picture of the screen gave. It lives only in memory, and only until the question is answered. */
 sealed interface CaptureOutcome {
     class Picture(
         val picture: ScreenPicture,
@@ -20,8 +23,13 @@ sealed interface CaptureOutcome {
     /** The frame came out black: the app on screen hides itself (FLAG_SECURE). Nothing is sent. */
     data object Secure : CaptureOutcome
 
-    /** The capture did not work (refused, or no frame came). */
+    /** No frame came. */
     data object Failed : CaptureOutcome
+}
+
+/** Takes a fresh picture of the screen from the live share. */
+fun interface FrameGrabber {
+    suspend fun grab(): CaptureOutcome
 }
 
 /** The steps to show over the user's own app, after the panel closes. */
@@ -37,7 +45,7 @@ data class GuideRequest(
 )
 
 /**
- * Hands state between the bubble's service, the capture service and the capture panel, which run as separate
+ * Hands state between the bubble's service, the live share service and the share prompt, which run as separate
  * Android components in the same process. Nothing here is written anywhere.
  */
 @Singleton
@@ -46,7 +54,7 @@ class BubbleBus
     constructor() {
         private val _bubbleHidden = MutableStateFlow(false)
 
-        /** True while the panel or the guide is up, so the bubble is not in the picture or in the way. */
+        /** True while Android's share dialog is up, so the bubble is not in the way. */
         val bubbleHidden: StateFlow<Boolean> = _bubbleHidden.asStateFlow()
 
         private val _minimised = MutableStateFlow(false)
@@ -54,15 +62,41 @@ class BubbleBus
         /** True while the user has tucked the bubble into a slim tab on the screen edge. */
         val minimised: StateFlow<Boolean> = _minimised.asStateFlow()
 
-        private val _capture = MutableStateFlow<CaptureOutcome?>(null)
-        val capture: StateFlow<CaptureOutcome?> = _capture.asStateFlow()
+        private val _live = MutableStateFlow(false)
+
+        /** True while the user is sharing their screen with Pambi (from Android's dialog until Stop). */
+        val live: StateFlow<Boolean> = _live.asStateFlow()
+
+        private val _capturing = MutableStateFlow(false)
+
+        /** True for the moment a picture is taken: Pambi's own windows go see-through so they are not in it. */
+        val capturing: StateFlow<Boolean> = _capturing.asStateFlow()
+
+        private val _lastAsked = MutableStateFlow(0L)
+
+        /** When the user last asked something while sharing; the share stops by itself 10 minutes after. */
+        val lastAsked: StateFlow<Long> = _lastAsked.asStateFlow()
+
+        private val stopRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+        /** Asks the live share to stop (Stop on the card, turning the bubble off). */
+        val stopSharingRequests: SharedFlow<Unit> = stopRequests.asSharedFlow()
+
+        /** True while the guide watches the screen for the user's change (only then are signatures made). */
+        @Volatile var watchScreen: Boolean = false
+
+        /** The newest tiny grey picture of the screen from the live share, while [watchScreen]. */
+        @Volatile var signature: com.pambilabs.feature.bubble.capture.FrameSignature? = null
+
+        /** The live share's picture taker while it runs; null otherwise. */
+        @Volatile var grabber: FrameGrabber? = null
 
         private val _guide = MutableStateFlow<GuideRequest?>(null)
         val guide: StateFlow<GuideRequest?> = _guide.asStateFlow()
 
         private var session: Pair<String, Long>? = null
 
-        /** When the capture panel last came up, so the bubble can tell a launch that never happened (Xiaomi). */
+        /** When the share prompt last came up, so the bubble can tell a launch that never happened (Xiaomi). */
         @Volatile var panelOpenedAtMillis: Long = 0L
 
         fun hideBubble(hidden: Boolean) {
@@ -73,12 +107,20 @@ class BubbleBus
             _minimised.value = minimised
         }
 
-        fun clearCapture() {
-            _capture.value = null
+        fun setLive(live: Boolean) {
+            _live.value = live
         }
 
-        fun deliver(outcome: CaptureOutcome) {
-            _capture.value = outcome
+        fun setCapturing(capturing: Boolean) {
+            _capturing.value = capturing
+        }
+
+        fun asked(nowMillis: Long) {
+            _lastAsked.value = nowMillis
+        }
+
+        fun stopSharing() {
+            stopRequests.tryEmit(Unit)
         }
 
         fun showGuide(request: GuideRequest?) {

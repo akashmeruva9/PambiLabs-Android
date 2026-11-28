@@ -33,6 +33,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import com.pambilabs.core.data.screen.Caution
 import com.pambilabs.core.data.screen.CautionKind
+import com.pambilabs.core.data.screen.GuideGesture
 import com.pambilabs.core.data.screen.GuideStep
 import com.pambilabs.core.data.screen.GuideTarget
 import com.pambilabs.core.data.screen.NormBox
@@ -47,17 +48,18 @@ import com.pambilabs.core.data.screen.ScreenInfo
 import com.pambilabs.core.data.screen.Sensitivity
 import com.pambilabs.core.data.screen.SpokenAnswerRef
 import com.pambilabs.core.designsystem.PambiTheme
-import com.pambilabs.feature.bubble.ask.AskActions
-import com.pambilabs.feature.bubble.ask.AskPanel
-import com.pambilabs.feature.bubble.ask.AskPhase
-import com.pambilabs.feature.bubble.ask.AskProblem
-import com.pambilabs.feature.bubble.ask.AskUiState
 import com.pambilabs.feature.bubble.capture.PxRect
+import com.pambilabs.feature.bubble.live.LiveCard
+import com.pambilabs.feature.bubble.live.LiveCardActions
+import com.pambilabs.feature.bubble.live.LivePhase
+import com.pambilabs.feature.bubble.live.LiveProblem
+import com.pambilabs.feature.bubble.live.LiveUiState
 import com.pambilabs.feature.bubble.service.BubbleView
 import com.pambilabs.feature.bubble.service.DismissTargetView
 import com.pambilabs.feature.bubble.service.Edge
 import com.pambilabs.feature.bubble.service.EdgeTabView
 import com.pambilabs.feature.bubble.service.GuideLayerView
+import com.pambilabs.feature.bubble.service.GuideMark
 import com.pambilabs.feature.bubble.service.GuidePillView
 import com.pambilabs.feature.bubble.settings.BubbleSettingsActions
 import com.pambilabs.feature.bubble.settings.BubbleSettingsScreen
@@ -140,94 +142,113 @@ class BubbleScreenshotTest {
         capture("on_dark")
     }
 
-    // --- the answer panel, over a pretend app ---
+    // --- the live card beside the bubble, over a pretend app ---
 
-    private fun panel(
-        state: AskUiState,
+    private fun card(
+        state: LiveUiState,
         dark: Boolean = true,
         direction: LayoutDirection = LayoutDirection.Ltr,
         hindi: Boolean = true,
     ) {
-        // The sample answers are in Hindi, and so is the app then: the whole panel speaks one language.
+        // The sample answers are in Hindi, and so is the app then: the whole card speaks one language.
         if (hindi) RuntimeEnvironment.setQualifiers("+hi")
-        panelContent(state, dark, direction)
-    }
-
-    private fun panelContent(
-        state: AskUiState,
-        dark: Boolean,
-        direction: LayoutDirection,
-    ) = themed(dark, direction) {
-        Box(Modifier.fillMaxSize()) {
-            FakeBillApp()
-            AskPanel(state = state, actions = AskActions())
+        themed(dark, direction) {
+            Box(Modifier.fillMaxSize()) {
+                FakeBillApp()
+                // Where the overlay puts it: beside the bubble on the right edge, top-aligned with it.
+                LiveCard(
+                    state = state,
+                    actions = LiveCardActions(),
+                    maxHeight = 520.dp,
+                    modifier = Modifier.align(Alignment.TopEnd).padding(top = 150.dp, end = 60.dp),
+                )
+                Box(
+                    Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(top = 154.dp, end = 4.dp)
+                        .size(48.dp)
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(Color(0xFF1B1F24)),
+                )
+            }
         }
     }
 
-    @Test fun ask_ready_dark() {
-        panel(AskUiState(phase = AskPhase.Ready), hindi = false)
-        capture("ask_ready_dark")
+    private val answered get() = LiveUiState(phase = LivePhase.Answer, answer = billAnswer, canReplay = true)
+
+    @Test fun live_ready_light() {
+        card(LiveUiState(), dark = false, hindi = false)
+        capture("live_ready_light")
     }
 
-    @Test fun ask_listening_light() {
-        panel(AskUiState(phase = AskPhase.Listening), dark = false)
-        capture("ask_listening_light")
+    @Test fun live_listening_dark() {
+        card(LiveUiState(phase = LivePhase.Listening, level = 0.6f))
+        capture("live_listening_dark")
     }
 
-    @Test fun ask_thinking_dark() {
-        panel(AskUiState(phase = AskPhase.Thinking, action = ScreenAction.Ask, heard = T8))
-        capture("ask_thinking_dark")
+    @Test fun live_looking_light() {
+        card(LiveUiState(phase = LivePhase.Looking, action = ScreenAction.Ask), dark = false)
+        capture("live_looking_light")
     }
 
-    @Test fun ask_answer_dark() {
-        panel(AskUiState(phase = AskPhase.Answer, answer = billAnswer, heard = billAnswer.heard, canReplay = true))
-        capture("ask_answer_dark")
+    @Test fun live_answer_dark() {
+        card(answered)
+        capture("live_answer_dark")
     }
 
-    @Test fun ask_answer_light() {
-        panel(answered.copy(heard = billAnswer.heard), dark = false)
-        capture("ask_answer_light")
+    @Test fun live_answer_light() {
+        card(answered, dark = false)
+        capture("live_answer_light")
     }
 
-    @Test fun ask_answer_large_font() {
+    @Test fun live_answer_expanded_dark() {
+        card(answered.copy(expanded = true, speaking = true))
+        capture("live_answer_expanded_dark")
+    }
+
+    @Test fun live_follow_up_dark() {
+        card(answered.copy(phase = LivePhase.Listening, followUp = true, level = 0.2f))
+        capture("live_follow_up_dark")
+    }
+
+    @Test fun live_scam_light() {
+        card(LiveUiState(phase = LivePhase.Answer, answer = scamAnswer, canReplay = true), dark = false)
+        capture("live_scam_light")
+    }
+
+    @Test fun live_problem_dark() {
+        card(LiveUiState(phase = LivePhase.Problem, problem = LiveProblem.Network), hindi = false)
+        capture("live_problem_dark")
+    }
+
+    @Test fun live_secure_light() {
+        card(LiveUiState(phase = LivePhase.Problem, problem = LiveProblem.Secure), dark = false, hindi = false)
+        capture("live_secure_light")
+    }
+
+    @Test fun live_answer_large_font() {
         RuntimeEnvironment.setFontScale(2f)
-        panel(AskUiState(phase = AskPhase.Answer, answer = billAnswer, canReplay = true))
-        capture("ask_answer_large_font")
+        card(answered)
+        capture("live_answer_large_font")
     }
 
-    @Test fun ask_answer_rtl() {
-        panel(answered, direction = LayoutDirection.Rtl)
-        capture("ask_answer_rtl")
-    }
-
-    @Test fun ask_scam_dark() {
-        panel(AskUiState(phase = AskPhase.Answer, answer = scamAnswer, canReplay = true))
-        capture("ask_scam_dark")
-    }
-
-    @Test fun ask_scam_light() {
-        panel(AskUiState(phase = AskPhase.Answer, answer = scamAnswer, canReplay = true), dark = false)
-        capture("ask_scam_light")
-    }
-
-    @Test fun ask_error_dark() {
-        panel(AskUiState(phase = AskPhase.Error, problem = AskProblem.Network), hindi = false)
-        capture("ask_error_dark")
-    }
-
-    @Test fun ask_secure_dark() {
-        panel(AskUiState(phase = AskPhase.Secure), hindi = false)
-        capture("ask_secure_dark")
-    }
-
-    @Test fun ask_handoff_light() {
-        panel(AskUiState(phase = AskPhase.Handoff, goalDraft = T7), dark = false)
-        capture("ask_handoff_light")
+    @Test fun live_answer_rtl() {
+        card(answered, direction = LayoutDirection.Rtl)
+        capture("live_answer_rtl")
     }
 
     // --- the guide over the pretend app (the real overlay Views) ---
 
-    @Test fun guide_overlay() {
+    /** The pointer for one step, at [box] (0..1 of the screen), with the pill at the top or the bottom. */
+    private fun guide(
+        name: String,
+        gesture: GuideGesture,
+        box: NormBox?,
+        words: String,
+        finalAction: Boolean = false,
+        pillAtTop: Boolean = true,
+        primary: Int = R.string.guide_next,
+    ) {
         RuntimeEnvironment.setQualifiers("+hi")
         themed(dark = false) {
             Box(Modifier.fillMaxSize()) {
@@ -242,37 +263,81 @@ class BubbleScreenshotTest {
                             layer.addOnLayoutChangeListener { v, l, t, r, b, _, _, _, _ ->
                                 val w = r - l
                                 val h = b - t
-                                (v as GuideLayerView).target =
-                                    PxRect(
-                                        (w * 0.06f).toInt(),
-                                        (h * 0.78f).toInt(),
-                                        (w * 0.94f).toInt(),
-                                        (h * 0.845f).toInt(),
+                                (v as GuideLayerView).mark =
+                                    GuideMark(
+                                        target =
+                                            box?.let {
+                                                PxRect(
+                                                    (w * it.left).toInt(),
+                                                    (h * it.top).toInt(),
+                                                    (w * it.right).toInt(),
+                                                    (h * it.bottom).toInt(),
+                                                )
+                                            },
+                                        gesture = gesture,
+                                        label = words,
+                                        finalAction = finalAction,
+                                        youPress = context.getString(R.string.ask_you_press),
                                     )
                             }
                             val pill = GuidePillView(context)
-                            pill.text.text = T6
+                            pill.text.text = words
                             pill.counter.text = context.getString(R.string.guide_step_count, 1, 2)
                             pill.secondary.text = context.getString(R.string.guide_stop)
-                            pill.primary.text = context.getString(R.string.guide_next)
+                            pill.primary.text = context.getString(primary)
                             val d = context.resources.displayMetrics.density
                             addView(
                                 pill,
                                 FrameLayout.LayoutParams(MATCH, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                                    gravity = android.view.Gravity.TOP
+                                    gravity = if (pillAtTop) android.view.Gravity.TOP else android.view.Gravity.BOTTOM
                                     val m = (12 * d).toInt()
-                                    setMargins(m, (56 * d).toInt(), m, 0)
+                                    setMargins(m, (56 * d).toInt(), m, (64 * d).toInt())
                                 },
                             )
-                            pill.visibility = View.VISIBLE
                         }
                     },
                     modifier = Modifier.fillMaxSize(),
                 )
             }
         }
-        capture("guide_overlay")
+        capture(name)
     }
+
+    @Test fun guide_tap_final() =
+        guide(
+            "guide_tap_final",
+            GuideGesture.Tap,
+            NormBox(0.08f, 0.792f, 0.92f, 0.855f),
+            T6,
+            finalAction = true,
+            primary = R.string.guide_done,
+        )
+
+    @Test fun guide_tap() =
+        guide(
+            "guide_tap",
+            GuideGesture.Tap,
+            NormBox(0.04f, 0.21f, 0.96f, 0.27f),
+            "\"Bill month\" वाली पंक्ति दबाइए।",
+            pillAtTop = false,
+        )
+
+    @Test fun guide_type() =
+        guide(
+            "guide_type",
+            GuideGesture.Type,
+            NormBox(0.04f, 0.134f, 0.96f, 0.194f),
+            "यहाँ अपना RR नंबर लिखिए।",
+            pillAtTop = false,
+        )
+
+    @Test fun guide_scroll() =
+        guide(
+            "guide_scroll",
+            GuideGesture.ScrollDown,
+            null,
+            "नीचे की ओर स्क्रॉल कीजिए, \"Pay Bill\" वहीं है।",
+        )
 
     // --- the bubble itself over the pretend app: shown, docked, minimised, and dragged onto the "×" ---
 
@@ -323,6 +388,8 @@ class BubbleScreenshotTest {
                             val end = android.view.Gravity.TOP or android.view.Gravity.END
                             val start = android.view.Gravity.TOP or android.view.Gravity.START
                             place(BubbleView(context, noop), size, size, end, (120 * d).toInt())
+                            val live = BubbleView(context, noop).apply { this.live = true }
+                            place(live, size, size, start, (120 * d).toInt())
                             val docked = BubbleView(context, noop)
                             docked.dock(animate = false)
                             place(docked, size, size, end, (220 * d).toInt())
@@ -390,8 +457,6 @@ class BubbleScreenshotTest {
                 suggestedGoal = T7,
                 scam = null,
             )
-
-        val answered get() = AskUiState(phase = AskPhase.Answer, answer = billAnswer, canReplay = true)
 
         val scamAnswer =
             ScreenAnswer(
