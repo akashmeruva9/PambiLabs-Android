@@ -45,6 +45,8 @@ data class ScamUiState(
     val report: ReportDraft? = null,
     /** A report started: open this chat once, then call [ScamViewModel.onReportChatOpened]. */
     val openChat: String? = null,
+    /** Opened from the bubble's "Report scam": the report sheet opens by itself once the check is here. */
+    val reportWhenReady: Boolean = false,
 ) {
     val canCheck: Boolean get() = (text.isNotBlank() || image != null) && !readingImage && phase != ScamPhase.Checking
     val canListen: Boolean get() = check?.audioId != null
@@ -186,6 +188,27 @@ class ScamViewModel
             }
         }
 
+        /**
+         * The bubble's "Report scam": the screen-help verdict [checkId] is opened here, and the report sheet then
+         * opens on it ([ScamUiState.reportWhenReady]). Nothing is reported until the user confirms. Once only.
+         */
+        fun onOpenCheck(checkId: String) {
+            if (startedShare) return
+            startedShare = true
+            viewModelScope.launch {
+                _uiState.update { it.copy(phase = ScamPhase.Checking, error = null, check = null) }
+                when (val r = repository.recent(checkId)) {
+                    is ScamResult.Success -> {
+                        _uiState.update { it.copy(phase = ScamPhase.Result, check = r.value, reportWhenReady = true) }
+                    }
+
+                    is ScamResult.Failure -> {
+                        _uiState.update { it.copy(phase = ScamPhase.Failed, error = r.error) }
+                    }
+                }
+            }
+        }
+
         fun onCheck() {
             if (!_uiState.value.canCheck) return
             viewModelScope.launch { check() }
@@ -239,6 +262,7 @@ class ScamViewModel
             val today = LocalDate.now()
             _uiState.update {
                 it.copy(
+                    reportWhenReady = false,
                     report =
                         ReportDraft(
                             chosen = portal,

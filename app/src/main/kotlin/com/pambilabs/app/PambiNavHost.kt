@@ -83,6 +83,7 @@ import com.pambilabs.feature.onboarding.OtpRoute
 import com.pambilabs.feature.onboarding.PhoneDestination
 import com.pambilabs.feature.onboarding.PhoneRoute
 import com.pambilabs.feature.scam.ScamDestination
+import com.pambilabs.feature.scam.ScamReportDestination
 import com.pambilabs.feature.scam.ScamRoute
 import com.pambilabs.feature.settings.SavedAddressesDestination
 import com.pambilabs.feature.settings.SavedAddressesRoute
@@ -105,6 +106,8 @@ fun PambiNavHost(
     requestedChatId: String? = null,
     requestedDraft: String? = null,
     onChatOpened: () -> Unit = {},
+    requestedScamReport: String? = null,
+    onScamReportOpened: () -> Unit = {},
     startsSimple: Boolean = false,
     simpleMode: Boolean = false,
     navBarViewModel: NavBarViewModel = hiltViewModel(),
@@ -175,6 +178,13 @@ fun PambiNavHost(
             openChat(requestedChatId, requestedDraft)
             onChatOpened()
         }
+    }
+    // The bubble's "Report scam": the check opens with its report sheet; the user confirms the report there.
+    LaunchedEffect(requestedScamReport, inMainApp) {
+        val checkId = requestedScamReport ?: return@LaunchedEffect
+        if (!inMainApp) return@LaunchedEffect
+        if (valid(checkId)) navController.navigate(ScamReportDestination(checkId)) { launchSingleTop = true }
+        onScamReportOpened()
     }
 
     ModalNavigationDrawer(
@@ -288,6 +298,14 @@ fun PambiNavHost(
                         onOpenChat = { openChat(newChatId(), null) },
                         // "Report it with Pambi" started a task in its own chat: follow it there.
                         onOpenReportChat = { chatId -> openChat(chatId, null) },
+                    )
+                }
+                composable<ScamReportDestination> { entry ->
+                    ScamRoute(
+                        onBack = { navController.popBackStack() },
+                        onOpenChat = { openChat(newChatId(), null) },
+                        onOpenReportChat = { chatId -> openChat(chatId, null) },
+                        reportCheckId = entry.toRoute<ScamReportDestination>().checkId,
                     )
                 }
                 composable<VaultDestination> {

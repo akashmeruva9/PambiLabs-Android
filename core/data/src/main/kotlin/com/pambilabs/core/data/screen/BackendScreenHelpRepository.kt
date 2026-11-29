@@ -246,6 +246,7 @@ private fun ScreenScamDto.toScam(): ScamCheck =
             },
         actions = actions.mapNotNull { it.toAction() },
         degraded = degraded ?: false,
+        checkId = checkId?.trim()?.takeIf { it.isNotEmpty() && (available ?: false) },
     )
 
 private fun ScreenScamActionDto.toAction(): ScamAction? {

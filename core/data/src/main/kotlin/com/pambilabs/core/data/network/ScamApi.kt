@@ -23,6 +23,9 @@ internal interface ScamApi {
         checkId: String,
         body: ScamReportBody,
     ): ApiResult<ScamReportDto>
+
+    /** 200: one of the user's own checks from the last day, as answered (`GET /v1/scam/check/{id}`); 404 when gone. */
+    suspend fun scamCheck(checkId: String): ApiResult<ScamCheckDto>
 }
 
 @Serializable

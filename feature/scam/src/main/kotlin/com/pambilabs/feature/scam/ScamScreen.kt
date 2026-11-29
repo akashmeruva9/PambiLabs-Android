@@ -100,9 +100,19 @@ fun ScamRoute(
     onOpenChat: (() -> Unit)?,
     modifier: Modifier = Modifier,
     onOpenReportChat: ((String) -> Unit)? = null,
+    reportCheckId: String? = null,
     viewModel: ScamViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    // From the bubble's "Report scam": open that check, then its report sheet, filled from the check.
+    LaunchedEffect(reportCheckId) { reportCheckId?.let(viewModel::onOpenCheck) }
+    val ready = state.check?.takeIf { state.reportWhenReady && onOpenReportChat != null }
+    val readyDescription = ready?.let { reportDescription(it) }
+    LaunchedEffect(ready, readyDescription) {
+        if (ready != null && readyDescription != null) {
+            viewModel.onReportOpen(REPORT_PORTALS.first(), readyDescription)
+        }
+    }
     // A report started: its chat shows the live steps, the code box, the take-over and the review.
     LaunchedEffect(state.openChat) {
         val chat = state.openChat ?: return@LaunchedEffect

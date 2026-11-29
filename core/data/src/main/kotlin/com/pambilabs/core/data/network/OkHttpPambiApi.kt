@@ -463,6 +463,11 @@ internal class OkHttpPambiApi(
             "report",
         ).parse(ScamReportDto.serializer())
 
+    override suspend fun scamCheck(checkId: String): ApiResult<ScamCheckDto> =
+        signedIn { token ->
+            authorized(urlOf("v1", "scam", "check", checkId), token).get().build()
+        }.parse(ScamCheckDto.serializer())
+
     // --- health (docs/app-api.md, "Health: prescriptions, medicine reminders, emergency") ---
 
     override suspend fun health(): ApiResult<HealthDto> =

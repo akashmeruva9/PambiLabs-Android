@@ -45,6 +45,14 @@ internal class BackendScamRepository
             }
         }
 
+        override suspend fun recent(checkId: String): ScamResult<ScamCheck> =
+            when (val r = api.scamCheck(checkId)) {
+                is ApiResult.Ok -> ScamResult.Success(r.value.toCheck())
+                is ApiResult.Failure -> ScamResult.Failure(errorFor(r.status))
+                ApiResult.Offline -> ScamResult.Failure(ScamError.Network)
+                ApiResult.SignedOut -> ScamResult.Failure(ScamError.SignedOut)
+            }
+
         override suspend fun report(
             idempotencyKey: String,
             checkId: String,

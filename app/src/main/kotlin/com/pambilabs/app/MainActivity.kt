@@ -51,6 +51,9 @@ class MainActivity : AppCompatActivity() {
     /** Words to type into that chat (the bubble's "Do this for me"); the user reads them and sends them. */
     private var chatDraft by mutableStateOf<String?>(null)
 
+    /** A scam check to report, from the bubble's "Report scam". */
+    private var scamReport by mutableStateOf<String?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         val splash = installSplashScreen()
         enableEdgeToEdge()
@@ -61,6 +64,7 @@ class MainActivity : AppCompatActivity() {
         if (savedInstanceState == null) receive(intent)
         chatToOpen = intent.getStringExtra(AppIntents.EXTRA_OPEN_CHAT)
         chatDraft = intent.getStringExtra(AppIntents.EXTRA_CHAT_DRAFT)
+        scamReport = intent.getStringExtra(AppIntents.EXTRA_SCAM_REPORT)
         // The screen-help bubble comes back if the user left it on (after a restart or an update). Started here,
         // with the app in front, because Android does not let a foreground service start from the background.
         lifecycleScope.launch { bubble.resumeIfEnabled() }
@@ -94,6 +98,8 @@ class MainActivity : AppCompatActivity() {
                                     chatToOpen = null
                                     chatDraft = null
                                 },
+                                requestedScamReport = scamReport,
+                                onScamReportOpened = { scamReport = null },
                             )
                         }
                     }
@@ -112,6 +118,7 @@ class MainActivity : AppCompatActivity() {
             chatDraft = intent.getStringExtra(AppIntents.EXTRA_CHAT_DRAFT)
             chatToOpen = it
         }
+        intent.getStringExtra(AppIntents.EXTRA_SCAM_REPORT)?.let { scamReport = it }
     }
 
     private fun receive(intent: Intent?) {

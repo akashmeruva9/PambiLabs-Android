@@ -133,6 +133,7 @@ class OkHttpScreenApiTest {
                     """
                     {"session_id": "scr-2", "screen": {"sensitive": "fingerprint"}, "answer": {"text": "t"},
                      "scam": {"available": true, "verdict": "very_bad", "reasons": [{"code": "c", "text": "r"}],
+                      "check_id": "scm-9",
                       "actions": [
                         {"id": "a", "kind": "call", "label": "Call 1930", "target": "tel:1930"},
                         {"id": "b", "kind": "call", "label": "Call them", "target": "tel:9999999999"},
@@ -157,6 +158,7 @@ class OkHttpScreenApiTest {
             assertEquals("https://sancharsaathi.gov.in/sfc/", scam.actions[2].target)
             assertNull(scam.actions[3].target)
             assertEquals(ScamActionKind.Other, scam.actions[4].kind)
+            assertEquals("scm-9", scam.checkId, "the check behind the verdict, for Report scam")
         }
 
     @Test

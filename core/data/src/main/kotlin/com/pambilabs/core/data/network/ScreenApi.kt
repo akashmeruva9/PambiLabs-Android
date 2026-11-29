@@ -147,6 +147,7 @@ internal data class ScreenScamDto(
     val reasons: List<ScreenScamReasonDto> = emptyList(),
     val actions: List<ScreenScamActionDto> = emptyList(),
     val degraded: Boolean? = null,
+    @SerialName("check_id") val checkId: String? = null,
 )
 
 @Serializable

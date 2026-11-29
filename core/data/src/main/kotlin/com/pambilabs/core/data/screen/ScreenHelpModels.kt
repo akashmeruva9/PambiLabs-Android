@@ -171,6 +171,8 @@ data class ScamCheck(
     val reasons: List<ScamReason>,
     val actions: List<ScamAction>,
     val degraded: Boolean,
+    /** The Scam Shield check behind the verdict, so the app can offer "Report scam"; null for a first look. */
+    val checkId: String? = null,
 )
 
 data class SpokenAnswerRef(

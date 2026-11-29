@@ -156,6 +156,18 @@ class BackendScamRepositoryTest {
         }
 
     @Test
+    fun `a recent check opens again for the bubble's Report scam`() =
+        runTest {
+            api.answer = ApiResult.Ok(ScamCheckDto(checkId = "scm-7", verdict = "likely_scam", language = "hi"))
+            val check = (repo.recent("scm-7") as ScamResult.Success).value
+            assertEquals("scm-7", api.asked)
+            assertEquals("scm-7", check.checkId)
+            assertEquals(ScamVerdict.LikelyScam, check.verdict)
+            api.answer = ApiResult.Failure(404, "not_found")
+            assertTrue(repo.recent("scm-7") is ScamResult.Failure)
+        }
+
+    @Test
     fun `an unknown or reassuring verdict is shown as suspicious`() {
         assertEquals(ScamVerdict.Suspicious, verdictOf("safe"))
         assertEquals(ScamVerdict.Suspicious, verdictOf(null))
@@ -213,6 +225,12 @@ private class FakeScamApi : ScamApi {
     var reportAnswer: ApiResult<ScamReportDto> = ApiResult.Offline
     var reportSent: ScamReportBody? = null
     var reportCheck: String? = null
+    var asked: String? = null
+
+    override suspend fun scamCheck(checkId: String): ApiResult<ScamCheckDto> {
+        asked = checkId
+        return answer
+    }
 
     override suspend fun reportScam(
         idempotencyKey: String,

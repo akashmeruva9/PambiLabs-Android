@@ -22,4 +22,10 @@ object AppIntents {
 
     /** Extra with [EXTRA_OPEN_CHAT]: words typed into the new chat's box. Not sent: the user reads and sends them. */
     const val EXTRA_CHAT_DRAFT = "com.pambilabs.extra.CHAT_DRAFT"
+
+    /**
+     * Extra on the app's launch intent: the id of a scam check to report (the bubble's "Report scam"). The app opens
+     * the check and the "Report it with Pambi" sheet on it; nothing is reported until the user confirms there.
+     */
+    const val EXTRA_SCAM_REPORT = "com.pambilabs.extra.SCAM_REPORT"
 }

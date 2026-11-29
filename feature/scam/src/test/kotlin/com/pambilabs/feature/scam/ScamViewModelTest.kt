@@ -204,6 +204,30 @@ class ScamViewModelTest {
     }
 
     @Test
+    fun `the bubble's Report scam opens the check and then its report sheet, and starts nothing by itself`() {
+        coEvery { repository.recent("scm-7") } returns ScamResult.Success(Samples.likely)
+        val vm = viewModel()
+        vm.onOpenCheck("scm-7")
+        vm.onOpenCheck("scm-7") // once only, even if the screen is drawn again
+        coVerify(exactly = 1) { repository.recent("scm-7") }
+        assertEquals(ScamPhase.Result, vm.uiState.value.phase)
+        assertTrue(vm.uiState.value.reportWhenReady)
+        vm.onReportOpen(ScamReportPortal.Chakshu, longText)
+        assertFalse(vm.uiState.value.reportWhenReady)
+        assertFalse(vm.uiState.value.report!!.canStart, "the user still types the number and confirms")
+        coVerify(exactly = 0) { repository.report(any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `a check that is gone says so instead of opening a sheet`() {
+        coEvery { repository.recent("scm-old") } returns ScamResult.Failure(ScamError.Server)
+        val vm = viewModel()
+        vm.onOpenCheck("scm-old")
+        assertEquals(ScamPhase.Failed, vm.uiState.value.phase)
+        assertFalse(vm.uiState.value.reportWhenReady)
+    }
+
+    @Test
     fun `money lost turns the report into the complaint text`() {
         val vm = checked()
         vm.onReportOpen(ScamReportPortal.NcrpSuspect, longText)
