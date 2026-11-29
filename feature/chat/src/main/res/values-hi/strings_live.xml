@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The chat is translated in parts; these are the secure page and live view. -->
+<resources>
+    <string name="secure_page_title">सुरक्षित पेज</string>
+    <string name="live_view_title">लाइव देखें</string>
+    <string name="secure_page_failed">सुरक्षित पेज लोड नहीं हो पाया। इसे बंद करके फिर से कोशिश करें।</string>
+    <string name="secure_page_blocked">Pambi यह पेज ऐप में सुरक्षित रूप से नहीं खोल सकता।</string>
+    <string name="activity_watch_live">लाइव देखें</string>
+    <string name="live_view_unavailable">लाइव व्यू अभी उपलब्ध नहीं है।</string>
+</resources>

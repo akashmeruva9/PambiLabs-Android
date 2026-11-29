@@ -80,6 +80,7 @@ import com.pambilabs.core.designsystem.PambiWordmark
 import com.pambilabs.feature.chat.activity.ActivityPhase
 import com.pambilabs.feature.chat.activity.TaskActivity
 import com.pambilabs.feature.chat.activity.stepText
+import com.pambilabs.feature.chat.browser.SecurePageDialog
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -187,6 +188,14 @@ fun ChatRoute(
             },
         )
     }
+    // The take-over page or a task's live view, full screen in the app's own browser.
+    state.securePage?.let { page ->
+        SecurePageDialog(
+            link = page.link,
+            title = stringResource(if (page.live) R.string.live_view_title else R.string.secure_page_title),
+            onClose = viewModel::onSecurePageClosed,
+        )
+    }
     ChatScreen(
         state = state,
         onMic = {
@@ -208,17 +217,19 @@ fun ChatRoute(
         onRetry = viewModel::onRetry,
         onOpenTask = onOpenTask,
         onOpenLink = { link ->
-            if (link.kind ==
-                LinkKind.Review
-            ) {
-                onOpenReview(link.url.removePrefix(REVIEW_SCHEME))
-            } else {
-                openLink(context, link)
+            when (link.kind) {
+                LinkKind.Review -> onOpenReview(link.url.removePrefix(REVIEW_SCHEME))
+
+                // The take-over page opens in the app's own browser, never in Chrome.
+                LinkKind.SecurePage -> viewModel.onOpenSecurePage(link.url)
+
+                else -> openLink(context, link)
             }
         },
         onQuickReply = { text -> withLocation { viewModel.onQuickReply(text) } },
         onToggleActivity = viewModel::onToggleActivity,
         onStopTask = viewModel::onStopTask,
+        onWatchLive = viewModel::onWatchLive,
         onWeeklyCheck = viewModel::onWeeklyCheck,
         onMenu = onMenu,
         onNewChat = onNewChat,
@@ -244,6 +255,7 @@ internal fun ChatScreen(
     onSuggestion: (String) -> Unit = {},
     onToggleActivity: (taskId: String, phase: ActivityPhase, expanded: Boolean) -> Unit = { _, _, _ -> },
     onStopTask: (taskId: String) -> Unit = {},
+    onWatchLive: (taskId: String) -> Unit = {},
     onWeeklyCheck: (GovReceipt) -> Unit = {},
     clock: () -> Long = System::currentTimeMillis,
 ) {
@@ -264,6 +276,7 @@ internal fun ChatScreen(
                             onQuickReply,
                             onToggleActivity,
                             onStopTask,
+                            onWatchLive,
                             onWeeklyCheck,
                         ) {
                             MessageActions(
@@ -274,6 +287,7 @@ internal fun ChatScreen(
                                 onToggleActivity,
                                 onStopTask,
                                 onWeeklyCheck,
+                                onWatchLive,
                             )
                         },
                 )
@@ -335,6 +349,7 @@ private fun Conversation(
             now = nowProvider,
             actions = actions,
             statusChecks = state.statusChecks,
+            liveOpening = state.liveOpening,
         )
         AnimatedVisibility(
             visible = workingOffScreen && working != null,
@@ -550,6 +565,8 @@ private fun VoiceNoticeText(notice: VoiceNotice?) {
             VoiceNotice.MicUnavailable -> R.string.chat_voice_mic_unavailable
             VoiceNotice.PermissionDenied -> R.string.chat_voice_permission_denied
             VoiceNotice.StopFailed -> R.string.chat_stop_failed
+            VoiceNotice.LiveUnavailable -> R.string.live_view_unavailable
+            VoiceNotice.SecurePageBlocked -> R.string.secure_page_blocked
         }
     Text(
         text = stringResource(res),

@@ -271,4 +271,11 @@
     <string name="gov_choice_repair">A repair</string>
     <string name="gov_choice_service">The service fixed</string>
     <string name="gov_choice_other">Something else</string>
+    <!-- The secure page (take-over) and live view, opened full screen in the app's own browser. -->
+    <string name="secure_page_title">Secure page</string>
+    <string name="live_view_title">Live view</string>
+    <string name="secure_page_failed">The secure page couldn\'t load. Close it and try again.</string>
+    <string name="secure_page_blocked">Pambi can\'t open this page safely in the app.</string>
+    <string name="activity_watch_live">Watch live</string>
+    <string name="live_view_unavailable">Live view isn\'t available right now.</string>
 </resources>

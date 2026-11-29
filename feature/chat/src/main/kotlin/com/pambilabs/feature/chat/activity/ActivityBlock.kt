@@ -11,6 +11,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -91,6 +93,7 @@ internal fun successColor(): Color =
  * works, shut to a one-line summary when it is done), and the places side by side when Pambi compared them.
  * [now] is read only by the running clock, so the rest does not redraw every second.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ActivityBlock(
     item: ChatItem.Activity,
@@ -99,6 +102,8 @@ internal fun ActivityBlock(
     onOpenTask: (String) -> Unit,
     modifier: Modifier = Modifier,
     onStop: (taskId: String) -> Unit = {},
+    onWatchLive: (taskId: String) -> Unit = {},
+    liveOpening: Boolean = false,
     statusCheck: StatusCheck? = null,
     onWeeklyCheck: (GovReceipt) -> Unit = {},
 ) {
@@ -131,11 +136,21 @@ internal fun ActivityBlock(
                 }
             }
             // The user is always in control: a running task can be stopped from the chat, even before Pambi has replied.
+            // While Pambi works, the user can also watch its browser live (view only), in the app.
             if (!activity.phase.isOver) {
-                TextButton(
-                    onClick = { onStop(activity.taskId) },
-                    modifier = Modifier.padding(start = 4.dp, bottom = 4.dp).heightIn(min = 48.dp),
-                ) { Text(stringResource(R.string.activity_stop)) }
+                FlowRow(modifier = Modifier.padding(start = 4.dp, bottom = 4.dp)) {
+                    TextButton(
+                        onClick = { onStop(activity.taskId) },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) { Text(stringResource(R.string.activity_stop)) }
+                    if (activity.phase == ActivityPhase.Working) {
+                        TextButton(
+                            onClick = { onWatchLive(activity.taskId) },
+                            enabled = !liveOpening,
+                            modifier = Modifier.heightIn(min = 48.dp),
+                        ) { Text(stringResource(R.string.activity_watch_live)) }
+                    }
+                }
             }
             if (activity.comparison.isNotEmpty()) {
                 Comparison(

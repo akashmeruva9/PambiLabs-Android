@@ -11,6 +11,9 @@ import com.pambilabs.core.data.chat.GovPortal
 import com.pambilabs.core.data.chat.GovReceipt
 import com.pambilabs.core.data.chat.SendResult
 import com.pambilabs.core.data.location.LocationExplained
+import com.pambilabs.core.data.review.LiveViewResult
+import com.pambilabs.core.data.review.SecureLink
+import com.pambilabs.core.data.review.SecurePages
 import com.pambilabs.core.data.routines.RoutineLimits
 import com.pambilabs.core.data.routines.RoutineSchedule
 import com.pambilabs.core.data.routines.RoutinesRepository
@@ -55,8 +58,27 @@ sealed interface VoiceState {
     data object Sending : VoiceState
 }
 
-/** A short line above the composer. Most are about voice; [StopFailed] is a Stop that did not reach the backend. */
-enum class VoiceNotice { TooShort, NoConnection, Failed, MicUnavailable, PermissionDenied, StopFailed }
+/**
+ * A short line above the composer. Most are about voice; [StopFailed] is a Stop that did not reach the backend,
+ * [LiveUnavailable] a Watch live the backend could not give, [SecurePageBlocked] a secure link the app won't open.
+ */
+enum class VoiceNotice {
+    TooShort,
+    NoConnection,
+    Failed,
+    MicUnavailable,
+    PermissionDenied,
+    StopFailed,
+    LiveUnavailable,
+    SecurePageBlocked,
+}
+
+/** The secure page open full screen: a take-over link from a message, or a task's live view ([live]). */
+@Immutable
+data class OpenSecurePage(
+    val link: SecureLink,
+    val live: Boolean,
+)
 
 @Immutable
 data class ChatUiState(
@@ -71,6 +93,10 @@ data class ChatUiState(
     val locationExplained: Boolean = true,
     /** Weekly status checks the user asked for from a receipt card, by acknowledgement number. */
     val statusChecks: Map<String, StatusCheck> = emptyMap(),
+    /** The secure page shown in the app's own browser; in memory only (its link carries a token). */
+    val securePage: OpenSecurePage? = null,
+    /** The task whose live view is being asked for, so its button shows it is busy. */
+    val liveOpening: String? = null,
 ) {
     /** The user has had the last word and Pambi has not answered yet: show that it is working on it. */
     val isThinking: Boolean get() = messages.isAwaitingReply()
@@ -92,6 +118,7 @@ class ChatViewModel
         private val location: LocationExplained,
         private val emergency: EmergencyCheck,
         private val routines: RoutinesRepository,
+        private val securePages: SecurePages,
     ) : ViewModel() {
         /** Which chat this screen is: part of the route, so it survives the process being recreated. */
         private val chatId: String = savedStateHandle.get<String>("chatId") ?: DEFAULT_CHAT
@@ -102,6 +129,8 @@ class ChatViewModel
         private val explained = MutableStateFlow(true)
         private val toggles = MutableStateFlow<Map<String, Toggle>>(emptyMap())
         private val checks = MutableStateFlow<Map<String, StatusCheck>>(emptyMap())
+        private val securePage = MutableStateFlow<OpenSecurePage?>(null)
+        private val liveOpening = MutableStateFlow<String?>(null)
 
         init {
             viewModelScope.launch { explained.value = location.isExplained() }
@@ -122,7 +151,10 @@ class ChatViewModel
                 messages to buildChatItems(messages, steps, open)
             }
 
-        private val explainedAndChecks = combine(explained, checks) { known, set -> known to set }
+        private val extras =
+            combine(explained, checks, securePage, liveOpening) { known, set, page, opening ->
+                Extras(known, set, page, opening)
+            }
 
         val uiState: StateFlow<ChatUiState> =
             combine(
@@ -130,16 +162,18 @@ class ChatViewModel
                 input,
                 voice,
                 notice,
-                explainedAndChecks,
-            ) { (messages, items), text, voiceState, voiceNotice, (known, statusChecks) ->
+                extras,
+            ) { (messages, items), text, voiceState, voiceNotice, more ->
                 ChatUiState(
                     messages = messages,
                     items = items,
                     input = text,
                     voice = voiceState,
                     notice = voiceNotice,
-                    locationExplained = known,
-                    statusChecks = statusChecks,
+                    locationExplained = more.explained,
+                    statusChecks = more.checks,
+                    securePage = more.page,
+                    liveOpening = more.opening,
                 )
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), ChatUiState())
 
@@ -222,6 +256,40 @@ class ChatViewModel
                 val state = if (r is RoutinesResult.Success) StatusCheck.Set else StatusCheck.Failed
                 checks.update { it + (ref to state) }
             }
+        }
+
+        /** A take-over link from Pambi: opens in the app's own browser, never in another app. */
+        fun onOpenSecurePage(url: String) {
+            val link = securePages.link(url)
+            if (link == null) {
+                notice.value = VoiceNotice.SecurePageBlocked
+                return
+            }
+            notice.value = null
+            securePage.value = OpenSecurePage(link, live = false)
+        }
+
+        /**
+         * The user's tap on Watch live while a task runs: asks the backend for a fresh, single-use link and opens it
+         * in the app's own browser, view only (the page refuses input unless the task waits for a take-over).
+         */
+        fun onWatchLive(taskId: String) {
+            if (liveOpening.value != null) return
+            notice.value = null
+            liveOpening.value = taskId
+            viewModelScope.launch {
+                when (val r = securePages.live(taskId)) {
+                    is LiveViewResult.Ready -> securePage.value = OpenSecurePage(r.link, live = true)
+                    LiveViewResult.Offline -> notice.value = VoiceNotice.NoConnection
+                    LiveViewResult.Unavailable -> notice.value = VoiceNotice.LiveUnavailable
+                }
+                liveOpening.value = null
+            }
+        }
+
+        /** The secure page was closed; its link is dropped (it was single-use). */
+        fun onSecurePageClosed() {
+            securePage.value = null
         }
 
         fun onRetry(messageId: String) {
@@ -315,6 +383,14 @@ class ChatViewModel
     }
 
 private const val STATUS_HOUR = 10
+
+/** The smaller pieces of the screen's state, combined once. */
+private data class Extras(
+    val explained: Boolean,
+    val checks: Map<String, StatusCheck>,
+    val page: OpenSecurePage?,
+    val opening: String?,
+)
 
 /** The routine's name in the list: the number is what the user recognises. */
 internal fun statusTitle(receipt: GovReceipt): String =

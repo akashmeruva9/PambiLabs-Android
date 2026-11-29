@@ -82,6 +82,7 @@ internal class MessageActions(
     val onToggleActivity: (taskId: String, phase: ActivityPhase, expanded: Boolean) -> Unit,
     val onStopTask: (taskId: String) -> Unit = {},
     val onWeeklyCheck: (GovReceipt) -> Unit = {},
+    val onWatchLive: (taskId: String) -> Unit = {},
 )
 
 @Composable
@@ -92,6 +93,8 @@ internal fun MessageList(
     actions: MessageActions,
     modifier: Modifier = Modifier,
     statusChecks: Map<String, StatusCheck> = emptyMap(),
+    /** The task whose live view is being fetched: its Watch live button waits. */
+    liveOpening: String? = null,
 ) {
     LazyColumn(
         state = listState,
@@ -120,6 +123,8 @@ internal fun MessageList(
                         actions.onToggleActivity,
                         actions.onOpenTask,
                         onStop = actions.onStopTask,
+                        onWatchLive = actions.onWatchLive,
+                        liveOpening = liveOpening == item.activity.taskId,
                         statusCheck = item.activity.receipt?.let { statusChecks[it.reference] },
                         onWeeklyCheck = actions.onWeeklyCheck,
                     )
