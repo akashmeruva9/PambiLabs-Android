@@ -278,6 +278,44 @@ class BubbleScreenshotTest {
         capture("live_menu_dark")
     }
 
+    /** A tap on the bubble (not sharing): big options beside it. */
+    private fun options(
+        needsYou: Boolean,
+        dark: Boolean,
+    ) {
+        RuntimeEnvironment.setQualifiers("+hi")
+        themed(dark, LayoutDirection.Ltr) {
+            Box(Modifier.fillMaxSize()) {
+                FakeBillApp()
+                com.pambilabs.feature.bubble.live.BubbleOptions(
+                    options =
+                        com.pambilabs.feature.bubble.live.BubbleOption
+                            .shown(needsYou),
+                    onPick = {},
+                    modifier = Modifier.align(Alignment.TopEnd).padding(top = 150.dp, end = 60.dp),
+                )
+                Box(
+                    Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(top = 154.dp, end = 4.dp)
+                        .size(48.dp)
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(Color(0xFF1B1F24)),
+                )
+            }
+        }
+    }
+
+    @Test fun bubble_options_light() {
+        options(needsYou = false, dark = false)
+        capture("bubble_options_light")
+    }
+
+    @Test fun bubble_options_needs_you_dark() {
+        options(needsYou = true, dark = true)
+        capture("bubble_options_needs_you_dark")
+    }
+
     /** Voice only: beside the bubble just the Stop while Pambi speaks, and a scam verdict's ways out. */
     @Test fun live_controls_scam_dark() {
         RuntimeEnvironment.setQualifiers("+hi")

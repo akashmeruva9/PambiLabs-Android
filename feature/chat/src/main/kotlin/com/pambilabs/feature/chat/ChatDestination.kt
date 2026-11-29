@@ -10,6 +10,8 @@ import kotlinx.serialization.Serializable
 data class ChatDestination(
     val chatId: String,
     val initialPrompt: String? = null,
+    /** Start listening at once (the bubble's "Talk to Pambi"), if the microphone is allowed. */
+    val listen: Boolean = false,
 )
 
 /** The final page of a task, opened in the app's own browser for review. */

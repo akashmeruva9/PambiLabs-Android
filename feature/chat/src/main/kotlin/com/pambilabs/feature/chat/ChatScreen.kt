@@ -51,6 +51,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -89,10 +90,21 @@ fun ChatRoute(
     onOpenTask: (taskId: String) -> Unit,
     modifier: Modifier = Modifier,
     onOpenReview: (taskId: String) -> Unit = {},
+    listenOnOpen: Boolean = false,
     viewModel: ChatViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    // The bubble's "Talk to Pambi": listen at once, once, and only if the microphone is already allowed.
+    var listened by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(listenOnOpen) {
+        if (!listenOnOpen || listened) return@LaunchedEffect
+        listened = true
+        val granted =
+            ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+                PackageManager.PERMISSION_GRANTED
+        if (granted) viewModel.onMicTapped()
+    }
     var explainMic by remember { mutableStateOf(false) }
     val askForMic =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->

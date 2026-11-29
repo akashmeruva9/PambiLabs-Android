@@ -31,7 +31,7 @@ withdraws the `screen_help` consent** (`POST /v1/me/consents/withdraw`), so turn
 
 ## Flow
 
-1. Tap the bubble (not sharing) → the see-through `ShareActivity` asks for the microphone if needed (once), then shows
+1. Tap the bubble (not sharing) → its options; **Help me on this screen** (or Is this a scam?) → the see-through `ShareActivity` asks for the microphone if needed (once), then shows
    Android's "Start sharing?" dialog. On Android 14+ it is created with
    `MediaProjectionConfig.createConfigForDefaultDisplay()`, so it offers only "entire screen". Cancel → nothing happens.
 2. Start → the activity (in front, so the microphone service type is allowed) starts `LiveScreenService`
@@ -143,6 +143,21 @@ signature every 120 ms while the guide watches for the user's tap.
   with `GET /v1/scam/check/{id}`) with the existing "Report it with Pambi" sheet open, filled from the check. The
   user types the sender's number and confirms; the report's task then fills the Chakshu / cybercrime.gov.in form
   step by step in its chat and stops at Submit for the user to press. The share stops (the app is in front).
+
+## Options on a tap (30 Nov 2026)
+
+- **Not sharing, a tap on the bubble** opens 2–4 large solid options beside it (`BubbleOptions`, icon and short
+  label, at least 56dp tall): **Needs your OK** (first, accent colour, only when a task waits; opens that task's chat
+  in the app), **Help me on this screen** (starts the share and listens, what a tap did before), **Is this a scam?**
+  (starts the share and asks the scam question at once, `LiveStart.ScamCheck`), **Talk to Pambi** (opens a new chat
+  in the app listening, `AppIntents.EXTRA_CHAT_LISTEN`, only if the microphone is already allowed). This replaces
+  "the next tap opens the waiting chat".
+- A touch outside or a tap on the bubble closes them; dragging the bubble closes them. Pambi says nothing; TalkBack
+  hears "Pambi options: …" and reads each button. They fade in (40 ms apart); with "Remove animations" they appear
+  at once (Compose follows the animation scale).
+- Idle cost: the options' window is created when they open and removed when they close.
+- **While sharing** a tap still asks again (unchanged). The long-press menu's first items (Needs your OK, Stop
+  sharing, Conversation) are the same big buttons; the rest stay rows.
 
 ## Manifest (feature/bubble)
 

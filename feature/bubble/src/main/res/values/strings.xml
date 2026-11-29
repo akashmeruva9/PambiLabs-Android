@@ -125,4 +125,10 @@
     <string name="bubble_needs_you_open">Open in Pambi</string>
     <string name="live_report_scam">Report scam</string>
     <string name="live_report_scam_description">Report this scam in the Pambi app. Pambi fills in the form; you press Submit.</string>
+    <!-- A tap on the bubble (not sharing): 2–4 options beside it. -->
+    <string name="bubble_option_help">Help me on this screen</string>
+    <string name="bubble_option_talk">Talk to Pambi</string>
+    <string name="bubble_option_needs_you">Needs your OK</string>
+    <string name="bubble_options_announce">Pambi options: %1$s</string>
+    <string name="bubble_action_options">Show options</string>
 </resources>

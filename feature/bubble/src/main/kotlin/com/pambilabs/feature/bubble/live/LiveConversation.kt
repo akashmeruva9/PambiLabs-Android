@@ -44,6 +44,9 @@ enum class LiveStart {
 
     /** Look at the screen again for the next step (the guide's "Look again"). */
     LookAgain,
+
+    /** Ask at once whether the screen is a scam (the bubble's "Is this a scam?" option). */
+    ScamCheck,
 }
 
 /** Where the live card is in one turn of the conversation. */
@@ -239,6 +242,7 @@ class LiveConversation
             when (then) {
                 LiveStart.Listen -> listen(followUp = false)
                 LiveStart.LookAgain -> ask(ScreenAction.Next, guideAfter = true)
+                LiveStart.ScamCheck -> ask(ScreenAction.ScamCheck)
             }
         }
 

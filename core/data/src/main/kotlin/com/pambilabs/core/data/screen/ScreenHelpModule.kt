@@ -28,4 +28,10 @@ object AppIntents {
      * the check and the "Report it with Pambi" sheet on it; nothing is reported until the user confirms there.
      */
     const val EXTRA_SCAM_REPORT = "com.pambilabs.extra.SCAM_REPORT"
+
+    /**
+     * Extra (boolean) with [EXTRA_OPEN_CHAT]: start listening in the new chat at once (the bubble's "Talk to Pambi").
+     * Only if the microphone is already allowed; otherwise the chat opens as usual and the mic button asks.
+     */
+    const val EXTRA_CHAT_LISTEN = "com.pambilabs.extra.CHAT_LISTEN"
 }

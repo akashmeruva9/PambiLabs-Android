@@ -122,4 +122,10 @@
     <string name="bubble_needs_you_open">Pambi में खोलें</string>
     <string name="live_report_scam">स्कैम की शिकायत करें</string>
     <string name="live_report_scam_description">Pambi ऐप में इस स्कैम की शिकायत करें। फ़ॉर्म Pambi भरेगा, सबमिट आप दबाएँगे।</string>
+    <!-- A tap on the bubble (not sharing): 2–4 options beside it. -->
+    <string name="bubble_option_help">इस स्क्रीन पर मदद करो</string>
+    <string name="bubble_option_talk">Pambi से बात करें</string>
+    <string name="bubble_option_needs_you">आपकी मंज़ूरी चाहिए</string>
+    <string name="bubble_options_announce">Pambi के विकल्प: %1$s</string>
+    <string name="bubble_action_options">विकल्प दिखाएँ</string>
 </resources>

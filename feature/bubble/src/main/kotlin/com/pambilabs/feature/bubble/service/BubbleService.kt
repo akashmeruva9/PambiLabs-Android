@@ -48,6 +48,8 @@ import com.pambilabs.feature.bubble.capture.GuideFreshness
 import com.pambilabs.feature.bubble.capture.PxRect
 import com.pambilabs.feature.bubble.capture.ScreenSettle
 import com.pambilabs.feature.bubble.capture.Screens
+import com.pambilabs.feature.bubble.live.BubbleOption
+import com.pambilabs.feature.bubble.live.BubbleOptions
 import com.pambilabs.feature.bubble.live.LiveCard
 import com.pambilabs.feature.bubble.live.LiveCardActions
 import com.pambilabs.feature.bubble.live.LiveControls
@@ -61,6 +63,7 @@ import com.pambilabs.feature.bubble.live.OverlayComposeView
 import com.pambilabs.feature.bubble.live.PhoneVoice
 import com.pambilabs.feature.bubble.live.ShareActivity
 import com.pambilabs.feature.bubble.live.hasNextAction
+import com.pambilabs.feature.bubble.live.label
 import com.pambilabs.feature.bubble.live.stopNeeded
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
@@ -157,8 +160,12 @@ class BubbleService : Service() {
     /** The chat whose task waits for the user's OK (an approval, a review, a question), or null. */
     private val needsYou = androidx.compose.runtime.mutableStateOf<String?>(null)
 
-    /** The next tap on the bubble (not sharing) opens what waits, once per new wait; later taps share as usual. */
-    private var tapOpensNeedsYou = false
+    /** The options a tap on the bubble opens (not sharing). The window exists only while they are open. */
+    private var options: OverlayComposeView? = null
+    private var optionsParams: WindowManager.LayoutParams? = null
+
+    /** When a touch outside last closed the options: that same touch on the bubble must not open them again. */
+    private var optionsClosedAt = 0L
 
     private fun moodOf(s: LiveUiState): BubbleMood =
         when {
@@ -216,6 +223,7 @@ class BubbleService : Service() {
                 if (guideChanged) {
                     if (o.guide != null) renderGuide() else removeGuide()
                 }
+                if (o.live || o.hidden || o.minimised || o.guide != null) closeOptions()
                 renderBubble()
                 renderCard()
             }
@@ -235,10 +243,7 @@ class BubbleService : Service() {
             val waiting = list.filter { it.status == TaskStatus.NeedsYou }
             val ids = waiting.map { it.id }.toSet()
             val fresh = waiting.firstOrNull { seen?.contains(it.id) == false }
-            val before = needsYou.value
             needsYou.value = waiting.firstOrNull()?.id
-            if (needsYou.value != null && needsYou.value != before) tapOpensNeedsYou = true
-            if (needsYou.value == null) tapOpensNeedsYou = false
             bubble?.needsYou = needsYou.value != null
             // Said only when a wait begins while the bubble is up, and never over Pambi listening or speaking.
             if (fresh != null && !busyWithVoice()) {
@@ -253,10 +258,86 @@ class BubbleService : Service() {
         return liveNow && (s.phase == LivePhase.Listening || s.phase == LivePhase.Looking || s.speaking)
     }
 
+    // --- the options a tap opens (not sharing) ---
+
+    /**
+     * 2–4 large options beside the bubble: Needs your OK (only when a task waits), Help me on this screen, Is this a
+     * scam?, Talk to Pambi. Pambi says nothing; TalkBack reads them. A touch outside or on the bubble closes them.
+     * The window's listener only notices touches outside (ACTION_OUTSIDE); clicks inside reach Compose as usual.
+     */
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
+    private fun openOptions() {
+        if (options != null) return
+        val shown = BubbleOption.shown(needsYou = needsYou.value != null)
+        val host = OverlayComposeView(ui)
+        val params =
+            overlayParams(
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH,
+            )
+        host.view.setOnTouchListener { _, e ->
+            if (e.action == android.view.MotionEvent.ACTION_OUTSIDE) {
+                closeOptions()
+                optionsClosedAt = android.os.SystemClock.uptimeMillis()
+            }
+            false
+        }
+        host.create {
+            PambiTheme {
+                val localized = remember { Screens.localized(ui) }
+                CompositionLocalProvider(
+                    LocalContext provides localized,
+                    LocalConfiguration provides localized.resources.configuration,
+                ) {
+                    BubbleOptions(options = shown, onPick = ::onOption)
+                }
+            }
+        }
+        runCatching { wm.addView(host.view, params) }
+            .onSuccess {
+                options = host
+                optionsParams = params
+                main.removeCallbacks(dockLater)
+                bubble?.undock()
+                placeBeside(host.view, params)
+                val names = shown.joinToString(", ") { getString(it.label()) }
+                host.view.announceForAccessibility(getString(R.string.bubble_options_announce, names))
+            }.onFailure { host.destroy() }
+    }
+
+    private fun closeOptions() {
+        val o = options ?: return
+        runCatching { wm.removeView(o.view) }
+        o.destroy()
+        options = null
+        optionsParams = null
+        scheduleDock()
+    }
+
+    private fun onOption(option: BubbleOption) {
+        closeOptions()
+        when (option) {
+            BubbleOption.NeedsYou -> openNeedsYou()
+            BubbleOption.HelpOnScreen -> openShare(LiveStart.Listen)
+            BubbleOption.ScamCheck -> openShare(LiveStart.ScamCheck)
+            BubbleOption.TalkToPambi -> talkToPambi()
+        }
+    }
+
+    /** "Talk to Pambi": the app opens on a new chat, listening if the microphone is allowed. */
+    private fun talkToPambi() {
+        val launch = packageManager.getLaunchIntentForPackage(packageName) ?: return
+        launch
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            .putExtra(AppIntents.EXTRA_OPEN_CHAT, UUID.randomUUID().toString())
+            .putExtra(AppIntents.EXTRA_CHAT_LISTEN, true)
+        runCatching { startActivity(launch) }
+    }
+
     /** Opens the waiting task's chat in the app, where its review or approval card is. */
     private fun openNeedsYou() {
         val chat = needsYou.value ?: return
-        tapOpensNeedsYou = false
         val launch = packageManager.getLaunchIntentForPackage(packageName) ?: return
         launch
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
@@ -302,6 +383,7 @@ class BubbleService : Service() {
     }
 
     override fun onDestroy() {
+        closeOptions()
         stopWatching()
         removeCard()
         scope.cancel()
@@ -400,15 +482,23 @@ class BubbleService : Service() {
 
                     override fun onTap() {
                         when {
+                            // While sharing a tap asks again, as before.
                             liveNow -> conversation.onBubbleTap()
-                            tapOpensNeedsYou && needsYou.value != null -> openNeedsYou()
-                            else -> openShare(LiveStart.Listen)
+
+                            options != null -> closeOptions()
+
+                            android.os.SystemClock.uptimeMillis() - optionsClosedAt < REOPEN_GUARD_MILLIS -> Unit
+
+                            else -> openOptions()
                         }
                     }
 
                     override fun onLongPress() = if (liveNow) openLiveMenu() else showMenu()
 
-                    override fun onDragStart() = showDismissTarget()
+                    override fun onDragStart() {
+                        closeOptions()
+                        showDismissTarget()
+                    }
 
                     override fun onDrag(
                         dx: Int,
@@ -448,7 +538,8 @@ class BubbleService : Service() {
     }
 
     /** The bubble stays out in full while its card is open beside it. */
-    private val dockLater = Runnable { if (card?.view?.visibility != View.VISIBLE) bubble?.dock() }
+    private val dockLater =
+        Runnable { if (card?.view?.visibility != View.VISIBLE && options == null) bubble?.dock() }
 
     private fun snapToEdge(
         params: WindowManager.LayoutParams,
@@ -1025,6 +1116,13 @@ class BubbleService : Service() {
     private fun placeCard() {
         val v = card ?: return
         val params = cardParams ?: return
+        placeBeside(v.view, params)
+    }
+
+    private fun placeBeside(
+        view: View,
+        params: WindowManager.LayoutParams,
+    ) {
         val b = bubbleParams ?: return
         val screen = Screens.geometry(ui)
         val edge = BubbleLayout.nearestEdge(b.x, b.width, screen.widthPx)
@@ -1033,7 +1131,7 @@ class BubbleService : Service() {
             (if (low) Gravity.BOTTOM else Gravity.TOP) or (if (edge == Edge.Right) Gravity.END else Gravity.START)
         params.x = b.width + dp(CARD_GAP_DP)
         params.y = if (low) (screen.heightPx - b.y - b.height).coerceAtLeast(0) else b.y.coerceAtLeast(0)
-        runCatching { wm.updateViewLayout(v.view, params) }
+        runCatching { wm.updateViewLayout(view, params) }
     }
 
     private fun removeCard() {
@@ -1158,6 +1256,7 @@ class BubbleService : Service() {
         private const val CARD_GAP_DP = 4f
         private const val CARD_MAX_HEIGHT = 0.6f
         private const val WATCH_EVERY_MILLIS = 150L
+        private const val REOPEN_GUARD_MILLIS = 400L
         private val STALE_TOKEN = Any()
 
         /** At most this opaque, so taps pass through to the app underneath (InputManager's limit is 0.8). */

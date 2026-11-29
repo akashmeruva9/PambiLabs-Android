@@ -51,6 +51,9 @@ class MainActivity : AppCompatActivity() {
     /** Words to type into that chat (the bubble's "Do this for me"); the user reads them and sends them. */
     private var chatDraft by mutableStateOf<String?>(null)
 
+    /** The bubble's "Talk to Pambi": the chat opens listening. */
+    private var chatListen by mutableStateOf(false)
+
     /** A scam check to report, from the bubble's "Report scam". */
     private var scamReport by mutableStateOf<String?>(null)
 
@@ -65,6 +68,7 @@ class MainActivity : AppCompatActivity() {
         chatToOpen = intent.getStringExtra(AppIntents.EXTRA_OPEN_CHAT)
         chatDraft = intent.getStringExtra(AppIntents.EXTRA_CHAT_DRAFT)
         scamReport = intent.getStringExtra(AppIntents.EXTRA_SCAM_REPORT)
+        chatListen = intent.getBooleanExtra(AppIntents.EXTRA_CHAT_LISTEN, false)
         // The screen-help bubble comes back if the user left it on (after a restart or an update). Started here,
         // with the app in front, because Android does not let a foreground service start from the background.
         lifecycleScope.launch { bubble.resumeIfEnabled() }
@@ -94,9 +98,11 @@ class MainActivity : AppCompatActivity() {
                                 onLinkHandled = { link = null },
                                 requestedChatId = chatToOpen,
                                 requestedDraft = chatDraft,
+                                requestedListen = chatListen,
                                 onChatOpened = {
                                     chatToOpen = null
                                     chatDraft = null
+                                    chatListen = false
                                 },
                                 requestedScamReport = scamReport,
                                 onScamReportOpened = { scamReport = null },
@@ -116,6 +122,7 @@ class MainActivity : AppCompatActivity() {
         receive(intent)
         intent.getStringExtra(AppIntents.EXTRA_OPEN_CHAT)?.let {
             chatDraft = intent.getStringExtra(AppIntents.EXTRA_CHAT_DRAFT)
+            chatListen = intent.getBooleanExtra(AppIntents.EXTRA_CHAT_LISTEN, false)
             chatToOpen = it
         }
         intent.getStringExtra(AppIntents.EXTRA_SCAM_REPORT)?.let { scamReport = it }

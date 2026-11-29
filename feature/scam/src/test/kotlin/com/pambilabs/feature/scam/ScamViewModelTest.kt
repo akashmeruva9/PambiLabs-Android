@@ -214,7 +214,11 @@ class ScamViewModelTest {
         assertTrue(vm.uiState.value.reportWhenReady)
         vm.onReportOpen(ScamReportPortal.Chakshu, longText)
         assertFalse(vm.uiState.value.reportWhenReady)
-        assertFalse(vm.uiState.value.report!!.canStart, "the user still types the number and confirms")
+        assertFalse(
+            vm.uiState.value.report!!
+                .canStart,
+            "the user still types the number and confirms",
+        )
         coVerify(exactly = 0) { repository.report(any(), any(), any(), any()) }
     }
 

@@ -934,19 +934,29 @@ fun LiveMenu(
         modifier = modifier.widthIn(min = MIN_WIDTH.dp, max = MAX_WIDTH.dp),
     ) {
         Column(Modifier.padding(vertical = 8.dp, horizontal = 12.dp)) {
-            if (needsYou) {
-                MoreRow(BubbleIcons.ShieldCheck, stringResource(R.string.live_needs_you)) {
-                    actions.onCloseMenu()
-                    actions.onOpenNeedsYou()
+            // The first few as the same big buttons a tap on the bubble shows; the rest as rows.
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 8.dp)) {
+                if (needsYou) {
+                    BigOption(
+                        BubbleIcons.ShieldCheck,
+                        stringResource(
+                            R.string.live_needs_you,
+                        ),
+                        accent = true,
+                        onClick = {
+                            actions.onCloseMenu()
+                            actions.onOpenNeedsYou()
+                        },
+                    )
                 }
-            }
-            MoreRow(BubbleIcons.Stop, stringResource(R.string.live_stop_sharing)) {
-                actions.onCloseMenu()
-                actions.onStop()
-            }
-            MoreRow(BubbleIcons.Words, stringResource(R.string.live_conversation)) {
-                actions.onCloseMenu()
-                actions.onOpenConversation()
+                BigOption(BubbleIcons.Stop, stringResource(R.string.live_stop_sharing), onClick = {
+                    actions.onCloseMenu()
+                    actions.onStop()
+                })
+                BigOption(BubbleIcons.Words, stringResource(R.string.live_conversation), onClick = {
+                    actions.onCloseMenu()
+                    actions.onOpenConversation()
+                })
             }
             More(
                 state.copy(

@@ -105,6 +105,7 @@ fun PambiNavHost(
     onLinkHandled: () -> Unit = {},
     requestedChatId: String? = null,
     requestedDraft: String? = null,
+    requestedListen: Boolean = false,
     onChatOpened: () -> Unit = {},
     requestedScamReport: String? = null,
     onScamReportOpened: () -> Unit = {},
@@ -136,13 +137,14 @@ fun PambiNavHost(
     val scope = rememberCoroutineScope()
     // Back closes the menu first; without this it left the app while the menu was open.
     BackHandler(enabled = drawerState.isOpen) { scope.launch { drawerState.close() } }
-    val openChat: (String, String?) -> Unit = { id, prompt ->
-        navController.navigate(ChatDestination(id, prompt)) {
+    val openChatListening: (String, String?, Boolean) -> Unit = { id, prompt, listen ->
+        navController.navigate(ChatDestination(id, prompt, listen)) {
             // One chat on screen at a time, always at the bottom of the stack: the other tabs sit on top of it.
             popUpTo<ChatDestination> { inclusive = true }
             launchSingleTop = true
         }
     }
+    val openChat: (String, String?) -> Unit = { id, prompt -> openChatListening(id, prompt, false) }
 
     // Links and shares wait until the user is past sign-up; then they open the right place.
     val inMainApp = backStackEntry?.destination?.let { d -> ONBOARDING.none { d.hasRoute(it) } } == true
@@ -175,7 +177,7 @@ fun PambiNavHost(
     // A chat opened from outside the main screen: the bubble's "Do this for me" types the request in there.
     LaunchedEffect(requestedChatId, startsOnboarded) {
         if (requestedChatId != null && startsOnboarded && valid(requestedChatId)) {
-            openChat(requestedChatId, requestedDraft)
+            openChatListening(requestedChatId, requestedDraft, requestedListen)
             onChatOpened()
         }
     }
@@ -257,8 +259,9 @@ fun PambiNavHost(
                 modifier = Modifier.padding(innerPadding),
             ) {
                 onboardingGraph(navController)
-                composable<ChatDestination> {
+                composable<ChatDestination> { entry ->
                     ChatRoute(
+                        listenOnOpen = entry.toRoute<ChatDestination>().listen,
                         onMenu = { scope.launch { drawerState.open() } },
                         onNewChat = { openChat(newChatId(), null) },
                         onOpenTask = { navController.navigate(TaskDestination(it)) },
