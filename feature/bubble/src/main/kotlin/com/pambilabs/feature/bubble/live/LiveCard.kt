@@ -935,7 +935,10 @@ fun LiveMenu(
     ) {
         Column(Modifier.padding(vertical = 8.dp, horizontal = 12.dp)) {
             // The first few as the same big buttons a tap on the bubble shows; the rest as rows.
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 8.dp)) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.padding(top = 4.dp, bottom = 10.dp),
+            ) {
                 if (needsYou) {
                     BigOption(
                         BubbleIcons.ShieldCheck,

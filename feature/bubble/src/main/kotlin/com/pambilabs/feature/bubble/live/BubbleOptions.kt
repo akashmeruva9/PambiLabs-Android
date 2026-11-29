@@ -2,18 +2,18 @@ package com.pambilabs.feature.bubble.live
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.pambilabs.feature.bubble.R
 import com.pambilabs.feature.bubble.ui.BubbleIcons
 import com.pambilabs.feature.bubble.ui.MOTION_SHORT
@@ -60,7 +61,7 @@ fun BubbleOption.label(): Int =
     when (this) {
         BubbleOption.NeedsYou -> R.string.bubble_option_needs_you
         BubbleOption.HelpOnScreen -> R.string.bubble_option_help
-        BubbleOption.ScamCheck -> R.string.ask_action_scam
+        BubbleOption.ScamCheck -> R.string.bubble_option_scam
         BubbleOption.TalkToPambi -> R.string.bubble_option_talk
     }
 
@@ -73,17 +74,26 @@ private fun BubbleOption.icon(): ImageVector =
     }
 
 /**
- * The bubble's options, beside it: 2–4 large solid buttons, an icon and a short label each. Pambi says nothing when
- * they open; TalkBack reads each one. They come in with a short fade (instant with "Remove animations", which sets
- * the animation scale Compose follows).
+ * The bubble's options, beside it: 2–4 small solid pills of one width, an icon and a short label each, lined up
+ * against the bubble's side ([towardsEnd] when the bubble is on the right edge). Pambi says nothing when they open;
+ * TalkBack reads each one. They come in with a short fade (instant with "Remove animations", which sets the
+ * animation scale Compose follows).
+ *
+ * The pills look 36dp tall with 6dp between them; each still takes touches over 48dp, because Compose widens a
+ * small clickable's touch area to the minimum target size. The 6dp margin keeps that area inside the window.
  */
 @Composable
 fun BubbleOptions(
     options: List<BubbleOption>,
     onPick: (BubbleOption) -> Unit,
     modifier: Modifier = Modifier,
+    towardsEnd: Boolean = true,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = modifier) {
+    Column(
+        verticalArrangement = Arrangement.spacedBy(OPTION_GAP.dp),
+        horizontalAlignment = if (towardsEnd) Alignment.End else Alignment.Start,
+        modifier = modifier.padding(OPTION_GAP.dp).width(IntrinsicSize.Max),
+    ) {
         options.forEachIndexed { i, option ->
             val shown = remember { Animatable(0f) }
             LaunchedEffect(Unit) { shown.animateTo(1f, tween(MOTION_SHORT, delayMillis = i * STAGGER_MILLIS)) }
@@ -92,15 +102,19 @@ fun BubbleOptions(
                 label = stringResource(option.label()),
                 accent = option == BubbleOption.NeedsYou,
                 onClick = { onPick(option) },
-                modifier = Modifier.graphicsLayer { alpha = shown.value },
+                modifier = Modifier.fillMaxWidth().graphicsLayer { alpha = shown.value },
             )
         }
     }
 }
 
 private const val STAGGER_MILLIS = 40
+private const val OPTION_GAP = 6
 
-/** One large, solid option: an icon in a soft circle and a short label. At least 56dp tall. */
+/**
+ * One small solid option pill: an 18dp icon and a 14sp label, 36dp tall to the eye. Its touch area is 48dp: Compose
+ * widens a small clickable's touch area to the minimum target size, so leave about 6dp free around it.
+ */
 @Composable
 fun BigOption(
     icon: ImageVector,
@@ -111,44 +125,36 @@ fun BigOption(
 ) {
     val scheme = MaterialTheme.colorScheme
     Surface(
-        shape = RoundedCornerShape(28.dp),
+        shape = CircleShape,
         color = if (accent) scheme.primary else scheme.surfaceContainerHigh,
         contentColor = if (accent) scheme.onPrimary else scheme.onSurface,
-        shadowElevation = 8.dp,
+        shadowElevation = 4.dp,
         modifier =
             modifier
-                .widthIn(min = OPTION_MIN_WIDTH.dp, max = OPTION_MAX_WIDTH.dp)
-                .heightIn(min = 56.dp)
-                .clip(RoundedCornerShape(28.dp))
+                .widthIn(max = OPTION_MAX_WIDTH.dp)
+                .heightIn(min = OPTION_HEIGHT.dp)
+                .clip(CircleShape)
                 .clickable(role = Role.Button, onClick = onClick),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(start = 8.dp, end = 20.dp, top = 8.dp, bottom = 8.dp),
+            modifier = Modifier.padding(start = 10.dp, end = 14.dp, top = 6.dp, bottom = 6.dp),
         ) {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier =
-                    Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .background(if (accent) scheme.onPrimary.copy(alpha = 0.18f) else scheme.secondaryContainer),
-            ) {
-                Icon(
-                    icon,
-                    contentDescription = null,
-                    tint = if (accent) scheme.onPrimary else scheme.primary,
-                    modifier = Modifier.size(22.dp),
-                )
-            }
+            Icon(
+                icon,
+                contentDescription = null,
+                tint = if (accent) scheme.onPrimary else scheme.primary,
+                modifier = Modifier.size(18.dp),
+            )
             Text(
                 label,
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(start = 12.dp),
+                style = MaterialTheme.typography.labelLarge.copy(fontSize = 14.sp),
+                maxLines = 2,
+                modifier = Modifier.padding(start = 8.dp),
             )
         }
     }
 }
 
-private const val OPTION_MIN_WIDTH = 200
-private const val OPTION_MAX_WIDTH = 300
+private const val OPTION_HEIGHT = 36
+private const val OPTION_MAX_WIDTH = 240

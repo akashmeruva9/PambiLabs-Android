@@ -146,9 +146,11 @@ signature every 120 ms while the guide watches for the user's tap.
 
 ## Options on a tap (30 Nov 2026)
 
-- **Not sharing, a tap on the bubble** opens 2–4 large solid options beside it (`BubbleOptions`, icon and short
-  label, at least 56dp tall): **Needs your OK** (first, accent colour, only when a task waits; opens that task's chat
-  in the app), **Help me on this screen** (starts the share and listens, what a tap did before), **Is this a scam?**
+- **Not sharing, a tap on the bubble** opens 2–4 small solid pills right beside it, lined up against its side and
+  bottom-aligned with it in the lower half of the screen (`BubbleOptions`: one width, 36dp tall to the eye, 18dp
+  icon, 14sp label, 6dp apart; each still takes touches over 48dp, as Compose widens small clickables to the minimum
+  target and the group keeps a 6dp margin for it). Short labels: **Needs your OK** (first, accent colour, only when a task waits; opens that task's chat
+  in the app), **Help on screen** (starts the share and listens, what a tap did before), **Scam check**
   (starts the share and asks the scam question at once, `LiveStart.ScamCheck`), **Talk to Pambi** (opens a new chat
   in the app listening, `AppIntents.EXTRA_CHAT_LISTEN`, only if the microphone is already allowed). This replaces
   "the next tap opens the waiting chat".
@@ -157,7 +159,7 @@ signature every 120 ms while the guide watches for the user's tap.
   at once (Compose follows the animation scale).
 - Idle cost: the options' window is created when they open and removed when they close.
 - **While sharing** a tap still asks again (unchanged). The long-press menu's first items (Needs your OK, Stop
-  sharing, Conversation) are the same big buttons; the rest stay rows.
+  sharing, Conversation) are the same pills; the rest stay rows.
 
 ## Manifest (feature/bubble)
 

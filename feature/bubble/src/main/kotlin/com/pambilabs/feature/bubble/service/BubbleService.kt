@@ -290,8 +290,16 @@ class BubbleService : Service() {
                     LocalContext provides localized,
                     LocalConfiguration provides localized.resources.configuration,
                 ) {
-                    BubbleOptions(options = shown, onPick = ::onOption)
+                    BubbleOptions(options = shown, onPick = ::onOption, towardsEnd = bubbleOnRight())
                 }
+            }
+        }
+        // Re-placed once measured, so the stack lines up with the bubble's bottom.
+        host.view.addOnLayoutChangeListener { v, _, top, _, bottom, _, oldTop, _, oldBottom ->
+            if (bottom - top !=
+                oldBottom - oldTop
+            ) {
+                optionsParams?.let { placeBeside(v, it, gapDp = 0f, measured = true) }
             }
         }
         runCatching { wm.addView(host.view, params) }
@@ -300,7 +308,7 @@ class BubbleService : Service() {
                 optionsParams = params
                 main.removeCallbacks(dockLater)
                 bubble?.undock()
-                placeBeside(host.view, params)
+                placeBeside(host.view, params, gapDp = 0f, measured = true)
                 val names = shown.joinToString(", ") { getString(it.label()) }
                 host.view.announceForAccessibility(getString(R.string.bubble_options_announce, names))
             }.onFailure { host.destroy() }
@@ -1119,18 +1127,36 @@ class BubbleService : Service() {
         placeBeside(v.view, params)
     }
 
+    private fun bubbleOnRight(): Boolean {
+        val b = bubbleParams ?: return true
+        return BubbleLayout.nearestEdge(b.x, b.width, Screens.geometry(ui).widthPx) == Edge.Right
+    }
+
+    /**
+     * Beside the bubble, on the side away from the edge: top-aligned with it in the top half of the screen,
+     * bottom-aligned with it in the bottom half. With [measured] (the options), once [view] has its height it is
+     * placed from the top like the bubble itself, so the system bars cannot shift it.
+     */
     private fun placeBeside(
         view: View,
         params: WindowManager.LayoutParams,
+        gapDp: Float = CARD_GAP_DP,
+        measured: Boolean = false,
     ) {
         val b = bubbleParams ?: return
         val screen = Screens.geometry(ui)
         val edge = BubbleLayout.nearestEdge(b.x, b.width, screen.widthPx)
         val low = b.y + b.height / 2 > screen.heightPx / 2
-        params.gravity =
-            (if (low) Gravity.BOTTOM else Gravity.TOP) or (if (edge == Edge.Right) Gravity.END else Gravity.START)
-        params.x = b.width + dp(CARD_GAP_DP)
-        params.y = if (low) (screen.heightPx - b.y - b.height).coerceAtLeast(0) else b.y.coerceAtLeast(0)
+        val side = if (edge == Edge.Right) Gravity.END else Gravity.START
+        params.x = b.width + dp(gapDp)
+        if (measured && view.height > 0) {
+            // From the top, like the bubble itself: the bottom of the stack meets the bubble's bottom when low.
+            params.gravity = Gravity.TOP or side
+            params.y = (if (low) b.y + b.height - view.height else b.y).coerceAtLeast(0)
+        } else {
+            params.gravity = (if (low) Gravity.BOTTOM else Gravity.TOP) or side
+            params.y = if (low) (screen.heightPx - b.y - b.height).coerceAtLeast(0) else b.y.coerceAtLeast(0)
+        }
         runCatching { wm.updateViewLayout(view, params) }
     }
 
