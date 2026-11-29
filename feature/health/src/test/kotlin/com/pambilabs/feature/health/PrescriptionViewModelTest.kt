@@ -319,11 +319,26 @@ class PrescriptionViewModelTest {
             coEvery { repository.prescription("rx-1") } returns rx(confirmedAt = Instant.EPOCH)
             val vm = vm()
 
-            vm.onOrder("Reorder the medicines on my prescription rx-1")
+            val text = "Reorder the medicines from my prescription of 12 Nov 2026 (Pantocid 40 mg)"
+            vm.onOrder(text)
             runCurrent()
 
             val effect = vm.uiState.value.effect as RxEffect.OpenChat
-            coVerify(exactly = 1) { chat.send(effect.chatId, "Reorder the medicines on my prescription rx-1") }
+            coVerify(exactly = 1) { chat.send(effect.chatId, text) }
+        }
+
+    @Test
+    fun `the order message names the reorderable medicines with strength and never the id`() =
+        runTest(dispatcher) {
+            val noStrength = clear.copy(n = 4, medicine = "Cremaffin", strength = null)
+            coEvery { repository.prescription("rx-1") } returns
+                rx(lines = listOf(clear, restricted, noStrength), confirmedAt = Instant.EPOCH)
+            val vm = vm()
+
+            val medicines = vm.uiState.value.orderMedicines
+
+            assertEquals("Pantocid 40 mg, Cremaffin", medicines)
+            assertFalse(medicines.contains("rx-1"))
         }
 
     @Test

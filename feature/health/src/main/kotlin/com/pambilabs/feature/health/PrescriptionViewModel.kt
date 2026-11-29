@@ -86,6 +86,13 @@ data class PrescriptionUiState(
 ) {
     val canReorder: Boolean get() = lines.any { it.reorder == Reorder.Ok }
 
+    /** The medicines Pambi may reorder, with strength, for the order message: "Pantocid 40 mg, Dolo 650 mg". */
+    val orderMedicines: String
+        get() =
+            lines
+                .filter { it.reorder == Reorder.Ok && it.medicine.isNotBlank() }
+                .joinToString(", ") { "${it.medicine.trim()} ${it.strength.trim()}".trim() }
+
     val canConfirm: Boolean get() = lines.isNotEmpty() && lines.size <= HealthLimits.MAX_LINES && !saving
 }
 
@@ -336,7 +343,8 @@ class PrescriptionViewModel
         /**
          * Sends the reorder request as an ordinary chat message in a new chat, then opens it. Pambi stops at the
          * pharmacy's final page for the user to check and pay; nothing is bought here. [text] is the localised
-         * message, with this prescription's id in it.
+         * message: the prescription's date and its medicines (see
+         * [PrescriptionUiState.orderMedicines]), never the internal id; the backend finds the prescription itself.
          */
         fun onOrder(text: String) {
             val current = state.value

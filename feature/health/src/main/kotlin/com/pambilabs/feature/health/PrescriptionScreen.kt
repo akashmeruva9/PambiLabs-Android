@@ -106,7 +106,14 @@ fun PrescriptionRoute(
         }
         viewModel.onEffectHandled()
     }
-    val orderText = stringResource(R.string.health_order_message, state.id)
+    // A human message: the date and the medicines, never the internal id. The backend finds the prescription itself.
+    val orderDate = state.date?.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
+    val orderText =
+        if (orderDate == null) {
+            stringResource(R.string.health_order_message_undated, state.orderMedicines)
+        } else {
+            stringResource(R.string.health_order_message, orderDate, state.orderMedicines)
+        }
     PrescriptionScreen(
         state = state,
         actions =

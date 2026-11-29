@@ -169,7 +169,10 @@
     <string name="health_order">Order these medicines</string>
     <string name="health_order_note">Pambi compares pharmacies for the exact same medicines and stops before payment so you can check.</string>
     <string name="health_order_none">Pambi can\'t reorder any of these medicines.</string>
-    <string name="health_order_message">Reorder the medicines on my prescription %1$s, exactly the same ones, and attach the prescription.</string>
+    <!-- Sent to Pambi as a chat message. %1$s is the prescription's date, %2$s the medicines with strength, e.g. "Pantocid 40 mg, Dolo 650 mg". -->
+    <string name="health_order_message">Reorder the medicines from my prescription of %1$s (%2$s), exactly the same ones, and attach the prescription.</string>
+    <!-- As health_order_message when the prescription has no date. %1$s is the medicines with strength. -->
+    <string name="health_order_message_undated">Reorder the medicines from my prescription (%1$s), exactly the same ones, and attach the prescription.</string>
     <string name="health_delete_rx">Delete this prescription</string>
     <string name="health_delete_title">Delete this prescription?</string>
     <string name="health_delete_body">Pambi deletes what it read and the reminders made from it. The photo stays in Files until you delete it there.</string>
