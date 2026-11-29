@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The chat is translated in parts; these are the composer's ＋ menu and voice mode. -->
+<resources>
+    <string name="chat_options">అడగడానికి మరిన్ని మార్గాలు</string>
+    <string name="chat_options_title">Pambiని అడగడానికి మరిన్ని మార్గాలు</string>
+    <string name="chat_voice_mode">వాయిస్ మోడ్: చేతులు వాడకుండా Pambiతో మాట్లాడండి</string>
+    <string name="chat_option_voice">వాయిస్ మోడ్</string>
+    <string name="chat_option_voice_hint">మాట్లాడండి, వినండి, చేతులు వాడకుండా</string>
+    <string name="chat_option_photo">ప్రిస్క్రిప్షన్ ఫోటో</string>
+    <string name="chat_option_photo_hint">Pambi దాన్ని చదివి మీ మందుల రిమైండర్లు పెడుతుంది</string>
+    <string name="chat_option_scam">ఇది మోసమా?</string>
+    <string name="chat_option_scam_hint">మెసేజ్, లింక్ లేదా కాల్‌ను తనిఖీ చేయండి</string>
+    <string name="chat_option_complaint">ప్రభుత్వ ఫిర్యాదు</string>
+    <string name="chat_option_complaint_hint">Pambi ఫారం నింపుతుంది; మీరు చూసి సమర్పిస్తారు</string>
+    <string name="chat_option_complaint_draft">నేను ప్రభుత్వానికి ఫిర్యాదు చేయాలి. ఏమి జరిగిందో నన్ను అడుగు.</string>
+    <string name="chat_option_screen_help">స్క్రీన్ సహాయ బబుల్</string>
+    <string name="chat_option_screen_help_hint">Pambi ఏ యాప్ స్క్రీన్‌పైనైనా సహాయం చేస్తుంది</string>
+    <string name="voice_mode_title">వాయిస్ మోడ్</string>
+    <string name="voice_mode_listening">వింటున్నాను… ఇప్పుడు మాట్లాడండి</string>
+    <string name="voice_mode_sending">పంపుతోంది…</string>
+    <string name="voice_mode_thinking">Pambi ఆలోచిస్తోంది…</string>
+    <string name="voice_mode_speaking">Pambi మాట్లాడుతోంది</string>
+    <string name="voice_mode_waiting_for_you">మీ కోసం వేచి ఉంది</string>
+    <string name="voice_mode_paused">మాట్లాడటానికి \"మాట్లాడు\" నొక్కండి</string>
+    <string name="voice_mode_nothing_heard">నాకు ఏమీ వినిపించలేదు.</string>
+    <string name="voice_mode_slow_reply">Pambiకి కొంచెం ఎక్కువ సమయం పడుతోంది. సమాధానం చాట్‌లో కనిపిస్తుంది.</string>
+    <string name="voice_mode_you_said">మీరు అన్నది</string>
+    <string name="voice_mode_pambi_said">Pambi</string>
+    <string name="voice_mode_needs_you">ఏదైనా జరగడానికి ముందు Pambiకి మీ అనుమతి కావాలి. వాయిస్ మోడ్ అనుమతి ఇవ్వలేదు: సమీక్ష తెరిచి మీరే నిర్ణయించండి.</string>
+    <string name="voice_mode_needs_you_spoken">Pambiకి మీ అనుమతి కావాలి. తనిఖీ చేయడానికి స్క్రీన్‌పై సమీక్ష తెరవండి.</string>
+    <string name="voice_mode_open_review">సమీక్ష తెరవండి</string>
+    <string name="voice_mode_stop">ఆపండి</string>
+    <string name="voice_mode_talk">మాట్లాడు</string>
+    <string name="voice_mode_end">ముగించు</string>
+</resources>

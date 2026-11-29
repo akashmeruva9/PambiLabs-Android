@@ -19,13 +19,16 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -56,6 +59,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -70,6 +74,8 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pambilabs.core.data.chat.GovReceipt
 import com.pambilabs.core.data.chat.LinkKind
@@ -81,6 +87,8 @@ import com.pambilabs.feature.chat.activity.ActivityPhase
 import com.pambilabs.feature.chat.activity.TaskActivity
 import com.pambilabs.feature.chat.activity.stepText
 import com.pambilabs.feature.chat.browser.SecurePageDialog
+import com.pambilabs.feature.chat.voice.VoiceModeDialog
+import com.pambilabs.feature.chat.voice.VoiceModeViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -92,7 +100,11 @@ fun ChatRoute(
     modifier: Modifier = Modifier,
     onOpenReview: (taskId: String) -> Unit = {},
     listenOnOpen: Boolean = false,
+    onOpenHealthCamera: (() -> Unit)? = null,
+    onCheckScam: (() -> Unit)? = null,
+    onOpenScreenHelp: (() -> Unit)? = null,
     viewModel: ChatViewModel = hiltViewModel(),
+    voiceMode: VoiceModeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -107,9 +119,18 @@ fun ChatRoute(
         if (granted) viewModel.onMicTapped()
     }
     var explainMic by remember { mutableStateOf(false) }
+    // The microphone is asked for either to record one message or to open voice mode.
+    var micForVoiceMode by remember { mutableStateOf(false) }
+    val voiceState by voiceMode.uiState.collectAsStateWithLifecycle()
+    val locale = LocalConfiguration.current.locales[0]
+    val needsYouLine = stringResource(R.string.voice_mode_needs_you_spoken)
     val askForMic =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            if (granted) viewModel.onMicTapped() else viewModel.onPermissionDenied()
+            when {
+                !granted -> viewModel.onPermissionDenied()
+                micForVoiceMode -> voiceMode.onOpen(locale, needsYouLine)
+                else -> viewModel.onMicTapped()
+            }
         }
     if (explainMic) {
         // Asked only now, when the user wants to speak, and with the reason (project rule: just-in-time).
@@ -196,16 +217,97 @@ fun ChatRoute(
             onClose = viewModel::onSecurePageClosed,
         )
     }
+
+    fun micGranted() =
+        ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+            PackageManager.PERMISSION_GRANTED
+
+    fun openVoiceMode() {
+        withLocation {
+            if (micGranted()) {
+                voiceMode.onOpen(locale, needsYouLine)
+            } else {
+                micForVoiceMode = true
+                explainMic = true
+            }
+        }
+    }
+    // Voice mode never runs behind another screen: leaving the app or the chat ends it.
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { voiceMode.onEnd() }
+    if (voiceState.isOpen) {
+        VoiceModeDialog(
+            state = voiceState,
+            onTalk = voiceMode::onTalk,
+            onStop = voiceMode::onStop,
+            onEnd = voiceMode::onEnd,
+            // Opens the review only; the user decides there with their own tap. A merchant-app link stays on its
+            // card in the chat, where the user opens it.
+            onOpenReview = { link ->
+                voiceMode.onEnd()
+                when (link?.kind) {
+                    LinkKind.Review -> onOpenReview(link.url.removePrefix(REVIEW_SCHEME))
+                    LinkKind.SecurePage -> viewModel.onOpenSecurePage(link.url)
+                    else -> Unit
+                }
+            },
+        )
+    }
+    val complaintDraft = stringResource(R.string.chat_option_complaint_draft)
+    val options =
+        buildList {
+            add(
+                ComposerOption(R.string.chat_option_voice, R.string.chat_option_voice_hint, R.drawable.ic_waveform) {
+                    openVoiceMode()
+                },
+            )
+            onOpenHealthCamera?.let {
+                add(
+                    ComposerOption(
+                        R.string.chat_option_photo,
+                        R.string.chat_option_photo_hint,
+                        R.drawable.ic_camera,
+                        it,
+                    ),
+                )
+            }
+            onCheckScam?.let {
+                add(ComposerOption(R.string.chat_option_scam, R.string.chat_option_scam_hint, R.drawable.ic_shield, it))
+            }
+            // Typed in for the user to read and send; nothing is sent by the tap.
+            add(
+                ComposerOption(
+                    R.string.chat_option_complaint,
+                    R.string.chat_option_complaint_hint,
+                    R.drawable.ic_complaint,
+                ) {
+                    viewModel.onInputChanged(complaintDraft)
+                },
+            )
+            onOpenScreenHelp?.let {
+                add(
+                    ComposerOption(
+                        R.string.chat_option_screen_help,
+                        R.string.chat_option_screen_help_hint,
+                        R.drawable.ic_screen_help,
+                        it,
+                    ),
+                )
+            }
+        }
     ChatScreen(
         state = state,
         onMic = {
             withLocation {
-                val granted =
-                    ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
-                        PackageManager.PERMISSION_GRANTED
-                if (granted) viewModel.onMicTapped() else explainMic = true
+                if (micGranted()) {
+                    viewModel.onMicTapped()
+                } else {
+                    micForVoiceMode = false
+                    explainMic = true
+                }
             }
         },
+        options = options,
+        onVoiceMode = ::openVoiceMode,
         onStopRecording = viewModel::onStopRecording,
         onCancelRecording = viewModel::onCancelRecording,
         onInputChanged = viewModel::onInputChanged,
@@ -257,13 +359,22 @@ internal fun ChatScreen(
     onStopTask: (taskId: String) -> Unit = {},
     onWatchLive: (taskId: String) -> Unit = {},
     onWeeklyCheck: (GovReceipt) -> Unit = {},
+    options: List<ComposerOption> = emptyList(),
+    onVoiceMode: (() -> Unit)? = null,
     clock: () -> Long = System::currentTimeMillis,
 ) {
     Column(modifier = modifier.fillMaxSize()) {
         Header(onMenu = onMenu, onNewChat = onNewChat)
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             if (state.items.isEmpty()) {
-                EmptyState(onSuggestion = onSuggestion, modifier = Modifier.fillMaxSize())
+                // With the keyboard up or something typed, the ideas step aside so nothing hides behind the composer.
+                @OptIn(ExperimentalLayoutApi::class)
+                val typing = WindowInsets.isImeVisible || state.input.isNotBlank()
+                EmptyState(
+                    onSuggestion = onSuggestion,
+                    showSuggestions = !typing,
+                    modifier = Modifier.fillMaxSize(),
+                )
             } else {
                 Conversation(
                     state = state,
@@ -295,9 +406,24 @@ internal fun ChatScreen(
         }
         VoiceNoticeText(state.notice)
         when (val voice = state.voice) {
-            VoiceState.Idle -> Composer(state, onInputChanged, onSend, onMic)
-            is VoiceState.Recording -> RecordingBar(voice.seconds, onStopRecording, onCancelRecording)
-            VoiceState.Sending -> SendingBar()
+            VoiceState.Idle -> {
+                Composer(
+                    state,
+                    onInputChanged,
+                    onSend,
+                    onMic,
+                    options = options,
+                    onVoiceMode = onVoiceMode,
+                )
+            }
+
+            is VoiceState.Recording -> {
+                RecordingBar(voice.seconds, onStopRecording, onCancelRecording)
+            }
+
+            VoiceState.Sending -> {
+                SendingBar()
+            }
         }
     }
 }
@@ -479,6 +605,7 @@ private val Suggestions =
 private fun EmptyState(
     onSuggestion: (String) -> Unit,
     modifier: Modifier = Modifier,
+    showSuggestions: Boolean = true,
 ) {
     // Scrolls, so nothing is cut off at a large font size or with the keyboard open.
     val twoColumns = LocalDensity.current.fontScale < LARGE_FONT
@@ -501,6 +628,7 @@ private fun EmptyState(
             textAlign = TextAlign.Center,
             modifier = Modifier.widthIn(max = 360.dp),
         )
+        if (!showSuggestions) return@Column
         Text(
             text = stringResource(R.string.chat_suggest_title),
             style = MaterialTheme.typography.labelLarge,

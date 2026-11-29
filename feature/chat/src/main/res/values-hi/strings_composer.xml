@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The chat is translated in parts; these are the composer's ＋ menu and voice mode. -->
+<resources>
+    <string name="chat_options">पूछने के और तरीके</string>
+    <string name="chat_options_title">Pambi से पूछने के और तरीके</string>
+    <string name="chat_voice_mode">वॉइस मोड: बिना हाथ लगाए Pambi से बात करें</string>
+    <string name="chat_option_voice">वॉइस मोड</string>
+    <string name="chat_option_voice_hint">बोलें और सुनें, बिना हाथ लगाए</string>
+    <string name="chat_option_photo">पर्चे की फ़ोटो</string>
+    <string name="chat_option_photo_hint">Pambi इसे पढ़कर दवा के रिमाइंडर लगाता है</string>
+    <string name="chat_option_scam">क्या यह धोखा है?</string>
+    <string name="chat_option_scam_hint">कोई मैसेज, लिंक या कॉल जाँचें</string>
+    <string name="chat_option_complaint">सरकारी शिकायत</string>
+    <string name="chat_option_complaint_hint">Pambi फ़ॉर्म भरता है; आप जाँचकर जमा करते हैं</string>
+    <string name="chat_option_complaint_draft">मुझे सरकार से शिकायत करनी है। मुझसे पूछो कि क्या हुआ।</string>
+    <string name="chat_option_screen_help">स्क्रीन मदद बबल</string>
+    <string name="chat_option_screen_help_hint">Pambi किसी भी ऐप की स्क्रीन पर मदद करता है</string>
+    <string name="voice_mode_title">वॉइस मोड</string>
+    <string name="voice_mode_listening">सुन रहा हूँ… अब बोलिए</string>
+    <string name="voice_mode_sending">भेजा जा रहा है…</string>
+    <string name="voice_mode_thinking">Pambi सोच रहा है…</string>
+    <string name="voice_mode_speaking">Pambi बोल रहा है</string>
+    <string name="voice_mode_waiting_for_you">आपका इंतज़ार है</string>
+    <string name="voice_mode_paused">बोलने के लिए \"बोलें\" दबाएँ</string>
+    <string name="voice_mode_nothing_heard">मुझे कुछ सुनाई नहीं दिया।</string>
+    <string name="voice_mode_slow_reply">Pambi को थोड़ा और समय लग रहा है। जवाब चैट में दिखेगा।</string>
+    <string name="voice_mode_you_said">आपने कहा</string>
+    <string name="voice_mode_pambi_said">Pambi</string>
+    <string name="voice_mode_needs_you">कुछ भी होने से पहले Pambi को आपकी मंज़ूरी चाहिए। वॉइस मोड मंज़ूरी नहीं दे सकता: समीक्षा खोलें और खुद तय करें।</string>
+    <string name="voice_mode_needs_you_spoken">Pambi को आपकी मंज़ूरी चाहिए। जाँचने के लिए स्क्रीन पर समीक्षा खोलें।</string>
+    <string name="voice_mode_open_review">समीक्षा खोलें</string>
+    <string name="voice_mode_stop">रोकें</string>
+    <string name="voice_mode_talk">बोलें</string>
+    <string name="voice_mode_end">बंद करें</string>
+</resources>

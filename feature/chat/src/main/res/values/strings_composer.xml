@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The composer's ＋ menu and voice mode (hands-free conversation). -->
+<resources>
+    <string name="chat_options">More ways to ask</string>
+    <string name="chat_options_title">More ways to ask Pambi</string>
+    <string name="chat_voice_mode">Voice mode: talk with Pambi, hands-free</string>
+    <string name="chat_option_voice">Voice mode</string>
+    <string name="chat_option_voice_hint">Talk and listen, hands-free</string>
+    <string name="chat_option_photo">Photo of a prescription</string>
+    <string name="chat_option_photo_hint">Pambi reads it and sets your medicine reminders</string>
+    <string name="chat_option_scam">Is this a scam?</string>
+    <string name="chat_option_scam_hint">Check a message, link or call</string>
+    <string name="chat_option_complaint">Government complaint</string>
+    <string name="chat_option_complaint_hint">Pambi fills the form; you check it and submit</string>
+    <string name="chat_option_complaint_draft">I want to file a complaint with the government. Ask me what happened.</string>
+    <string name="chat_option_screen_help">Screen help bubble</string>
+    <string name="chat_option_screen_help_hint">Pambi helps on any app\'s screen</string>
+    <string name="voice_mode_title">Voice mode</string>
+    <string name="voice_mode_listening">Listening… speak now</string>
+    <string name="voice_mode_sending">Sending…</string>
+    <string name="voice_mode_thinking">Pambi is thinking…</string>
+    <string name="voice_mode_speaking">Pambi is speaking</string>
+    <string name="voice_mode_waiting_for_you">Waiting for you</string>
+    <string name="voice_mode_paused">Tap Talk to speak</string>
+    <string name="voice_mode_nothing_heard">I didn\'t hear anything.</string>
+    <string name="voice_mode_slow_reply">Pambi is taking longer. The answer will show in the chat.</string>
+    <string name="voice_mode_you_said">You said</string>
+    <string name="voice_mode_pambi_said">Pambi</string>
+    <string name="voice_mode_needs_you">Pambi needs your OK before anything happens. Voice mode can\'t approve it: open the review and decide yourself.</string>
+    <string name="voice_mode_needs_you_spoken">Pambi needs your OK. Open the review on the screen to check it.</string>
+    <string name="voice_mode_open_review">Open the review</string>
+    <string name="voice_mode_stop">Stop</string>
+    <string name="voice_mode_talk">Talk</string>
+    <string name="voice_mode_end">End</string>
+</resources>
