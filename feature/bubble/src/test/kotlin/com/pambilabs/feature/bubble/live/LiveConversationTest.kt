@@ -132,10 +132,42 @@ class LiveConversationTest {
         coEvery { screens.audio(any()) } returns ScreenResult.Success(AnswerAudio(byteArrayOf(7), "audio/mpeg"))
     }
 
-    private val prefs = mockk<BubblePrefs>(relaxed = true) { every { showWords } returns flowOf(false) }
+    private var storedWords = false
+    private val prefs = mockk<BubblePrefs>(relaxed = true) { every { showWords } answers { flowOf(storedWords) } }
+
+    /** The phone's own voice: records what it was asked to say; [works] false = no voice for the language. */
+    private val voice =
+        object : PhoneVoice {
+            val said = mutableListOf<String>()
+            val problems = mutableListOf<LiveProblem>()
+            var works = true
+
+            override suspend fun say(
+                text: String,
+                language: String?,
+            ): Boolean {
+                said += text
+                return works
+            }
+
+            override suspend fun sayProblem(
+                problem: LiveProblem,
+                language: String?,
+            ): Boolean {
+                problems += problem
+                return works
+            }
+
+            override suspend fun sayLine(
+                line: Int,
+                language: String?,
+            ): Boolean = works
+
+            override fun stop() = Unit
+        }
 
     private fun live() =
-        LiveConversation(screens, recorder, player, bus, locale, system, prefs).also { it.clock = { now } }
+        LiveConversation(screens, recorder, player, bus, locale, system, prefs, voice).also { it.clock = { now } }
 
     /** Speaks for [millis] (loud), then goes quiet. */
     private fun speak(millis: Long) = repeat((millis / 100).toInt()) { levels.addLast(9_000) }
@@ -234,6 +266,21 @@ class LiveConversationTest {
             assertEquals(LivePhase.Problem, live.state.value.phase)
             assertEquals(LiveProblem.Secure, live.state.value.problem)
             assertTrue(questions.isEmpty())
+            assertEquals(listOf(LiveProblem.Secure), voice.problems, "a problem is said, not shown")
+            assertEquals(false, live.state.value.voiceFailed)
+        }
+
+    @Test
+    fun `a problem shows as words only when the phone cannot say it either`() =
+        runTest(dispatcher) {
+            answers()
+            voice.works = false
+            bus.grabber = { CaptureOutcome.Failed }
+            val live = live()
+            live.onQuick(ScreenAction.Explain)
+            idle()
+            assertEquals(LiveProblem.CaptureFailed, live.state.value.problem)
+            assertTrue(live.state.value.voiceFailed)
         }
 
     @Test
@@ -380,15 +427,78 @@ class LiveConversationTest {
         }
 
     @Test
-    fun `when no voice comes the words show instead`() =
+    fun `when no voice of Pambi's comes the phone says the answer, and words show only if that fails too`() =
         runTest(dispatcher) {
+            talkOnly = true
             answers()
             coEvery { screens.audio(any()) } returns ScreenResult.Failure(ScreenError.Network)
             val live = live()
             live.onQuick(ScreenAction.Explain)
             runCurrent()
-            assertTrue(live.state.value.voiceFailed)
+            assertEquals(listOf("Settings में Display खोलिए।"), voice.said)
+            assertEquals(false, live.state.value.voiceFailed, "voice only: no words on screen")
             assertEquals(false, live.state.value.canReplay)
+            voice.works = false
+            live.onStopVoice()
+            live.onQuick(ScreenAction.Explain)
+            runCurrent()
+            assertTrue(live.state.value.voiceFailed)
+        }
+
+    @Test
+    fun `Stop while listening sends nothing, and Stop while speaking does not listen again`() =
+        runTest(dispatcher) {
+            talkOnly = true
+            answers()
+            val live = live()
+            live.begin(LiveStart.Listen)
+            runCurrent()
+            speak(1_000)
+            live.onStopVoice()
+            advanceTimeBy(5_000)
+            runCurrent()
+            assertTrue(questions.isEmpty(), "nothing was sent")
+            assertEquals(LivePhase.Ready, live.state.value.phase)
+            verify { recorder.cancel() }
+
+            val playing = CompletableDeferred<Unit>()
+            coEvery { player.play(any(), any()) } coAnswers { playing.await() }
+            live.onQuick(ScreenAction.Explain)
+            runCurrent()
+            assertTrue(live.state.value.speaking)
+            live.onStopVoice()
+            runCurrent()
+            advanceTimeBy(LiveConversation.FOLLOW_UP_WAIT_MILLIS + 1_000)
+            runCurrent()
+            assertEquals(false, live.state.value.speaking)
+            assertEquals(LivePhase.Answer, live.state.value.phase, "stopped: Pambi does not listen by itself")
+            verify(exactly = 1) { recorder.start() }
+        }
+
+    @Test
+    fun `the conversation is kept for this share only`() =
+        runTest(dispatcher) {
+            talkOnly = true
+            answers()
+            val live = live()
+            live.begin(LiveStart.Listen)
+            speak(1_500)
+            runCurrent()
+            advanceTimeBy(1_500 + SilenceDetector.SILENCE_MILLIS + 300)
+            runCurrent()
+            live.onStopVoice()
+            live.onQuick(ScreenAction.Translate)
+            runCurrent()
+            val turns = live.state.value.turns
+            assertEquals(2, turns.size)
+            assertEquals("dark mode kaise karun", turns[0].heard)
+            assertEquals("Settings में Display खोलिए।", turns[0].answer)
+            assertEquals(ScreenAction.Translate, turns[1].action)
+            live.end()
+            assertTrue(
+                live.state.value.turns
+                    .isEmpty(),
+            )
         }
 
     @Test
@@ -415,7 +525,7 @@ class LiveConversationTest {
         }
 
     @Test
-    fun `starting to listen warms the server up, and words can be turned on and are kept`() =
+    fun `starting to listen warms the server up, and words are for one share only`() =
         runTest(dispatcher) {
             answers()
             val live = live()
@@ -425,7 +535,19 @@ class LiveConversationTest {
             live.onToggleWords()
             runCurrent()
             assertTrue(live.state.value.showWords)
-            coVerify { prefs.setShowWords(true) }
+            coVerify(exactly = 0) { prefs.setShowWords(true) }
+            live.end()
+            assertEquals(false, live.state.value.showWords, "the next share is voice only again")
+        }
+
+    @Test
+    fun `words an older version kept on are cleared, so the bubble is voice only`() =
+        runTest(dispatcher) {
+            storedWords = true
+            val live = live()
+            runCurrent()
+            coVerify { prefs.setShowWords(false) }
+            assertEquals(false, live.state.value.showWords)
         }
 
     @Test

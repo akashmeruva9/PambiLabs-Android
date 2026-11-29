@@ -131,4 +131,9 @@ class BubbleController
 internal abstract class BubbleModule {
     @Binds
     abstract fun bindSystem(impl: AndroidBubbleSystem): BubbleSystem
+
+    @Binds
+    abstract fun bindPhoneVoice(
+        impl: com.pambilabs.feature.bubble.live.AndroidPhoneVoice,
+    ): com.pambilabs.feature.bubble.live.PhoneVoice
 }

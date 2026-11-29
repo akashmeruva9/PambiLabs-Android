@@ -95,6 +95,14 @@ data class LiveCardActions(
     val onOpenApp: (OpenApp) -> Unit = {},
     val onCloseMenu: () -> Unit = {},
     val onMinimise: () -> Unit = {},
+    /** The Stop beside the bubble: stop listening, looking or speaking (the share goes on). */
+    val onStopVoice: () -> Unit = {},
+    val onOpenConversation: () -> Unit = {},
+    val onCloseConversation: () -> Unit = {},
+    /** Opens, in the app, what waits for the user's OK. The OK itself is given there, never here (rules §1A). */
+    val onOpenNeedsYou: () -> Unit = {},
+    /** Opens the app's "Report it with Pambi" on this scam check; the user confirms the report there. */
+    val onReportScam: (String) -> Unit = {},
 )
 
 /**
@@ -138,7 +146,7 @@ fun LiveCard(
                 ) { phase ->
                     when (phase) {
                         LivePhase.Ready -> Ready(actions)
-                        LivePhase.Listening -> Listening(state, words)
+                        LivePhase.Listening -> Listening(state, words, actions)
                         LivePhase.Looking -> Looking(state.action)
                         LivePhase.Answer -> state.answer?.let { Answer(state, it, actions, words) }
                         LivePhase.Problem -> Problem(state.problem ?: LiveProblem.Unknown, actions)
@@ -281,6 +289,7 @@ private fun Ready(actions: LiveCardActions) {
 private fun Listening(
     state: LiveUiState,
     words: Boolean,
+    actions: LiveCardActions,
 ) {
     Column(Modifier.padding(top = 4.dp)) {
         val answer = state.answer
@@ -298,8 +307,15 @@ private fun Listening(
             LevelBars(state.level)
             Statement(
                 if (state.followUp) R.string.live_follow_up else R.string.live_listening,
-                Modifier.padding(start = 12.dp),
+                Modifier.weight(1f).padding(start = 12.dp),
             )
+            FilledTonalIconButton(onClick = actions.onStopVoice, modifier = Modifier.size(48.dp)) {
+                Icon(
+                    BubbleIcons.Stop,
+                    contentDescription = stringResource(R.string.live_stop_listening),
+                    modifier = Modifier.size(20.dp),
+                )
+            }
         }
     }
 }
@@ -572,21 +588,7 @@ private fun Problem(
     problem: LiveProblem,
     actions: LiveCardActions,
 ) {
-    val words =
-        when (problem) {
-            LiveProblem.Network -> R.string.ask_error_network
-            LiveProblem.NotHeard -> R.string.ask_error_not_heard
-            LiveProblem.TooLarge -> R.string.ask_error_too_large
-            LiveProblem.RateLimited -> R.string.ask_error_rate
-            LiveProblem.ConsentNeeded -> R.string.ask_error_consent
-            LiveProblem.SignedOut -> R.string.ask_error_signed_out
-            LiveProblem.Unavailable -> R.string.ask_error_unavailable
-            LiveProblem.MicBusy -> R.string.live_error_mic_busy
-            LiveProblem.MicOff -> R.string.live_error_mic_off
-            LiveProblem.Secure -> R.string.live_error_secure
-            LiveProblem.CaptureFailed -> R.string.live_error_capture
-            LiveProblem.Unknown -> R.string.ask_error_unknown
-        }
+    val words = problemWords(problem)
     val retry =
         problem in
             setOf(
@@ -627,6 +629,24 @@ private fun Problem(
     }
 }
 
+/** What went wrong and what to do, as one plain sentence (shown, or said by the phone's voice). */
+@StringRes
+fun problemWords(problem: LiveProblem): Int =
+    when (problem) {
+        LiveProblem.Network -> R.string.ask_error_network
+        LiveProblem.NotHeard -> R.string.ask_error_not_heard
+        LiveProblem.TooLarge -> R.string.ask_error_too_large
+        LiveProblem.RateLimited -> R.string.ask_error_rate
+        LiveProblem.ConsentNeeded -> R.string.ask_error_consent
+        LiveProblem.SignedOut -> R.string.ask_error_signed_out
+        LiveProblem.Unavailable -> R.string.ask_error_unavailable
+        LiveProblem.MicBusy -> R.string.live_error_mic_busy
+        LiveProblem.MicOff -> R.string.live_error_mic_off
+        LiveProblem.Secure -> R.string.live_error_secure
+        LiveProblem.CaptureFailed -> R.string.live_error_capture
+        LiveProblem.Unknown -> R.string.ask_error_unknown
+    }
+
 // --- what to do next ---
 
 /**
@@ -645,6 +665,19 @@ private fun NextAction(
             ?.takeIf { it.verdict == ScamVerdict.LikelyScam }
             ?.actions
             ?.firstOrNull { it.kind == ScamActionKind.Call && it.target != null }
+    val report = reportableCheck(state)
+    if (report != null && call != null) {
+        // A likely scam: both ways out, one under the other (Call 1930 dials only; Report opens the app's report).
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = modifier) {
+            NextAction(state.copy(answer = answer.copy(scam = answer.scam?.copy(checkId = null))), actions)
+            ReportScamButton(report, actions)
+        }
+        return
+    }
+    if (report != null) {
+        ReportScamButton(report, actions, modifier)
+        return
+    }
     when {
         call != null -> {
             val c = toneColors(Tone.Danger)
@@ -699,7 +732,170 @@ fun hasNextAction(state: LiveUiState): Boolean {
             it.kind ==
                 ScamActionKind.Call
         }
-    return call == true || answer.openApp != null
+    return call == true || answer.openApp != null || reportableCheck(state) != null
+}
+
+/**
+ * The scam check this answer can be reported from: a real check (not a first look) that saw signs of a scam. The
+ * report itself is started and confirmed in the app, never from the bubble.
+ */
+fun reportableCheck(state: LiveUiState): String? {
+    val scam = state.answer?.takeIf { state.phase == LivePhase.Answer }?.scam ?: return null
+    if (!scam.available || scam.verdict == ScamVerdict.NoSigns) return null
+    return scam.checkId?.takeIf { it.isNotBlank() }
+}
+
+@Composable
+private fun ReportScamButton(
+    checkId: String,
+    actions: LiveCardActions,
+    modifier: Modifier = Modifier,
+) {
+    val described = stringResource(R.string.live_report_scam_description)
+    Button(
+        onClick = { actions.onReportScam(checkId) },
+        shape = CircleShape,
+        contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
+        modifier = modifier.heightIn(min = 48.dp).semantics { contentDescription = described },
+    ) {
+        Icon(BubbleIcons.Shield, contentDescription = null, modifier = Modifier.size(18.dp))
+        Text(stringResource(R.string.live_report_scam), modifier = Modifier.padding(start = 8.dp), maxLines = 1)
+    }
+}
+
+/** Pambi is busy with its voice: listening, looking at the screen, or speaking. The Stop beside the bubble shows. */
+fun stopNeeded(state: LiveUiState): Boolean =
+    state.phase == LivePhase.Listening || state.phase == LivePhase.Looking || state.speaking
+
+/**
+ * What sits beside the bubble while the screen is shared and words are off: the Stop control while Pambi listens,
+ * looks or speaks, and, for a few seconds after an answer, its one next thing. No words about the answer.
+ */
+@Composable
+fun LiveControls(
+    state: LiveUiState,
+    actions: LiveCardActions,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.Top,
+        modifier = modifier,
+    ) {
+        // The Stop always fits: the chip takes what room is left.
+        if (state.chip && hasNextAction(state)) LiveChip(state, actions, Modifier.weight(1f, fill = false))
+        if (stopNeeded(state)) LiveStopButton(state, actions)
+    }
+}
+
+/** One big Stop, an icon only, always within reach while Pambi listens, looks or speaks. */
+@Composable
+fun LiveStopButton(
+    state: LiveUiState,
+    actions: LiveCardActions,
+    modifier: Modifier = Modifier,
+) {
+    val label =
+        stringResource(
+            when {
+                state.phase == LivePhase.Listening -> R.string.live_stop_listening
+                state.phase == LivePhase.Looking -> R.string.live_stop_looking
+                else -> R.string.ask_stop_speaking
+            },
+        )
+    Surface(
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.inverseSurface,
+        contentColor = MaterialTheme.colorScheme.inverseOnSurface,
+        shadowElevation = 8.dp,
+        modifier =
+            modifier
+                .size(STOP_SIZE.dp)
+                .clip(CircleShape)
+                .clickable(role = Role.Button, onClick = actions.onStopVoice)
+                .semantics { contentDescription = label },
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(BubbleIcons.Stop, contentDescription = null, modifier = Modifier.size(24.dp))
+        }
+    }
+}
+
+private const val STOP_SIZE = 52
+
+/**
+ * This share's conversation, opened from the bubble's menu: what the user asked and what Pambi answered, oldest
+ * first. Shown only when asked for; it goes when the share ends.
+ */
+@Composable
+fun LiveTranscript(
+    state: LiveUiState,
+    actions: LiveCardActions,
+    modifier: Modifier = Modifier,
+    maxHeight: Dp = Dp.Unspecified,
+) {
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shadowElevation = 8.dp,
+        modifier = modifier.widthIn(min = MIN_WIDTH.dp, max = MAX_WIDTH.dp).heightIn(max = maxHeight),
+    ) {
+        Column(Modifier.padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    stringResource(R.string.live_conversation),
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f).semantics { heading() },
+                )
+                IconButton(onClick = actions.onCloseConversation, modifier = Modifier.size(48.dp)) {
+                    Icon(
+                        BubbleIcons.Close,
+                        contentDescription = stringResource(R.string.live_conversation_close),
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+            Column(Modifier.padding(end = 12.dp).verticalScroll(rememberScrollState())) {
+                if (state.turns.isEmpty()) {
+                    Text(
+                        stringResource(R.string.live_conversation_empty),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                state.turns.forEach { turn ->
+                    TurnLine(stringResource(R.string.live_conversation_you), turn.heard ?: actionLabel(turn.action))
+                    TurnLine(stringResource(R.string.live_conversation_pambi), turn.answer, pambi = true)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun actionLabel(action: ScreenAction): String =
+    stringResource(
+        when (action) {
+            ScreenAction.Translate -> R.string.ask_action_translate
+            ScreenAction.ScamCheck -> R.string.ask_action_scam
+            else -> R.string.ask_action_explain
+        },
+    )
+
+@Composable
+private fun TurnLine(
+    who: String,
+    words: String,
+    pambi: Boolean = false,
+) {
+    Column(Modifier.padding(top = 8.dp).semantics(mergeDescendants = true) {}) {
+        Text(
+            who,
+            style = MaterialTheme.typography.labelLarge,
+            color = if (pambi) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(words, style = MaterialTheme.typography.bodyLarge)
+    }
 }
 
 /**
@@ -714,10 +910,10 @@ fun LiveChip(
     modifier: Modifier = Modifier,
 ) {
     Surface(
-        shape = CircleShape,
+        shape = RoundedCornerShape(28.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         shadowElevation = 8.dp,
-        modifier = modifier,
+        modifier = modifier.widthIn(max = MAX_WIDTH.dp),
     ) {
         NextAction(state, actions, Modifier.padding(4.dp))
     }
@@ -729,6 +925,7 @@ fun LiveMenu(
     state: LiveUiState,
     actions: LiveCardActions,
     modifier: Modifier = Modifier,
+    needsYou: Boolean = false,
 ) {
     Surface(
         shape = RoundedCornerShape(24.dp),
@@ -737,9 +934,19 @@ fun LiveMenu(
         modifier = modifier.widthIn(min = MIN_WIDTH.dp, max = MAX_WIDTH.dp),
     ) {
         Column(Modifier.padding(vertical = 8.dp, horizontal = 12.dp)) {
+            if (needsYou) {
+                MoreRow(BubbleIcons.ShieldCheck, stringResource(R.string.live_needs_you)) {
+                    actions.onCloseMenu()
+                    actions.onOpenNeedsYou()
+                }
+            }
             MoreRow(BubbleIcons.Stop, stringResource(R.string.live_stop_sharing)) {
                 actions.onCloseMenu()
                 actions.onStop()
+            }
+            MoreRow(BubbleIcons.Words, stringResource(R.string.live_conversation)) {
+                actions.onCloseMenu()
+                actions.onOpenConversation()
             }
             More(
                 state.copy(
@@ -799,6 +1006,12 @@ private fun More(
                     actions.onScamAction(a)
                 }
             }
+        reportableCheck(state)?.let { id ->
+            MoreRow(BubbleIcons.Shield, stringResource(R.string.live_report_scam)) {
+                close()
+                actions.onReportScam(id)
+            }
+        }
         if (answer?.suggestedGoal?.isNotBlank() == true) {
             MoreRow(BubbleIcons.Sparkle, stringResource(R.string.ask_action_do)) {
                 close()

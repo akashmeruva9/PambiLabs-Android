@@ -29,6 +29,8 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.pambilabs.core.data.chat.ChatRepository
+import com.pambilabs.core.data.chat.TaskStatus
 import com.pambilabs.core.data.screen.AppIntents
 import com.pambilabs.core.data.screen.GuideGesture
 import com.pambilabs.core.data.screen.OpenApp
@@ -48,15 +50,18 @@ import com.pambilabs.feature.bubble.capture.ScreenSettle
 import com.pambilabs.feature.bubble.capture.Screens
 import com.pambilabs.feature.bubble.live.LiveCard
 import com.pambilabs.feature.bubble.live.LiveCardActions
-import com.pambilabs.feature.bubble.live.LiveChip
+import com.pambilabs.feature.bubble.live.LiveControls
 import com.pambilabs.feature.bubble.live.LiveConversation
 import com.pambilabs.feature.bubble.live.LiveMenu
 import com.pambilabs.feature.bubble.live.LivePhase
 import com.pambilabs.feature.bubble.live.LiveStart
+import com.pambilabs.feature.bubble.live.LiveTranscript
 import com.pambilabs.feature.bubble.live.LiveUiState
 import com.pambilabs.feature.bubble.live.OverlayComposeView
+import com.pambilabs.feature.bubble.live.PhoneVoice
 import com.pambilabs.feature.bubble.live.ShareActivity
 import com.pambilabs.feature.bubble.live.hasNextAction
+import com.pambilabs.feature.bubble.live.stopNeeded
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -88,6 +93,10 @@ class BubbleService : Service() {
     @Inject lateinit var screens: ScreenHelpRepository
 
     @Inject lateinit var conversation: LiveConversation
+
+    @Inject lateinit var chats: ChatRepository
+
+    @Inject lateinit var voice: PhoneVoice
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val main = Handler(Looper.getMainLooper())
@@ -142,6 +151,15 @@ class BubbleService : Service() {
     /** The long-press menu while sharing (Compose state: the overlay redraws itself). */
     private val liveMenu = androidx.compose.runtime.mutableStateOf(false)
 
+    /** This share's conversation, opened from the menu; never shown by itself. */
+    private val liveTranscript = androidx.compose.runtime.mutableStateOf(false)
+
+    /** The chat whose task waits for the user's OK (an approval, a review, a question), or null. */
+    private val needsYou = androidx.compose.runtime.mutableStateOf<String?>(null)
+
+    /** The next tap on the bubble (not sharing) opens what waits, once per new wait; later taps share as usual. */
+    private var tapOpensNeedsYou = false
+
     private fun moodOf(s: LiveUiState): BubbleMood =
         when {
             !liveNow -> BubbleMood.Idle
@@ -151,12 +169,17 @@ class BubbleService : Service() {
             else -> BubbleMood.Idle
         }
 
-    /** Words on screen only when asked for, for TalkBack, when the voice failed, or for a problem. */
+    /**
+     * Voice only by default. Words on screen only when the user chose "Show words" for this share, for TalkBack, or
+     * when neither Pambi's voice nor the phone's could say the answer or the problem.
+     */
     private fun wordsNeeded(s: LiveUiState): Boolean =
         s.showWords ||
-            s.phase == LivePhase.Problem ||
-            (s.phase == LivePhase.Answer && s.voiceFailed) ||
-            getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled == true
+            (s.voiceFailed && (s.phase == LivePhase.Answer || s.phase == LivePhase.Problem)) ||
+            screenReaderOn()
+
+    private fun screenReaderOn(): Boolean =
+        getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled == true
 
     private var capturingNow = false
 
@@ -198,6 +221,59 @@ class BubbleService : Service() {
             }
         }
         scope.launch { bus.capturing.collect { setCapturing(it) } }
+        scope.launch { watchNeedsYou() }
+    }
+
+    /**
+     * A task waits for the user (an approval, a review, a question): the bubble gets a badge and Pambi says "I need
+     * your OK". The bubble only takes the user to the app; the OK itself is given there (rules §1A). Fed from what
+     * the app already keeps on the phone; no extra network calls.
+     */
+    private suspend fun watchNeedsYou() {
+        var seen: Set<String>? = null
+        chats.chats().collect { list ->
+            val waiting = list.filter { it.status == TaskStatus.NeedsYou }
+            val ids = waiting.map { it.id }.toSet()
+            val fresh = waiting.firstOrNull { seen?.contains(it.id) == false }
+            val before = needsYou.value
+            needsYou.value = waiting.firstOrNull()?.id
+            if (needsYou.value != null && needsYou.value != before) tapOpensNeedsYou = true
+            if (needsYou.value == null) tapOpensNeedsYou = false
+            bubble?.needsYou = needsYou.value != null
+            // Said only when a wait begins while the bubble is up, and never over Pambi listening or speaking.
+            if (fresh != null && !busyWithVoice()) {
+                voice.sayLine(R.string.bubble_needs_you_say, null)
+            }
+            seen = ids
+        }
+    }
+
+    private fun busyWithVoice(): Boolean {
+        val s = conversation.state.value
+        return liveNow && (s.phase == LivePhase.Listening || s.phase == LivePhase.Looking || s.speaking)
+    }
+
+    /** Opens the waiting task's chat in the app, where its review or approval card is. */
+    private fun openNeedsYou() {
+        val chat = needsYou.value ?: return
+        tapOpensNeedsYou = false
+        val launch = packageManager.getLaunchIntentForPackage(packageName) ?: return
+        launch
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            .putExtra(AppIntents.EXTRA_OPEN_CHAT, chat)
+        runCatching { startActivity(launch) }
+        // Pambi's own app is in front now (its review screens hide themselves anyway).
+        if (liveNow) bus.stopSharing()
+    }
+
+    /** "Report scam": the app opens this check with its report sheet; the user confirms the report there. */
+    private fun reportScam(checkId: String) {
+        val launch = packageManager.getLaunchIntentForPackage(packageName) ?: return
+        launch
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            .putExtra(AppIntents.EXTRA_SCAM_REPORT, checkId)
+        runCatching { startActivity(launch) }
+        bus.stopSharing()
     }
 
     override fun onStartCommand(
@@ -323,7 +399,11 @@ class BubbleService : Service() {
                     override fun onTouchStart() = main.removeCallbacks(dockLater)
 
                     override fun onTap() {
-                        if (liveNow) conversation.onBubbleTap() else openShare(LiveStart.Listen)
+                        when {
+                            liveNow -> conversation.onBubbleTap()
+                            tapOpensNeedsYou && needsYou.value != null -> openNeedsYou()
+                            else -> openShare(LiveStart.Listen)
+                        }
                     }
 
                     override fun onLongPress() = if (liveNow) openLiveMenu() else showMenu()
@@ -356,6 +436,7 @@ class BubbleService : Service() {
         runCatching { wm.addView(view, params) }.onSuccess {
             bubble = view
             bubbleParams = params
+            view.needsYou = needsYou.value != null
             scheduleDock()
         }
     }
@@ -635,11 +716,9 @@ class BubbleService : Service() {
         p.counter.visibility = View.VISIBLE
         pillOutside = null
         p.text.text = words
-        // Voice first: Pambi says the step. Its words show only when the user turned words on, TalkBack is on, the
-        // step has no voice of Pambi's, or it is the "look again" line.
-        val wordsOn =
-            stale || step.audio == null || conversation.state.value.showWords ||
-                getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled == true
+        // Voice only: Pambi says the step (its own voice, else the phone's). Its words show only when the user chose
+        // "Show words" for this share, or TalkBack is on.
+        val wordsOn = conversation.state.value.showWords || screenReaderOn()
         p.text.visibility = if (wordsOn) View.VISIBLE else View.GONE
         p.youPress.text = getString(R.string.ask_you_press)
         p.youPress.visibility = if (step.finalAction && !stale) View.VISIBLE else View.GONE
@@ -822,6 +901,16 @@ class BubbleService : Service() {
         renderCard()
     }
 
+    private fun openConversation() {
+        liveTranscript.value = true
+        renderCard()
+    }
+
+    private fun closeConversation() {
+        liveTranscript.value = false
+        renderCard()
+    }
+
     /** The app language the card was drawn in; a change redraws it in the new one. */
     private var cardTags = ""
 
@@ -835,7 +924,10 @@ class BubbleService : Service() {
             removeCard()
         }
         val s = lastState
-        val content = liveMenu.value || (cardOpen && (wordsNeeded(s) || (s.chip && hasNextAction(s))))
+        if (!liveNow) liveTranscript.value = false
+        val content =
+            liveMenu.value || liveTranscript.value ||
+                (cardOpen && (wordsNeeded(s) || (s.chip && hasNextAction(s)) || stopNeeded(s)))
         val show =
             liveNow && content && guide == null && !menuOpen && !confirmingOff && !hiddenNow && !minimisedNow
         if (!show) {
@@ -862,7 +954,10 @@ class BubbleService : Service() {
             )
         host.view.setOnTouchListener { _, e ->
             // A touch anywhere else closes the menu; the touch still reaches the app below.
-            if (e.action == android.view.MotionEvent.ACTION_OUTSIDE && liveMenu.value) closeLiveMenu()
+            if (e.action == android.view.MotionEvent.ACTION_OUTSIDE) {
+                if (liveMenu.value) closeLiveMenu()
+                if (liveTranscript.value) closeConversation()
+            }
             false
         }
         val maxHeight = Screens.geometry(ui).heightPx * CARD_MAX_HEIGHT / resources.displayMetrics.density
@@ -875,9 +970,21 @@ class BubbleService : Service() {
                     LocalConfiguration provides localized.resources.configuration,
                 ) {
                     when {
-                        liveMenu.value -> LiveMenu(state = state, actions = cardActions)
-                        wordsNeeded(state) -> LiveCard(state = state, actions = cardActions, maxHeight = maxHeight.dp)
-                        else -> LiveChip(state = state, actions = cardActions)
+                        liveMenu.value -> {
+                            LiveMenu(state = state, actions = cardActions, needsYou = needsYou.value != null)
+                        }
+
+                        liveTranscript.value -> {
+                            LiveTranscript(state = state, actions = cardActions, maxHeight = maxHeight.dp)
+                        }
+
+                        wordsNeeded(state) -> {
+                            LiveCard(state = state, actions = cardActions, maxHeight = maxHeight.dp)
+                        }
+
+                        else -> {
+                            LiveControls(state = state, actions = cardActions)
+                        }
                     }
                 }
             }
@@ -906,6 +1013,11 @@ class BubbleService : Service() {
             onOpenApp = ::openApp,
             onCloseMenu = ::closeLiveMenu,
             onMinimise = { bus.minimise(true) },
+            onStopVoice = conversation::onStopVoice,
+            onOpenConversation = ::openConversation,
+            onCloseConversation = ::closeConversation,
+            onOpenNeedsYou = ::openNeedsYou,
+            onReportScam = ::reportScam,
         )
     }
 

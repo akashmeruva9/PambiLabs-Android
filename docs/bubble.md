@@ -49,8 +49,8 @@ withdraws the `screen_help` consent** (`POST /v1/me/consents/withdraw`), so turn
 5. **Voice first.** The answer is spoken, not shown: its pieces (`answer.audio_parts`) are fetched all at once and
    played in order, so the first sentence starts as soon as it is ready. The card shows only a speaking wave with
    stop/replay, the scam verdict word when there is one, and **at most one** next step: **Call 1930** (dial only) when
-   a scam is likely, else **Show me** when there are steps. The words show only with More → "Show words too" (kept),
-   with TalkBack on, or when no voice came. Then Pambi listens once more for a follow-up ("Anything else?"); nothing
+   a scam is likely, else **Show me** when there are steps. The words show only with "Show words" (this share only),
+   with TalkBack on, or when neither Pambi's voice nor the phone's could say it (see "Voice only", below). Then Pambi listens once more for a follow-up ("Anything else?"); nothing
    said within 10 s → it stops listening. The header has the live dot, **More** (⋯) and **Stop**. More opens, inside
    the card, Explain, Translate, Is this a scam?, Report (scam answers), Do this for me, Show words, and Hide this
    card (the share goes on). Every surface is solid (no see-through backgrounds); tints are mixed onto the card colour.
@@ -97,8 +97,7 @@ signature every 120 ms while the guide watches for the user's tap.
   that breathes with the voice while listening, a turning arc while looking, a soft wave while speaking; still
   when "Remove animations" is on) and TalkBack hears each change. The only other things on screen are the pointer
   during a guide and, for 8 seconds after an answer, one solid chip with its next thing: Call 1930 on a likely
-  scam, or "Open WhatsApp" when the next step is in another app. Words show only with "Show words", TalkBack, a
-  failed voice, or a problem.
+  scam, or "Open WhatsApp" when the next step is in another app. (Superseded on 30 Nov: see "Voice only".)
 - **Long-press while sharing** opens the menu: Stop sharing, Explain, Translate, Is this a scam?, Do this for
   me, Show words, Hide bubble, Close menu (a touch outside closes it too). Turn off is in the notification.
 - **Goal, plan, point.** What the user says is a goal; the server returns the whole plan. When step 1 is on this
@@ -111,6 +110,39 @@ signature every 120 ms while the guide watches for the user's tap.
   sent; a transcript that is a filler is dropped by the server; a "not heard" never shows an error.
 - **Language.** The bubble's words follow the language picked inside Pambi even when it changes while sharing.
 - **Diagnosis.** `adb logcat -s PambiLive` shows when the system ended a share and how long after the last picture.
+
+## Voice only (30 Nov 2026)
+
+- **Why text still showed after 29 Nov.** "Show words" was stored on the phone (`bubble_show_words` in DataStore). An
+  earlier tap on the old card's "Show words too" had left it on, so every turn drew the full card with words. It is
+  now **for one share only** (off again when the share ends), and a stored `true` from an older version is cleared
+  when the app starts.
+- **Nothing to read by default.** A problem (no connection, the microphone is off, the app hides its screen…) is
+  **said** in the phone's voice (`PhoneVoice`, Android TTS, in the app's language), not shown. An answer whose
+  audio could not be fetched is said by the phone's voice too. Words show only with "Show words", TalkBack, or when
+  the phone's voice also fails (no voice for the language). Guide steps: the pill shows the counter and buttons;
+  the step's words only with "Show words" or TalkBack.
+- **Stop.** While Pambi listens, looks or speaks, one round **Stop** icon (52dp, solid) sits beside the bubble
+  (`LiveStopButton`). It stops listening (nothing is sent), drops the question being looked at, or stops speaking
+  (and Pambi does not listen again by itself). The share goes on; a tap on the bubble asks again. TalkBack hears
+  "Stop listening" / "Stop, don't answer" / "Stop speaking".
+- **Waiting longer.** End of speech is ~1.8 s of quiet (was 0.8 s); the follow-up listen waits 10 s (was 6 s). The
+  cough and TV filters are unchanged.
+- **Conversation.** Long-press → **Conversation** opens this share's turns (what the user said, what Pambi
+  answered; a menu action shows as its name). Never shown by itself; a touch outside or × closes it; it is kept in
+  memory only and goes when the share ends (at most 30 turns).
+- **Needs your OK.** When a task in the app waits for the user (an approval, a review, a question:
+  `TaskStatus.NeedsYou`, from what the app already keeps on the phone, no extra calls), the bubble gets a small
+  badge and Pambi says "I need your OK" once (not over its own listening or speaking). The next tap on the bubble
+  (not sharing) opens that task's chat in the app, where its review or approval card is; later taps share as
+  usual. While sharing, the long-press menu has "Needs your OK: open in the app" at the top. **The bubble never
+  approves:** the OK is given in the app with the usual explicit action and biometric (rules §1A).
+- **Report scam.** A scam verdict from a real check (`scam.check_id`, not a first look, not "no signs") offers
+  **Report scam** beside the bubble (under Call 1930 on a likely scam; it stays until the next question) and in the
+  menu. It opens the app on that check (`AppIntents.EXTRA_SCAM_REPORT` → `ScamReportDestination`, which loads it
+  with `GET /v1/scam/check/{id}`) with the existing "Report it with Pambi" sheet open, filled from the check. The
+  user types the sender's number and confirms; the report's task then fills the Chakshu / cybercrime.gov.in form
+  step by step in its chat and stops at Submit for the user to press. The share stops (the app is in front).
 
 ## Manifest (feature/bubble)
 
@@ -155,6 +187,8 @@ signature every 120 ms while the guide watches for the user's tap.
 
 ## Tests
 
+- Unit (30 Nov additions): `LiveConversationTest` covers Stop, the phone-voice fallback, problems said not shown,
+  words for one share only and the conversation; `ScamViewModelTest` the bubble's Report scam.
 - Unit: `FrameMathTest` (box mapping incl. rotation, cutout/overlay origin, resize; staleness; downscale; black-frame
   detection), `LiveConversationTest`, `SilenceDetectorTest`, `ScreenSettleTest`, `BubbleSettingsViewModelTest`; `core/data` `OkHttpScreenApiTest` (multipart, parsing,
   unknown values, allow-listed scam actions, error codes).
@@ -186,3 +220,11 @@ signature every 120 ms while the guide watches for the user's tap.
 12. Long-press → Minimise: a slim tab stays on the edge; tap it: the bubble comes back. The card's "–" hides only the card.
     Leave the bubble alone for 3 s: it docks half past the edge at 70%; touch it: it comes back.
 13. Kill the app from recents with the bubble on, reopen the app: the bubble comes back.
+14. Voice only: share and ask; no words appear, only the bubble's rings and a round Stop beside it. Tap Stop while
+    it speaks: it stops and does not listen again. Long-press → Show words: words show for this share only.
+15. Pause ~1 s mid-question: Pambi keeps listening. Long-press → Conversation: the turns so far.
+16. Is this a scam? on a fake KYC SMS → "Report scam" beside the bubble → the app opens the check with the report
+    sheet filled; nothing is sent until you confirm; the task stops at the portal's Submit. Never press Submit in a
+    test.
+17. With a task waiting for approval: the bubble shows a badge and says "I need your OK"; a tap opens that chat;
+    approving still needs the app's own button and biometric.

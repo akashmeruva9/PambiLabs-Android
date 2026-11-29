@@ -270,11 +270,78 @@ class BubbleScreenshotTest {
                 LiveMenu(
                     state = answered,
                     actions = LiveCardActions(),
+                    needsYou = true,
                     modifier = Modifier.align(Alignment.TopEnd).padding(top = 150.dp, end = 60.dp),
                 )
             }
         }
         capture("live_menu_dark")
+    }
+
+    /** Voice only: beside the bubble just the Stop while Pambi speaks, and a scam verdict's ways out. */
+    @Test fun live_controls_scam_dark() {
+        RuntimeEnvironment.setQualifiers("+hi")
+        val reportable =
+            scamAnswer.copy(scam = scamAnswer.scam?.copy(checkId = "scm-1"))
+        themed(true, LayoutDirection.Ltr) {
+            Box(Modifier.fillMaxSize()) {
+                FakeBillApp()
+                com.pambilabs.feature.bubble.live.LiveControls(
+                    state =
+                        LiveUiState(phase = LivePhase.Answer, answer = reportable, speaking = true, chip = true),
+                    actions = LiveCardActions(),
+                    modifier = Modifier.align(Alignment.TopEnd).padding(top = 152.dp, end = 60.dp),
+                )
+            }
+        }
+        capture("live_controls_scam_dark")
+    }
+
+    /** Listening: only the Stop beside the bubble (the bubble itself breathes with the voice). */
+    @Test fun live_controls_listening_light() {
+        themed(false, LayoutDirection.Ltr) {
+            Box(Modifier.fillMaxSize()) {
+                FakeBillApp()
+                com.pambilabs.feature.bubble.live.LiveControls(
+                    state = LiveUiState(phase = LivePhase.Listening, level = 0.5f),
+                    actions = LiveCardActions(),
+                    modifier = Modifier.align(Alignment.TopEnd).padding(top = 152.dp, end = 60.dp),
+                )
+            }
+        }
+        capture("live_controls_listening_light")
+    }
+
+    /** "Conversation" from the menu: this share's turns, only when asked for. */
+    @Test fun live_conversation_dark() {
+        RuntimeEnvironment.setQualifiers("+hi")
+        themed(true, LayoutDirection.Ltr) {
+            Box(Modifier.fillMaxSize()) {
+                FakeBillApp()
+                com.pambilabs.feature.bubble.live.LiveTranscript(
+                    state =
+                        answered.copy(
+                            turns =
+                                listOf(
+                                    com.pambilabs.feature.bubble.live.LiveTurn(
+                                        "यह बिल कैसे भरूँ?",
+                                        ScreenAction.Ask,
+                                        billAnswer.text,
+                                    ),
+                                    com.pambilabs.feature.bubble.live.LiveTurn(
+                                        null,
+                                        ScreenAction.ScamCheck,
+                                        "कोई साफ़ निशान नहीं दिखा।",
+                                    ),
+                                ),
+                        ),
+                    actions = LiveCardActions(),
+                    maxHeight = 520.dp,
+                    modifier = Modifier.align(Alignment.TopEnd).padding(top = 150.dp, end = 60.dp),
+                )
+            }
+        }
+        capture("live_conversation_dark")
     }
 
     @Test fun live_scam_light() {

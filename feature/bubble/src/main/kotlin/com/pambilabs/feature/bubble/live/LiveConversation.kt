@@ -30,6 +30,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.UUID
@@ -84,6 +85,15 @@ enum class LiveProblem {
     Unknown,
 }
 
+/** One turn of this share's conversation, for "Conversation" in the bubble's menu (shown only when asked). */
+data class LiveTurn(
+    /** What the user said, as the server heard it; null for a menu action ([action]). */
+    val heard: String?,
+    val action: ScreenAction,
+    /** Pambi's answer, as words. */
+    val answer: String,
+)
+
 data class LiveUiState(
     val phase: LivePhase = LivePhase.Ready,
     /** What the turn is about, for "Looking at your screen…" / "Checking for signs of a scam…". */
@@ -100,10 +110,18 @@ data class LiveUiState(
     val open: Boolean = true,
     /** The answer shows in full (it shows three lines until tapped). */
     val expanded: Boolean = false,
-    /** The user asked for the answers as words too. Pambi speaks them; words are off by default. */
+    /**
+     * The user asked for the answers as words too, for this share only. Pambi speaks them; words are off by default
+     * and come back off with every new share, so a tap long ago never leaves text on screen.
+     */
     val showWords: Boolean = false,
-    /** The answer could not be spoken (no voice came): its words show instead. */
+    /**
+     * The answer or problem could not be said at all: neither Pambi's voice nor the phone's own voice could say it.
+     * Only then do its words show (as well as with [showWords] or TalkBack).
+     */
     val voiceFailed: Boolean = false,
+    /** This share's turns, oldest first. Shown only when the user opens "Conversation". */
+    val turns: List<LiveTurn> = emptyList(),
     /** For a few seconds after an answer, its one next thing (Show me, Open WhatsApp, Call 1930) shows by the bubble. */
     val chip: Boolean = false,
 )
@@ -129,6 +147,7 @@ class LiveConversation
         private val locale: LocaleManager,
         private val system: BubbleSystem,
         private val prefs: BubblePrefs,
+        private val voice: PhoneVoice,
     ) {
         internal var clock: () -> Long = System::currentTimeMillis
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -156,20 +175,16 @@ class LiveConversation
         private val language: String? get() = locale.currentLanguage()?.backendCode()
 
         init {
-            scope.launch {
-                prefs.showWords.collect { on ->
-                    showWords = on
-                    _state.update { it.copy(showWords = on) }
-                }
-            }
+            // "Show words" used to be kept on the phone, so one tap long ago left text on screen for good. It is now
+            // for one share only: clear what an older version kept.
+            scope.launch { if (prefs.showWords.first()) prefs.setShowWords(false) }
         }
 
-        /** "Show words" / "Hide words" in the card's menu. Kept on the phone. */
+        /** "Show words" / "Voice only" in the bubble's menu. For this share only. */
         fun onToggleWords() {
             val on = !showWords
             showWords = on
             _state.update { it.copy(showWords = on) }
-            scope.launch { prefs.setShowWords(on) }
         }
 
         /**
@@ -261,7 +276,31 @@ class LiveConversation
         fun onStopSpeaking() {
             speakingJob?.cancel()
             player.stop()
+            voice.stop()
             _state.update { it.copy(speaking = false) }
+        }
+
+        /**
+         * The Stop button beside the bubble: Pambi stops whatever it is doing with its voice. Listening ends and
+         * nothing is sent; speaking stops and Pambi does not listen again by itself; a question being looked at is
+         * dropped. The share goes on: a tap on the bubble asks again.
+         */
+        fun onStopVoice() {
+            when (_state.value.phase) {
+                LivePhase.Listening -> {
+                    cancelListening()
+                }
+
+                LivePhase.Looking -> {
+                    asking?.cancel()
+                    asking = null
+                    quiet()
+                }
+
+                else -> {
+                    onStopSpeaking()
+                }
+            }
         }
 
         fun onToggleExpanded() = _state.update { it.copy(expanded = !it.expanded) }
@@ -323,6 +362,8 @@ class LiveConversation
         fun end() {
             val id = bus.liveSession(clock())
             reset()
+            showWords = false
+            _state.update { it.copy(showWords = false) }
             bus.forgetSession()
             bus.showGuide(null)
             if (id != null) scope.launch { screens.endSession(id) }
@@ -334,6 +375,7 @@ class LiveConversation
             speakingJob?.cancel()
             recorder.cancel()
             player.stop()
+            voice.stop()
             picture = null
             clips = emptyList()
             stepClips.clear()
@@ -347,11 +389,11 @@ class LiveConversation
             if (asking?.isActive == true) return
             onStopSpeaking()
             if (!system.micAllowed()) {
-                _state.update { it.copy(phase = LivePhase.Problem, problem = LiveProblem.MicOff) }
+                problem(LiveProblem.MicOff)
                 return
             }
             if (!recorder.start()) {
-                _state.update { it.copy(phase = LivePhase.Problem, problem = LiveProblem.MicBusy) }
+                problem(LiveProblem.MicBusy)
                 return
             }
             val wasAnswer = _state.value.phase == LivePhase.Answer
@@ -543,9 +585,10 @@ class LiveConversation
                     phase = LivePhase.Answer,
                     answer = answer,
                     canReplay = answer.audioParts.isNotEmpty(),
-                    voiceFailed = answer.audioParts.isEmpty(),
+                    voiceFailed = false,
                     expanded = false,
                     problem = null,
+                    turns = (it.turns + turnOf(answer)).takeLast(MAX_TURNS),
                 )
             }
             showChip()
@@ -567,6 +610,9 @@ class LiveConversation
         private fun showChip() {
             chipJob?.cancel()
             _state.update { it.copy(chip = true) }
+            // A scam verdict keeps its ways out (Call 1930, Report scam) until the next question: the spoken
+            // verdict alone can take longer than a few seconds.
+            if (_state.value.answer?.scam != null) return
             chipJob =
                 scope.launch {
                     delay(CHIP_MILLIS)
@@ -596,8 +642,30 @@ class LiveConversation
             )
         }
 
+        private fun turnOf(answer: ScreenAnswer): LiveTurn {
+            val q = lastQuestion
+            val heard = answer.heard?.takeIf { it.isNotBlank() } ?: q?.text?.takeIf { it.isNotBlank() }
+            return LiveTurn(heard = heard, action = q?.action ?: ScreenAction.Ask, answer = answer.text)
+        }
+
+        /** Something went wrong: Pambi says what and what to do (voice first); the words show only if it can't. */
         private fun problem(p: LiveProblem) {
-            _state.update { it.copy(phase = LivePhase.Problem, problem = p, followUp = false) }
+            _state.update {
+                it.copy(phase = LivePhase.Problem, problem = p, followUp = false, voiceFailed = false, speaking = false)
+            }
+            speakingJob?.cancel()
+            player.stop()
+            speakingJob =
+                scope.launch {
+                    _state.update { it.copy(speaking = true) }
+                    val said =
+                        try {
+                            voice.sayProblem(p, language)
+                        } finally {
+                            _state.update { it.copy(speaking = false) }
+                        }
+                    if (!said) _state.update { s -> if (s.problem == p) s.copy(voiceFailed = true) else s }
+                }
         }
 
         // --- speaking ---
@@ -620,7 +688,18 @@ class LiveConversation
                             _state.update { it.copy(speaking = false) }
                         }
                     }
-                    if (spoke == 0) _state.update { it.copy(canReplay = false, voiceFailed = true) }
+                    if (spoke == 0) {
+                        // No voice of Pambi's came: the phone's own voice says the answer. Words only if that fails.
+                        val answer = _state.value.answer
+                        _state.update { it.copy(canReplay = false, speaking = answer != null) }
+                        val said =
+                            try {
+                                answer != null && voice.say(answer.text, answer.language?.ifBlank { null } ?: language)
+                            } finally {
+                                _state.update { it.copy(speaking = false) }
+                            }
+                        if (!said) _state.update { it.copy(voiceFailed = true) }
+                    }
                     val s = _state.value
                     if (listenAfter && s.phase == LivePhase.Answer && s.open && bus.guide.value == null) {
                         listen(followUp = true)
@@ -630,6 +709,9 @@ class LiveConversation
 
         companion object {
             const val MIN_GOAL = 3
+
+            /** Turns kept for "Conversation"; older ones drop off. In memory only, gone when the share ends. */
+            const val MAX_TURNS = 30
             const val POLL_MILLIS = 100L
 
             /** After a tap on the bubble, the user has this long to start speaking. */

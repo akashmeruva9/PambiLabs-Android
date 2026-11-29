@@ -86,12 +86,32 @@ internal class BubbleView(
         set(value) {
             if (field == value) return
             field = value
-            contentDescription =
-                context.getString(
-                    if (value) R.string.live_bubble_content_description else R.string.bubble_content_description,
-                )
+            describe()
             invalidate()
         }
+
+    /**
+     * Something in the app waits for the user's OK (an approval or a review): a badge on the bubble. The bubble only
+     * takes the user to the app; the OK itself is given there (rules §1A).
+     */
+    var needsYou: Boolean = false
+        set(value) {
+            if (field == value) return
+            field = value
+            describe()
+            invalidate()
+        }
+
+    private val badgeRing = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = PambiPalette.Bone.composeArgb() }
+
+    private fun describe() {
+        val base =
+            context.getString(
+                if (live) R.string.live_bubble_content_description else R.string.bubble_content_description,
+            )
+        contentDescription =
+            if (needsYou) context.getString(R.string.bubble_needs_you_description, base) else base
+    }
 
     /** What Pambi is doing, drawn on the bubble itself; the bubble is the whole interface while sharing. */
     var mood: BubbleMood = BubbleMood.Idle
@@ -303,6 +323,13 @@ internal class BubbleView(
         canvas.drawLine(x(5.5f), y(65.5f), x(5.5f), y(112.5f), letter)
         canvas.drawCircle(x(20f), y(80f), 14.5f * s, letter)
         canvas.drawCircle(x(48.5f), y(56f), 7.8f * s, dot)
+        if (needsYou) {
+            // A badge at the disc's top corner, away from the edge it docks on.
+            val bx = if (edge == Edge.Right) cx - r * BADGE_AT else cx + r * BADGE_AT
+            val by = cy - r * BADGE_AT
+            canvas.drawCircle(bx, by, (BADGE_DP + 2f) * density / 2f, badgeRing)
+            canvas.drawCircle(bx, by, BADGE_DP * density / 2f, dot)
+        }
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -378,6 +405,8 @@ internal class BubbleView(
         private const val SHADOW_DY_DP = 1f
         private const val SHADOW_COLOR = 0x47000000
         private const val HAIRLINE_ALPHA = 0.14f
+        private const val BADGE_DP = 12f
+        private const val BADGE_AT = 0.72f
     }
 }
 

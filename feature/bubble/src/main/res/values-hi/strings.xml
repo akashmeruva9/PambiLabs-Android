@@ -93,7 +93,7 @@
     <string name="live_listening">सुन रहा हूँ…</string>
     <string name="live_follow_up">और कुछ?</string>
     <string name="live_error_mic_busy">माइक्रोफ़ोन कोई और ऐप चला रहा है। उसे बंद करके फिर कोशिश कीजिए।</string>
-    <string name="live_error_mic_off">Pambi के लिए माइक्रोफ़ोन बंद है। नीचे के बटन इस्तेमाल कीजिए, या सेटिंग में इसकी अनुमति दीजिए।</string>
+    <string name="live_error_mic_off">Pambi के लिए माइक्रोफ़ोन बंद है। फ़ोन की सेटिंग में इसकी अनुमति दीजिए, या बाकी विकल्पों के लिए मुझे दबाकर रखिए।</string>
     <string name="live_error_secure">यह ऐप अपनी स्क्रीन छिपाता है, इसलिए मैं इसे देख नहीं सकता। कुछ नहीं भेजा गया।</string>
     <string name="live_error_capture">अभी आपकी स्क्रीन नहीं दिखी। फिर से कोशिश कीजिए।</string>
     <string name="live_more">और विकल्प</string>
@@ -108,4 +108,18 @@
     <string name="bubble_state_listening">Pambi सुन रहा है</string>
     <string name="bubble_state_thinking">Pambi आपकी स्क्रीन देख रहा है</string>
     <string name="bubble_state_speaking">Pambi बोल रहा है</string>
+    <!-- Voice only: the Stop beside the bubble, the conversation on demand, approvals and scam reports (30 Nov). -->
+    <string name="live_stop_listening">सुनना रोकें</string>
+    <string name="live_stop_looking">रोकें, जवाब न दें</string>
+    <string name="live_conversation">बातचीत</string>
+    <string name="live_conversation_you">आप</string>
+    <string name="live_conversation_pambi">Pambi</string>
+    <string name="live_conversation_empty">अभी कुछ नहीं पूछा गया। बबल दबाइए और बोलिए।</string>
+    <string name="live_conversation_close">बातचीत बंद करें</string>
+    <string name="bubble_needs_you_description">%1$s. Pambi को ऐप में आपकी मंज़ूरी चाहिए।</string>
+    <string name="bubble_needs_you_say">मुझे आपकी मंज़ूरी चाहिए। ऐप में खोलने के लिए मुझे दबाइए।</string>
+    <string name="live_needs_you">मंज़ूरी चाहिए: ऐप में खोलें</string>
+    <string name="bubble_needs_you_open">Pambi में खोलें</string>
+    <string name="live_report_scam">स्कैम की शिकायत करें</string>
+    <string name="live_report_scam_description">Pambi ऐप में इस स्कैम की शिकायत करें। फ़ॉर्म Pambi भरेगा, सबमिट आप दबाएँगे।</string>
 </resources>

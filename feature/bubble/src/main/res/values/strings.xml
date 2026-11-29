@@ -96,7 +96,7 @@
     <string name="live_listening">Listening…</string>
     <string name="live_follow_up">Anything else?</string>
     <string name="live_error_mic_busy">The microphone is busy. Close other apps that use it and try again.</string>
-    <string name="live_error_mic_off">The microphone is off for Pambi. Use the buttons below, or allow it in Settings.</string>
+    <string name="live_error_mic_off">The microphone is off for Pambi. Allow it in the phone\'s Settings, or long-press me for the other choices.</string>
     <string name="live_error_secure">This app hides its screen, so I can\'t see it. Nothing was sent.</string>
     <string name="live_error_capture">I couldn\'t see your screen just now. Please try again.</string>
     <string name="live_more">More options</string>
@@ -111,4 +111,18 @@
     <string name="bubble_state_listening">Pambi is listening</string>
     <string name="bubble_state_thinking">Pambi is looking at your screen</string>
     <string name="bubble_state_speaking">Pambi is speaking</string>
+    <!-- Voice only: the Stop beside the bubble, the conversation on demand, approvals and scam reports (30 Nov). -->
+    <string name="live_stop_listening">Stop listening</string>
+    <string name="live_stop_looking">Stop, don\'t answer</string>
+    <string name="live_conversation">Conversation</string>
+    <string name="live_conversation_you">You</string>
+    <string name="live_conversation_pambi">Pambi</string>
+    <string name="live_conversation_empty">Nothing asked yet. Tap the bubble and speak.</string>
+    <string name="live_conversation_close">Close conversation</string>
+    <string name="bubble_needs_you_description">%1$s. Pambi needs your OK in the app.</string>
+    <string name="bubble_needs_you_say">I need your OK. Tap me to open it in the app.</string>
+    <string name="live_needs_you">Needs your OK: open in the app</string>
+    <string name="bubble_needs_you_open">Open in Pambi</string>
+    <string name="live_report_scam">Report scam</string>
+    <string name="live_report_scam_description">Report this scam in the Pambi app. Pambi fills in the form; you press Submit.</string>
 </resources>
