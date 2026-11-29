@@ -189,6 +189,15 @@ internal data class StreamReviewDto(
     val host: String = "",
 )
 
+/** `POST /v1/tasks/{id}/live`. Not a data class: [url] holds a token and must never reach a log or a crash report. */
+@Serializable
+internal class LiveViewDto(
+    val url: String = "",
+    @SerialName("expires_in") val expiresIn: Long = 0,
+) {
+    override fun toString(): String = "LiveViewDto(expiresIn=$expiresIn)"
+}
+
 @Serializable
 internal data class ReviewSessionDto(
     val url: String = "",

@@ -442,4 +442,33 @@ class OkHttpPambiApiTest {
             assertInstanceOf(StreamException::class.java, failure)
             assertEquals(ApiResult.Failure(500, "http_500"), (failure as StreamException).result)
         }
+
+    @Test
+    fun `a live view is asked for with a fresh idempotency key each time and the link is read`() =
+        runBlocking {
+            server.enqueue(json("""{"url":"http://localhost:8080/s/tok-1","expires_in":600}"""))
+            server.enqueue(json("""{"url":"http://localhost:8080/s/tok-2","expires_in":600}"""))
+
+            val first = api().liveView("task-9") as ApiResult.Ok
+            api().liveView("task-9")
+
+            assertEquals("http://localhost:8080/s/tok-1", first.value.url)
+            assertEquals(600L, first.value.expiresIn)
+            // The token never shows up in a log line made from the result.
+            assertTrue("tok-1" !in first.toString())
+            val one = server.takeRequest()
+            val two = server.takeRequest()
+            assertEquals("/v1/tasks/task-9/live", one.path)
+            assertEquals("POST", one.method)
+            assertEquals("Bearer access-1", one.getHeader("Authorization"))
+            assertTrue(one.getHeader("Idempotency-Key") != two.getHeader("Idempotency-Key"))
+        }
+
+    @Test
+    fun `a task that is not running has no live view`() =
+        runBlocking {
+            server.enqueue(json("""{"detail":"not running"}""", 409))
+
+            assertEquals(409, (api().liveView("task-9") as ApiResult.Failure).status)
+        }
 }

@@ -16,5 +16,7 @@ object AppConfigModule {
             webBaseUrl = BuildConfig.WEB_BASE_URL,
             supportEmail = BuildConfig.SUPPORT_EMAIL,
             versionName = BuildConfig.VERSION_NAME,
+            // Debug builds only: the secure page may come from a backend on this computer over plain http.
+            allowLocalHttp = BuildConfig.DEBUG,
         )
 }

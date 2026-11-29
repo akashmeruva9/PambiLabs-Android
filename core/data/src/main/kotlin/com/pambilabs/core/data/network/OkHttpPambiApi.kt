@@ -29,6 +29,7 @@ import okhttp3.Response
 import java.io.IOException
 import java.net.URLEncoder
 import java.util.Locale
+import java.util.UUID
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
@@ -203,6 +204,11 @@ internal class OkHttpPambiApi(
     override suspend fun reviewSession(taskId: String): ApiResult<ReviewSessionDto> =
         signedIn { token -> post("v1/tasks/$taskId/review-session", EMPTY_BODY, token) }
             .parse(ReviewSessionDto.serializer())
+
+    override suspend fun liveView(taskId: String): ApiResult<LiveViewDto> =
+        // A fresh link per tap: each one is single-use.
+        signedIn { token -> post("v1/tasks/$taskId/live", EMPTY_BODY, token, UUID.randomUUID().toString()) }
+            .parse(LiveViewDto.serializer())
 
     override suspend fun reviewed(
         taskId: String,

@@ -5,6 +5,7 @@ import com.pambilabs.core.data.chat.StreamState
 import com.pambilabs.core.data.location.DeviceLocation
 import com.pambilabs.core.data.location.LocationProvider
 import com.pambilabs.core.data.network.ApiResult
+import com.pambilabs.core.data.network.LiveViewDto
 import com.pambilabs.core.data.network.PambiApi
 import com.pambilabs.core.data.network.PlaceDto
 import com.pambilabs.core.data.network.ReviewSessionDto
@@ -224,6 +225,13 @@ internal class FakeApi : PambiApi {
     override suspend fun reviewSession(taskId: String): ApiResult<ReviewSessionDto> {
         calls += "review-session:$taskId"
         return review
+    }
+
+    var live: ApiResult<LiveViewDto> = ApiResult.Failure(409, null)
+
+    override suspend fun liveView(taskId: String): ApiResult<LiveViewDto> {
+        calls += "live:$taskId"
+        return live
     }
 
     override suspend fun reviewed(
