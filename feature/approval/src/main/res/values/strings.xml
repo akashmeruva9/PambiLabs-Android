@@ -17,6 +17,7 @@
     </plurals>
 
     <string name="approval_confirm_hint">You\'ll confirm with your fingerprint, face or screen lock.</string>
+    <string name="approval_stopped_here">Pambi stopped here. Nothing has been ordered or paid for yet.</string>
     <string name="approval_approve">Approve %1$s</string>
     <string name="approval_sending">Approving…</string>
     <string name="approval_prompt_title">Approve this order</string>

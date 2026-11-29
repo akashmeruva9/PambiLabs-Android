@@ -17,6 +17,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -110,6 +111,7 @@ internal fun ApprovalScreen(
             }
         }
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            StoppedHere()
             Text(text = stringResource(R.string.approval_confirm_hint), style = MaterialTheme.typography.bodyMedium)
             Button(
                 onClick = onApprove,
@@ -152,8 +154,15 @@ private fun Summary(request: ApprovalRequest) {
             Text(text = request.merchant, style = MaterialTheme.typography.titleLarge)
             request.items.forEach { item ->
                 Row {
+                    // "× 1" is noise: the backend sends one line for the whole quote, so say the quantity
+                    // only when it is more than one.
                     Text(
-                        text = stringResource(R.string.approval_item, item.name, item.quantity),
+                        text =
+                            if (item.quantity == 1) {
+                                item.name
+                            } else {
+                                stringResource(R.string.approval_item, item.name, item.quantity)
+                            },
                         style = MaterialTheme.typography.bodyLarge,
                         modifier = Modifier.weight(1f),
                     )
@@ -179,6 +188,27 @@ private fun Summary(request: ApprovalRequest) {
             request.paymentNote?.let { Detail(R.string.approval_payment, it) }
             request.cancellationNote?.let { Detail(R.string.approval_cancellation, it) }
         }
+    }
+}
+
+/**
+ * The rule banner, right above the decision: the plain statement that Pambi has done the legwork and
+ * stopped, and that nothing has happened yet. A soft tinted surface, not a saturated block, so the
+ * Approve button stays the one hero on the screen (project rules section 1A).
+ */
+@Composable
+private fun StoppedHere() {
+    Surface(
+        color = MaterialTheme.colorScheme.tertiaryContainer,
+        contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+        shape = MaterialTheme.shapes.medium,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Text(
+            text = stringResource(R.string.approval_stopped_here),
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+        )
     }
 }
 
