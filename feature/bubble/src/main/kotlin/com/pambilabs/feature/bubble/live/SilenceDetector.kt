@@ -72,7 +72,12 @@ class SilenceDetector(
     }
 
     companion object {
-        const val SILENCE_MILLIS = 800L
+        /**
+         * Quiet this long after speech ends the question. Long enough for a breath or a pause to think mid-sentence
+         * (people asking in Hindi often pause between "yeh" and the rest); short enough that the answer still feels
+         * quick.
+         */
+        const val SILENCE_MILLIS = 1_800L
 
         /** Less loudness than this in all is a sound, not a question. */
         const val MIN_SPOKEN_MILLIS = 450L

@@ -636,7 +636,7 @@ class LiveConversation
             const val FIRST_WAIT_MILLIS = 8_000L
 
             /** After an answer, Pambi listens this long for a follow-up. */
-            const val FOLLOW_UP_WAIT_MILLIS = 6_000L
+            const val FOLLOW_UP_WAIT_MILLIS = 10_000L
 
             /** How long the one next thing stays by the bubble after an answer. */
             const val CHIP_MILLIS = 8_000L

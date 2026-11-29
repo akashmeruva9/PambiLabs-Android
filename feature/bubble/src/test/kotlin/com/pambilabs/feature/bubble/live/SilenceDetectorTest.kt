@@ -2,6 +2,7 @@ package com.pambilabs.feature.bubble.live
 
 import com.pambilabs.feature.bubble.live.SilenceDetector.Verdict
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class SilenceDetectorTest {
@@ -33,6 +34,23 @@ class SilenceDetectorTest {
         val (v, at) = run(SilenceDetector(noSpeechMillis = 8_000), levels = speech)
         assertEquals(Verdict.Done, v)
         assertEquals(3_000 + SilenceDetector.SILENCE_MILLIS, at)
+    }
+
+    @Test
+    fun `a pause to think mid-sentence does not end the question`() {
+        // "yeh kya hai…" (1.2 s pause) "…aur isko kaise bhejun": one question, sent after the second part.
+        val speech = { t: Long -> if (t in 400..1_500 || t in 2_800..4_000) 9_000 else 300 }
+        val (v, at) = run(SilenceDetector(noSpeechMillis = 8_000), levels = speech)
+        assertEquals(Verdict.Done, v)
+        assertEquals(4_000 + SilenceDetector.SILENCE_MILLIS, at)
+    }
+
+    @Test
+    fun `it waits about two seconds of quiet, not less`() {
+        val detector = SilenceDetector(noSpeechMillis = 8_000)
+        val (v, at) = run(detector) { t -> if (t in 400..2_000) 9_000 else 300 }
+        assertEquals(Verdict.Done, v)
+        assertTrue(at - 2_000 >= 1_500, "ended ${at - 2_000} ms after the last word")
     }
 
     @Test

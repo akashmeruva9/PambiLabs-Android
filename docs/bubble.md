@@ -40,7 +40,7 @@ withdraws the `screen_help` consent** (`POST /v1/me/consents/withdraw`), so turn
    the newest frame in memory. **Nothing is sent while the user is quiet.** Its notification says "Sharing your
    screen with Pambi" with **Stop**; the bubble gets an accent ring.
 3. Pambi listens at once. The small card (at most 300dp wide, beside the bubble, no dim, `FLAG_NOT_FOCUSABLE`, so the
-   app underneath keeps working) shows "Listening…" with level bars. Listening ends by itself after ~0.8 s of quiet
+   app underneath keeps working) shows "Listening…" with level bars. Listening ends by itself after ~1.8 s of quiet
    (`SilenceDetector`, from `MediaRecorder.maxAmplitude` every 100 ms; 29 s cap), or on a tap on the bubble. Listening
    also sends `POST /v1/screen/warm`, so the server's connections are open by the time the question arrives.
 4. Then a **fresh** frame: Pambi's own windows go see-through for one frame, the newest frame is scaled to longest
@@ -51,7 +51,7 @@ withdraws the `screen_help` consent** (`POST /v1/me/consents/withdraw`), so turn
    stop/replay, the scam verdict word when there is one, and **at most one** next step: **Call 1930** (dial only) when
    a scam is likely, else **Show me** when there are steps. The words show only with More → "Show words too" (kept),
    with TalkBack on, or when no voice came. Then Pambi listens once more for a follow-up ("Anything else?"); nothing
-   said within 6 s → it stops listening. The header has the live dot, **More** (⋯) and **Stop**. More opens, inside
+   said within 10 s → it stops listening. The header has the live dot, **More** (⋯) and **Stop**. More opens, inside
    the card, Explain, Translate, Is this a scam?, Report (scam answers), Do this for me, Show words, and Hide this
    card (the share goes on). Every surface is solid (no see-through backgrounds); tints are mixed onto the card colour.
 6. **Show me**: the card steps aside and the guide is drawn over the real app: a full-screen
