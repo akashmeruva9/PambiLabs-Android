@@ -67,6 +67,8 @@ internal fun rememberBrowserState(pass: ReviewPass): BrowserState =
     rememberSaveable(saver = BrowserState.saver) { BrowserState(pass.url) }.also {
         it.receiptScan = pass.receipt
         it.receiptHost = pass.host.lowercase()
+        it.prefill = pass.prefill
+        it.prefillPage = pageOf(pass.url)
     }
 
 /**

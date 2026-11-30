@@ -18,9 +18,6 @@ import com.pambilabs.core.data.connections.ConnectionsError
 import com.pambilabs.core.data.connections.ConnectionsRepository
 import com.pambilabs.core.data.connections.ConnectionsResult
 import com.pambilabs.core.data.location.LocationExplained
-import com.pambilabs.core.data.review.LiveViewResult
-import com.pambilabs.core.data.review.SecureLink
-import com.pambilabs.core.data.review.SecurePages
 import com.pambilabs.core.data.routines.RoutineLimits
 import com.pambilabs.core.data.routines.RoutineSchedule
 import com.pambilabs.core.data.routines.RoutinesRepository
@@ -69,8 +66,7 @@ sealed interface VoiceState {
 }
 
 /**
- * A short line above the composer. Most are about voice; [StopFailed] is a Stop that did not reach the backend,
- * [LiveUnavailable] a Watch live the backend could not give, [SecurePageBlocked] a secure link the app won't open.
+ * A short line above the composer. Most are about voice; [StopFailed] is a Stop that did not reach the backend.
  */
 enum class VoiceNotice {
     TooShort,
@@ -79,8 +75,6 @@ enum class VoiceNotice {
     MicUnavailable,
     PermissionDenied,
     StopFailed,
-    LiveUnavailable,
-    SecurePageBlocked,
 
     /** More documents were picked than one message can carry ([MAX_ATTACHMENTS]); the first ones were kept. */
     TooManyDocuments,
@@ -114,13 +108,6 @@ data class ComposerAttachment(
     val isSaving: Boolean get() = savedId == null && error == null
 }
 
-/** The secure page open full screen: a take-over link from a message, or a task's live view ([live]). */
-@Immutable
-data class OpenSecurePage(
-    val link: SecureLink,
-    val live: Boolean,
-)
-
 @Immutable
 data class ChatUiState(
     /** Oldest first. */
@@ -134,10 +121,6 @@ data class ChatUiState(
     val locationExplained: Boolean = true,
     /** Weekly status checks the user asked for from a receipt card, by acknowledgement number. */
     val statusChecks: Map<String, StatusCheck> = emptyMap(),
-    /** The secure page shown in the app's own browser; in memory only (its link carries a token). */
-    val securePage: OpenSecurePage? = null,
-    /** The task whose live view is being asked for, so its button shows it is busy. */
-    val liveOpening: String? = null,
     /** Documents going with the next message, at most [MAX_ATTACHMENTS]. */
     val attachments: List<ComposerAttachment> = emptyList(),
 ) {
@@ -165,7 +148,6 @@ class ChatViewModel
         private val location: LocationExplained,
         private val emergency: EmergencyCheck,
         private val routines: RoutinesRepository,
-        private val securePages: SecurePages,
         private val files: ConnectionsRepository,
         private val authenticator: BiometricAuthenticator,
     ) : ViewModel() {
@@ -178,8 +160,6 @@ class ChatViewModel
         private val explained = MutableStateFlow(true)
         private val toggles = MutableStateFlow<Map<String, Toggle>>(emptyMap())
         private val checks = MutableStateFlow<Map<String, StatusCheck>>(emptyMap())
-        private val securePage = MutableStateFlow<OpenSecurePage?>(null)
-        private val liveOpening = MutableStateFlow<String?>(null)
         private val attachments = MutableStateFlow<List<ComposerAttachment>>(emptyList())
 
         init {
@@ -202,8 +182,8 @@ class ChatViewModel
             }
 
         private val extras =
-            combine(explained, checks, securePage, liveOpening, attachments) { known, set, page, opening, attached ->
-                Extras(known, set, page, opening, attached)
+            combine(explained, checks, attachments) { known, set, attached ->
+                Extras(known, set, attached)
             }
 
         val uiState: StateFlow<ChatUiState> =
@@ -222,8 +202,6 @@ class ChatViewModel
                     notice = voiceNotice,
                     locationExplained = more.explained,
                     statusChecks = more.checks,
-                    securePage = more.page,
-                    liveOpening = more.opening,
                     attachments = more.attachments,
                 )
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), ChatUiState())
@@ -406,40 +384,6 @@ class ChatViewModel
             }
         }
 
-        /** A take-over link from Pambi: opens in the app's own browser, never in another app. */
-        fun onOpenSecurePage(url: String) {
-            val link = securePages.link(url)
-            if (link == null) {
-                notice.value = VoiceNotice.SecurePageBlocked
-                return
-            }
-            notice.value = null
-            securePage.value = OpenSecurePage(link, live = false)
-        }
-
-        /**
-         * The user's tap on Watch live while a task runs: asks the backend for a fresh, single-use link and opens it
-         * in the app's own browser, view only (the page refuses input unless the task waits for a take-over).
-         */
-        fun onWatchLive(taskId: String) {
-            if (liveOpening.value != null) return
-            notice.value = null
-            liveOpening.value = taskId
-            viewModelScope.launch {
-                when (val r = securePages.live(taskId)) {
-                    is LiveViewResult.Ready -> securePage.value = OpenSecurePage(r.link, live = true)
-                    LiveViewResult.Offline -> notice.value = VoiceNotice.NoConnection
-                    LiveViewResult.Unavailable -> notice.value = VoiceNotice.LiveUnavailable
-                }
-                liveOpening.value = null
-            }
-        }
-
-        /** The secure page was closed; its link is dropped (it was single-use). */
-        fun onSecurePageClosed() {
-            securePage.value = null
-        }
-
         fun onRetry(messageId: String) {
             viewModelScope.launch { chat.retry(messageId) }
         }
@@ -546,8 +490,6 @@ private const val STATUS_HOUR = 10
 private data class Extras(
     val explained: Boolean,
     val checks: Map<String, StatusCheck>,
-    val page: OpenSecurePage?,
-    val opening: String?,
     val attachments: List<ComposerAttachment>,
 )
 

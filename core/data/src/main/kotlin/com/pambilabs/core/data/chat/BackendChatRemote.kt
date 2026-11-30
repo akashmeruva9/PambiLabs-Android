@@ -165,7 +165,12 @@ internal class BackendChatRemote(
             message.review?.takeIf { it.taskId.isNotBlank() }?.let {
                 // A review opens inside the app, never in another app or the browser.
                 StreamLinkDto(url = REVIEW_SCHEME + it.taskId, label = "", kind = "review")
-            } ?: message.link?.takeIf { it.url.startsWith("https://") || it.url.startsWith("http://") }
+            } ?: message.takeover?.takeIf { it.taskId.isNotBlank() }?.let {
+                // So does a take-over: the page opens in the app's own browser, with Done to hand it back.
+                StreamLinkDto(url = TAKEOVER_SCHEME + it.taskId, label = "", kind = "takeover")
+            } ?: message.link?.takeIf {
+                it.kind != "secure" && (it.url.startsWith("https://") || it.url.startsWith("http://"))
+            }
         // Only a well-formed Android package name is kept.
         val appPackage = link?.appPackage?.takeIf { PACKAGE.matches(it) }
         message.secret?.let { s ->
@@ -359,3 +364,4 @@ private val PACKAGE = Regex("^[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z][a-zA-Z0-9_]*)+$"
 
 /** The link of a message that opens a task's final page in the app's review browser. */
 const val REVIEW_SCHEME = "pambi-review:"
+const val TAKEOVER_SCHEME = "pambi-takeover:"

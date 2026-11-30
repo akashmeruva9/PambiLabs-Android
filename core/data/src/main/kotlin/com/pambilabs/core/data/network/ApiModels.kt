@@ -132,6 +132,8 @@ internal data class StreamMessageDto(
     val secret: StreamSecretDto? = null,
     /** The final page is ready for the user to review in the app; absent on most. */
     val review: StreamReviewDto? = null,
+    /** The user is needed for a step on the page, in the app's own browser; absent on most. */
+    val takeover: StreamReviewDto? = null,
     /** The task the reply is part of; absent from older backends and on replies outside a task. */
     @SerialName("task_id") val taskId: String? = null,
     /** The server saw an emergency in the user's message; the app shows its own card. Absent on most. */
@@ -191,15 +193,6 @@ internal data class StreamReviewDto(
     val host: String = "",
 )
 
-/** `POST /v1/tasks/{id}/live`. Not a data class: [url] holds a token and must never reach a log or a crash report. */
-@Serializable
-internal class LiveViewDto(
-    val url: String = "",
-    @SerialName("expires_in") val expiresIn: Long = 0,
-) {
-    override fun toString(): String = "LiveViewDto(expiresIn=$expiresIn)"
-}
-
 @Serializable
 internal data class ReviewSessionDto(
     val url: String = "",
@@ -210,6 +203,40 @@ internal data class ReviewSessionDto(
     /** Set for a government portal: how its acknowledgement number and confirmation page read. */
     @SerialName("reference_pattern") val referencePattern: String? = null,
     @SerialName("receipt_pattern") val receiptPattern: String? = null,
+)
+
+/** `POST /v1/tasks/{id}/takeover-session`: the review pass plus what to do and the fields to fill in again. */
+@Serializable
+internal data class TakeoverSessionDto(
+    val url: String = "",
+    val host: String = "",
+    val cookies: List<ReviewCookieDto> = emptyList(),
+    @SerialName("local_storage") val localStorage: Map<String, Map<String, String>> = emptyMap(),
+    @SerialName("expires_at") val expiresAt: Double = 0.0,
+    val instruction: String = "",
+    val prefill: List<PrefillDto> = emptyList(),
+)
+
+@Serializable
+internal data class PrefillDto(
+    val selector: String = "",
+    val value: String = "",
+)
+
+/** `POST /v1/tasks/{id}/takeover-result`. Not a data class: it holds the site's session and must never be logged. */
+@Serializable
+internal class TakeoverResultBody(
+    val url: String,
+    val cookies: List<HandBackCookieDto>,
+    @SerialName("local_storage") val localStorage: Map<String, Map<String, String>>,
+) {
+    override fun toString(): String = "TakeoverResultBody(cookies=${cookies.size})"
+}
+
+@Serializable
+internal class HandBackCookieDto(
+    val name: String,
+    val value: String,
 )
 
 @Serializable

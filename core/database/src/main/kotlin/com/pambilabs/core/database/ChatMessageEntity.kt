@@ -71,7 +71,7 @@ data class ChatMessageEntity(
     // A button under Pambi's message that opens a link: the merchant's app on its cart, or the secure page.
     val linkUrl: String? = null,
     val linkLabel: String? = null,
-    /** "app" or "secure"; unknown values are shown as a plain link. */
+    /** "app", "review" or "takeover"; unknown values are shown as a plain link, and old "secure" ones not at all. */
     val linkKind: String? = null,
     /** The merchant's Android app the link opens in, e.g. com.grofers.customerapp; null for none. */
     val linkPackage: String? = null,

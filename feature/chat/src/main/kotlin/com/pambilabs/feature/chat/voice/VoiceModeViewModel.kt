@@ -287,7 +287,7 @@ class VoiceModeViewModel
         }
     }
 
-private val ReviewKinds = setOf(LinkKind.Review, LinkKind.SecurePage, LinkKind.MerchantApp)
+private val ReviewKinds = setOf(LinkKind.Review, LinkKind.Takeover, LinkKind.MerchantApp)
 
 /** Pambi is waiting for the user to check something: a review, a take-over, or paying in the merchant's app. */
 internal fun ChatMessage.needsYou(): Boolean =

@@ -34,6 +34,8 @@ import androidx.core.net.toUri
 import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewFeature
 import com.pambilabs.feature.chat.R
+import org.json.JSONArray
+import org.json.JSONObject
 import org.json.JSONTokener
 import java.net.URISyntaxException
 
@@ -141,6 +143,21 @@ internal class PageClient(
         state.loading = false
         state.syncNavigation(view)
         readReceipt(view, url)
+        fillIn(view, url)
+    }
+
+    /**
+     * Take-over: puts back what Pambi typed on this page (a service number, say), since a form's unsent fields are not
+     * part of the session. Only empty, visible text fields are filled; never a password field.
+     */
+    private fun fillIn(
+        view: WebView,
+        url: String?,
+    ) {
+        if (state.prefill.isEmpty() || pageOf(url) != state.prefillPage) return
+        val fields = JSONArray()
+        state.prefill.forEach { fields.put(JSONObject().put("s", it.selector).put("v", it.value)) }
+        view.evaluateJavascript(PREFILL_JS.replace("__FIELDS__", fields.toString()), null)
     }
 
     /**
@@ -466,3 +483,16 @@ internal fun download(
 
 /** The page's visible text, capped: enough for a confirmation box. */
 private const val PAGE_TEXT_JS = "(function(){var b=document.body;return b?b.innerText.slice(0,20000):'';})()"
+
+/** Fills each named field that is empty, the way typing would, so the page's own scripts see the value. */
+private const val PREFILL_JS =
+    "(() => { const fields = __FIELDS__; for (const f of fields) { try {" +
+        " const e = document.querySelector(f.s); if (!e || e.value) continue;" +
+        " const t = (e.getAttribute('type') || 'text').toLowerCase();" +
+        " if (t === 'password' || t === 'hidden' || t === 'file') continue;" +
+        " const proto = e instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype" +
+        " : e instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype;" +
+        " Object.getOwnPropertyDescriptor(proto, 'value').set.call(e, f.v);" +
+        " e.dispatchEvent(new Event('input', { bubbles: true }));" +
+        " e.dispatchEvent(new Event('change', { bubbles: true }));" +
+        " } catch (err) {} } })();"

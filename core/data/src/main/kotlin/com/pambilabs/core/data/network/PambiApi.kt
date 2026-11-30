@@ -119,11 +119,15 @@ internal interface PambiApi {
     /** The final page and its site session, while the task waits for the user to review it in the app. */
     suspend fun reviewSession(taskId: String): ApiResult<ReviewSessionDto>
 
-    /**
-     * A fresh, single-use link to watch a running task's browser live (view only). 409 when the task is not running
-     * or its browser is not open, 503 when live view is off. The link carries a token: never log it.
-     */
-    suspend fun liveView(taskId: String): ApiResult<LiveViewDto>
+    /** The page a task waits on for a take-over, its site session and the fields to fill in, for the app's browser. */
+    suspend fun takeoverSession(taskId: String): ApiResult<TakeoverSessionDto>
+
+    /** The user's Done on a take-over: the page they ended on, its cookies and storage. [key] makes it idempotent. */
+    suspend fun takeoverResult(
+        taskId: String,
+        body: TakeoverResultBody,
+        key: String,
+    ): ApiResult<Unit>
 
     /** The user left the review: "closed" (Pambi checks the site), or "done" / "cancelled". */
     suspend fun reviewed(

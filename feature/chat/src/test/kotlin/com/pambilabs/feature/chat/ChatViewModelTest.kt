@@ -21,9 +21,6 @@ import com.pambilabs.core.data.connections.SavedFile
 import com.pambilabs.core.data.health.EmergencyAlerts
 import com.pambilabs.core.data.health.EmergencyReason
 import com.pambilabs.core.data.location.LocationExplained
-import com.pambilabs.core.data.review.LiveViewResult
-import com.pambilabs.core.data.review.SecureLink
-import com.pambilabs.core.data.review.SecurePages
 import com.pambilabs.core.data.routines.RoutineSchedule
 import com.pambilabs.core.data.routines.RoutinesRepository
 import com.pambilabs.core.data.routines.RoutinesResult
@@ -70,7 +67,6 @@ class ChatViewModelTest {
 
     private val recorder = mockk<VoiceRecorder>(relaxed = true)
     private val routines = mockk<RoutinesRepository>(relaxed = true)
-    private val securePages = mockk<SecurePages>(relaxed = true)
     private val files = mockk<ConnectionsRepository>(relaxed = true)
     private val authenticator = mockk<BiometricAuthenticator>(relaxed = true)
     private val alerts = EmergencyAlerts()
@@ -96,7 +92,6 @@ class ChatViewModelTest {
                     location,
                     EmergencyCheck(alerts),
                     routines,
-                    securePages,
                     files,
                     authenticator,
                 )
@@ -122,7 +117,6 @@ class ChatViewModelTest {
                     location,
                     EmergencyCheck(alerts),
                     routines,
-                    securePages,
                     files,
                     authenticator,
                 )
@@ -146,7 +140,6 @@ class ChatViewModelTest {
                     location,
                     EmergencyCheck(alerts),
                     routines,
-                    securePages,
                     files,
                     authenticator,
                 )
@@ -172,7 +165,6 @@ class ChatViewModelTest {
                 location,
                 EmergencyCheck(alerts),
                 routines,
-                securePages,
                 files,
                 authenticator,
             )
@@ -191,7 +183,6 @@ class ChatViewModelTest {
                 location,
                 EmergencyCheck(alerts),
                 routines,
-                securePages,
                 files,
                 authenticator,
             )
@@ -210,7 +201,6 @@ class ChatViewModelTest {
                     location,
                     EmergencyCheck(alerts),
                     routines,
-                    securePages,
                     files,
                     authenticator,
                 )
@@ -236,7 +226,6 @@ class ChatViewModelTest {
                     location,
                     EmergencyCheck(alerts),
                     routines,
-                    securePages,
                     files,
                     authenticator,
                 )
@@ -267,7 +256,6 @@ class ChatViewModelTest {
                     location,
                     EmergencyCheck(alerts),
                     routines,
-                    securePages,
                     files,
                     authenticator,
                 )
@@ -295,7 +283,6 @@ class ChatViewModelTest {
                     location,
                     EmergencyCheck(alerts),
                     routines,
-                    securePages,
                     files,
                     authenticator,
                 )
@@ -325,7 +312,6 @@ class ChatViewModelTest {
                     location,
                     EmergencyCheck(alerts),
                     routines,
-                    securePages,
                     files,
                     authenticator,
                 )
@@ -355,7 +341,6 @@ class ChatViewModelTest {
                     location,
                     EmergencyCheck(alerts),
                     routines,
-                    securePages,
                     files,
                     authenticator,
                 )
@@ -386,7 +371,6 @@ class ChatViewModelTest {
                     location,
                     EmergencyCheck(alerts),
                     routines,
-                    securePages,
                     files,
                     authenticator,
                 )
@@ -416,7 +400,6 @@ class ChatViewModelTest {
                     location,
                     EmergencyCheck(alerts),
                     routines,
-                    securePages,
                     files,
                     authenticator,
                 )
@@ -442,7 +425,6 @@ class ChatViewModelTest {
                     location,
                     EmergencyCheck(alerts),
                     routines,
-                    securePages,
                     files,
                     authenticator,
                 )
@@ -470,7 +452,6 @@ class ChatViewModelTest {
                     location,
                     EmergencyCheck(alerts),
                     routines,
-                    securePages,
                     files,
                     authenticator,
                 )
@@ -499,7 +480,6 @@ class ChatViewModelTest {
                     location,
                     EmergencyCheck(alerts),
                     routines,
-                    securePages,
                     files,
                     authenticator,
                 )
@@ -526,7 +506,6 @@ class ChatViewModelTest {
                     location,
                     EmergencyCheck(alerts),
                     routines,
-                    securePages,
                     files,
                     authenticator,
                 )
@@ -549,7 +528,6 @@ class ChatViewModelTest {
                     location,
                     EmergencyCheck(alerts),
                     routines,
-                    securePages,
                     files,
                     authenticator,
                 )
@@ -586,7 +564,6 @@ class ChatViewModelTest {
                 location,
                 EmergencyCheck(alerts),
                 routines,
-                securePages,
                 files,
                 authenticator,
             )
@@ -604,7 +581,6 @@ class ChatViewModelTest {
                     location,
                     EmergencyCheck(alerts),
                     routines,
-                    securePages,
                     files,
                     authenticator,
                 )
@@ -628,7 +604,6 @@ class ChatViewModelTest {
                     location,
                     EmergencyCheck(alerts),
                     routines,
-                    securePages,
                     files,
                     authenticator,
                 )
@@ -653,7 +628,6 @@ class ChatViewModelTest {
                     location,
                     EmergencyCheck(alerts),
                     routines,
-                    securePages,
                     files,
                     authenticator,
                 )
@@ -682,58 +656,9 @@ class ChatViewModelTest {
             location,
             EmergencyCheck(alerts),
             routines,
-            securePages,
             files,
             authenticator,
         )
-
-    @Test
-    fun `a secure page link opens in the app, and a link the app may not open is refused`() =
-        runTest {
-            val link = mockk<SecureLink>()
-            every { securePages.link("https://api.example.test/s/tok") } returns link
-            every { securePages.link("http://evil.example/s/tok") } returns null
-            val vm = vm()
-            vm.uiState.test {
-                awaitItem()
-                vm.onOpenSecurePage("https://api.example.test/s/tok")
-                assertEquals(OpenSecurePage(link, live = false), vm.uiState.value.securePage)
-
-                vm.onSecurePageClosed()
-                assertNull(vm.uiState.value.securePage)
-
-                vm.onOpenSecurePage("http://evil.example/s/tok")
-                assertNull(vm.uiState.value.securePage)
-                assertEquals(VoiceNotice.SecurePageBlocked, vm.uiState.value.notice)
-                cancelAndIgnoreRemainingEvents()
-            }
-        }
-
-    @Test
-    fun `watch live asks for a fresh link on every tap and says so when there is none`() =
-        runTest {
-            val link = mockk<SecureLink>()
-            coEvery { securePages.live("task-1") } returns LiveViewResult.Ready(link)
-            val vm = vm()
-            vm.uiState.test {
-                awaitItem()
-                vm.onWatchLive("task-1")
-                assertEquals(OpenSecurePage(link, live = true), vm.uiState.value.securePage)
-                assertNull(vm.uiState.value.liveOpening)
-                vm.onSecurePageClosed()
-
-                coEvery { securePages.live("task-1") } returns LiveViewResult.Unavailable
-                vm.onWatchLive("task-1")
-                assertNull(vm.uiState.value.securePage)
-                assertEquals(VoiceNotice.LiveUnavailable, vm.uiState.value.notice)
-
-                coEvery { securePages.live("task-1") } returns LiveViewResult.Offline
-                vm.onWatchLive("task-1")
-                assertEquals(VoiceNotice.NoConnection, vm.uiState.value.notice)
-                cancelAndIgnoreRemainingEvents()
-            }
-            coVerify(exactly = 3) { securePages.live("task-1") }
-        }
 
     // --- attaching documents ---
 
@@ -745,7 +670,6 @@ class ChatViewModelTest {
             location,
             EmergencyCheck(alerts),
             routines,
-            securePages,
             files,
             authenticator,
         )

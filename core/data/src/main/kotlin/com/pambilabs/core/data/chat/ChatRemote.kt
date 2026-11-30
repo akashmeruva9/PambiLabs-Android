@@ -22,7 +22,7 @@ sealed interface RemoteEvent {
         val task: TaskCard?,
         val atMillis: Long,
         val chatId: String = DEFAULT_CHAT_ID,
-        /** The link the backend attached, raw: url, label and kind ("app", "secure"). */
+        /** The link the backend attached, raw: url, label and kind ("app", "review", "takeover"). */
         val linkUrl: String? = null,
         val linkLabel: String? = null,
         val linkKind: String? = null,

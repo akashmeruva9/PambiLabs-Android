@@ -31,14 +31,14 @@ internal fun ChatMessageEntity.toModel() =
         taskRef = taskRef,
         attachments = decodeAttachments(attachments),
         link =
-            linkUrl?.let { url ->
+            linkUrl?.takeIf { linkKind != OLD_SECURE_PAGE }?.let { url ->
                 MessageLink(
                     url = url,
                     label = linkLabel.orEmpty(),
                     kind =
                         when (linkKind) {
                             "app" -> LinkKind.MerchantApp
-                            "secure" -> LinkKind.SecurePage
+                            "takeover" -> LinkKind.Takeover
                             "review" -> LinkKind.Review
                             else -> LinkKind.Other
                         },
@@ -117,3 +117,6 @@ internal fun decodeAttachments(stored: String?): List<ChatAttachment> {
         emptyList()
     }
 }
+
+/** The old secure page's links no longer open anywhere: a take-over is done in the app's own browser. */
+private const val OLD_SECURE_PAGE = "secure"

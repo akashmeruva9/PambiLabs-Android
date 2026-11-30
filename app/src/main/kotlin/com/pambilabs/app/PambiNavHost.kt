@@ -266,6 +266,7 @@ fun PambiNavHost(
                         onNewChat = { openChat(newChatId(), null) },
                         onOpenTask = { navController.navigate(TaskDestination(it)) },
                         onOpenReview = { navController.navigate(ReviewDestination(it)) },
+                        onOpenTakeover = { navController.navigate(ReviewDestination(it, takeover = true)) },
                         // The composer's ＋ menu: only places that exist in the app.
                         onOpenHealthCamera = { navController.navigate(HealthDestination(HealthEntry.CAMERA)) },
                         onCheckScam = { navController.navigate(ScamDestination) },

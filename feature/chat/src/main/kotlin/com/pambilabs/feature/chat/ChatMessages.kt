@@ -84,7 +84,6 @@ internal class MessageActions(
     val onToggleActivity: (taskId: String, phase: ActivityPhase, expanded: Boolean) -> Unit,
     val onStopTask: (taskId: String) -> Unit = {},
     val onWeeklyCheck: (GovReceipt) -> Unit = {},
-    val onWatchLive: (taskId: String) -> Unit = {},
 )
 
 @Composable
@@ -95,8 +94,6 @@ internal fun MessageList(
     actions: MessageActions,
     modifier: Modifier = Modifier,
     statusChecks: Map<String, StatusCheck> = emptyMap(),
-    /** The task whose live view is being fetched: its Watch live button waits. */
-    liveOpening: String? = null,
 ) {
     LazyColumn(
         state = listState,
@@ -125,8 +122,6 @@ internal fun MessageList(
                         actions.onToggleActivity,
                         actions.onOpenTask,
                         onStop = actions.onStopTask,
-                        onWatchLive = actions.onWatchLive,
-                        liveOpening = liveOpening == item.activity.taskId,
                         statusCheck = item.activity.receipt?.let { statusChecks[it.reference] },
                         onWeeklyCheck = actions.onWeeklyCheck,
                     )
@@ -447,8 +442,8 @@ private fun LinkCard(
                 Triple(R.drawable.ic_cart, R.string.link_card_app_title, R.string.link_card_app_body)
             }
 
-            LinkKind.SecurePage -> {
-                Triple(R.drawable.ic_lock, R.string.link_card_secure_title, R.string.link_card_secure_body)
+            LinkKind.Takeover -> {
+                Triple(R.drawable.ic_lock, R.string.link_card_takeover_title, R.string.link_card_takeover_body)
             }
 
             LinkKind.Review -> {
@@ -461,7 +456,13 @@ private fun LinkCard(
         }
     val button =
         link.label.ifBlank {
-            stringResource(if (link.kind == LinkKind.Review) R.string.review_button else R.string.chat_link_open)
+            stringResource(
+                when (link.kind) {
+                    LinkKind.Review -> R.string.review_button
+                    LinkKind.Takeover -> R.string.takeover_button
+                    else -> R.string.chat_link_open
+                },
+            )
         }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         ActionCard(

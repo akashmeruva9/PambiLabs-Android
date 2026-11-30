@@ -215,8 +215,9 @@
     <string name="approval_card_button">Review and approve</string>
     <string name="link_card_app_title">Ready in the merchant\'s app</string>
     <string name="link_card_app_body">Your cart is filled. Check it and pay there yourself.</string>
-    <string name="link_card_secure_title">Take over on a secure page</string>
-    <string name="link_card_secure_body">You control the browser. Pambi waits until you\'re done.</string>
+    <string name="link_card_takeover_title">Pambi needs you on the page</string>
+    <string name="link_card_takeover_body">Open it in Pambi, do this step, then tap Done. Pambi carries on from there.</string>
+    <string name="takeover_button">Open the page</string>
     <string name="link_card_review_title">Ready for your review</string>
     <string name="link_card_review_body">See the final page exactly as it is. You press the last button yourself.</string>
     <string name="link_card_other_title">A link from Pambi</string>
@@ -272,10 +273,9 @@
     <string name="gov_choice_service">The service fixed</string>
     <string name="gov_choice_other">Something else</string>
     <!-- The secure page (take-over) and live view, opened full screen in the app's own browser. -->
-    <string name="secure_page_title">Secure page</string>
-    <string name="live_view_title">Live view</string>
-    <string name="secure_page_failed">The secure page couldn\'t load. Close it and try again.</string>
-    <string name="secure_page_blocked">Pambi can\'t open this page safely in the app.</string>
-    <string name="activity_watch_live">Watch live</string>
-    <string name="live_view_unavailable">Live view isn\'t available right now.</string>
+    <string name="takeover_from_pambi">Pambi: %1$s</string>
+    <string name="takeover_done">Done</string>
+    <string name="takeover_cancel">Cancel</string>
+    <string name="takeover_send_failed">Couldn\'t reach Pambi. Tap Done to try again.</string>
+    <string name="takeover_closed">This step isn\'t waiting for you any more, or can\'t be opened here. Go back to the chat to see what Pambi needs.</string>
 </resources>

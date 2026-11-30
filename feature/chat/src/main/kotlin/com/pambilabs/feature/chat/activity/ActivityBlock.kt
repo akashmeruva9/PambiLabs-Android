@@ -102,8 +102,6 @@ internal fun ActivityBlock(
     onOpenTask: (String) -> Unit,
     modifier: Modifier = Modifier,
     onStop: (taskId: String) -> Unit = {},
-    onWatchLive: (taskId: String) -> Unit = {},
-    liveOpening: Boolean = false,
     statusCheck: StatusCheck? = null,
     onWeeklyCheck: (GovReceipt) -> Unit = {},
 ) {
@@ -136,20 +134,12 @@ internal fun ActivityBlock(
                 }
             }
             // The user is always in control: a running task can be stopped from the chat, even before Pambi has replied.
-            // While Pambi works, the user can also watch its browser live (view only), in the app.
             if (!activity.phase.isOver) {
                 FlowRow(modifier = Modifier.padding(start = 4.dp, bottom = 4.dp)) {
                     TextButton(
                         onClick = { onStop(activity.taskId) },
                         modifier = Modifier.heightIn(min = 48.dp),
                     ) { Text(stringResource(R.string.activity_stop)) }
-                    if (activity.phase == ActivityPhase.Working) {
-                        TextButton(
-                            onClick = { onWatchLive(activity.taskId) },
-                            enabled = !liveOpening,
-                            modifier = Modifier.heightIn(min = 48.dp),
-                        ) { Text(stringResource(R.string.activity_watch_live)) }
-                    }
                 }
             }
             if (activity.comparison.isNotEmpty()) {

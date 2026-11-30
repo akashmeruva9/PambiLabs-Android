@@ -444,31 +444,41 @@ class OkHttpPambiApiTest {
         }
 
     @Test
-    fun `a live view is asked for with a fresh idempotency key each time and the link is read`() =
+    fun `a take-over pass is read with its instruction and prefill`() =
         runBlocking {
-            server.enqueue(json("""{"url":"http://localhost:8080/s/tok-1","expires_in":600}"""))
-            server.enqueue(json("""{"url":"http://localhost:8080/s/tok-2","expires_in":600}"""))
+            server.enqueue(
+                json(
+                    """{"url":"https://www.bills.example/pay","host":"www.bills.example","cookies":[],""" +
+                        """"local_storage":{},"kind":"takeover","instruction":"Solve the sum, then tap Done.",""" +
+                        """"prefill":[{"selector":"#ltscno","value":"30621645"}],"later":1}""",
+                ),
+            )
 
-            val first = api().liveView("task-9") as ApiResult.Ok
-            api().liveView("task-9")
+            val got = api().takeoverSession("task-9") as ApiResult.Ok
 
-            assertEquals("http://localhost:8080/s/tok-1", first.value.url)
-            assertEquals(600L, first.value.expiresIn)
-            // The token never shows up in a log line made from the result.
-            assertTrue("tok-1" !in first.toString())
-            val one = server.takeRequest()
-            val two = server.takeRequest()
-            assertEquals("/v1/tasks/task-9/live", one.path)
-            assertEquals("POST", one.method)
-            assertEquals("Bearer access-1", one.getHeader("Authorization"))
-            assertTrue(one.getHeader("Idempotency-Key") != two.getHeader("Idempotency-Key"))
+            assertEquals("Solve the sum, then tap Done.", got.value.instruction)
+            assertEquals(listOf(PrefillDto("#ltscno", "30621645")), got.value.prefill)
+            assertEquals("/v1/tasks/task-9/takeover-session", server.takeRequest().path)
         }
 
     @Test
-    fun `a task that is not running has no live view`() =
+    fun `a hand-back carries its idempotency key and the page's session`() =
         runBlocking {
-            server.enqueue(json("""{"detail":"not running"}""", 409))
+            server.enqueue(json("""{"accepted":true,"opened":true}""", 202))
 
-            assertEquals(409, (api().liveView("task-9") as ApiResult.Failure).status)
+            val body =
+                TakeoverResultBody(
+                    "https://www.bills.example/bill",
+                    listOf(HandBackCookieDto("JSESSIONID", "s1")),
+                    mapOf("https://www.bills.example" to mapOf("k" to "v")),
+                )
+            assertTrue(api().takeoverResult("task-9", body, "key-1") is ApiResult.Ok)
+            assertTrue("s1" !in body.toString(), "the session never shows up in a log line")
+
+            val sent = server.takeRequest()
+            assertEquals("/v1/tasks/task-9/takeover-result", sent.path)
+            assertEquals("key-1", sent.getHeader("Idempotency-Key"))
+            val text = sent.body.readUtf8()
+            assertTrue("\"name\":\"JSESSIONID\"" in text && "\"local_storage\"" in text, text)
         }
 }

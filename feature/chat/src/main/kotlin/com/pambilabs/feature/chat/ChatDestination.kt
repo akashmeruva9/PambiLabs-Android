@@ -14,8 +14,12 @@ data class ChatDestination(
     val listen: Boolean = false,
 )
 
-/** The final page of a task, opened in the app's own browser for review. */
+/**
+ * A task's page in the app's own browser: the final page for review, or, with [takeover], the page where the user does
+ * a step only they may do (a CAPTCHA, a password) and hands it back with Done.
+ */
 @Serializable
 data class ReviewDestination(
     val taskId: String,
+    val takeover: Boolean = false,
 )

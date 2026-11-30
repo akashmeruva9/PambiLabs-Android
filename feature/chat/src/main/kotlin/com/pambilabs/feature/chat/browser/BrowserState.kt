@@ -17,6 +17,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.setValue
 import androidx.core.net.toUri
+import com.pambilabs.core.data.review.Prefill
 import com.pambilabs.core.data.review.ReceiptPatterns
 
 /** Why the page cannot be shown. */
@@ -137,6 +138,12 @@ internal class BrowserState(
     /** The portal's host the number may be read on: the review's own site. */
     var receiptHost: String = ""
 
+    /** Take-over: fields Pambi typed, filled in again when [prefillPage] has loaded. Not saved: the pass gives it. */
+    var prefill: List<Prefill> = emptyList()
+
+    /** The page (scheme, host and path) the prefill belongs to. */
+    var prefillPage: String = ""
+
     /** The acknowledgement number read on the portal's page after the user submitted, if any. */
     var seenReference by mutableStateOf<String?>(null)
 
@@ -236,3 +243,11 @@ internal class BrowserState(
 }
 
 internal fun hostOf(url: String?): String = url?.let { it.toUri().host }.orEmpty()
+
+/** A page's address without its query and fragment, as the backend keys what it typed there. */
+internal fun pageOf(url: String?): String {
+    val uri = url?.toUri() ?: return ""
+    if (uri.scheme.isNullOrEmpty() || uri.host.isNullOrEmpty()) return ""
+    val port = if (uri.port != -1) ":${uri.port}" else ""
+    return "${uri.scheme}://${uri.host}$port${uri.path?.ifEmpty { "/" } ?: "/"}"
+}

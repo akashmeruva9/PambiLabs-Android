@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The chat is translated in parts; these are the take-over in the app's own browser. -->
+<resources>
+    <string name="takeover_from_pambi">Pambi: %1$s</string>
+    <string name="takeover_done">పూర్తయింది</string>
+    <string name="takeover_cancel">రద్దు చేయండి</string>
+    <string name="takeover_send_failed">Pambiని చేరుకోలేకపోయాం. మళ్లీ ప్రయత్నించడానికి "పూర్తయింది" నొక్కండి.</string>
+    <string name="takeover_closed">ఈ దశ ఇక మీ కోసం వేచి లేదు, లేదా ఇక్కడ తెరవలేము. Pambiకి ఏమి కావాలో చూడటానికి చాట్‌కి తిరిగి వెళ్లండి.</string>
+    <string name="link_card_takeover_title">Pambiకి పేజీలో మీ సహాయం కావాలి</string>
+    <string name="link_card_takeover_body">దీన్ని Pambiలో తెరిచి, ఈ దశ పూర్తి చేసి, "పూర్తయింది" నొక్కండి. Pambi అక్కడి నుంచి కొనసాగిస్తుంది.</string>
+    <string name="takeover_button">పేజీ తెరవండి</string>
+</resources>

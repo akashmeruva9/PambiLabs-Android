@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The chat is translated in parts; these are the take-over in the app's own browser. -->
+<resources>
+    <string name="takeover_from_pambi">Pambi: %1$s</string>
+    <string name="takeover_done">हो गया</string>
+    <string name="takeover_cancel">रद्द करें</string>
+    <string name="takeover_send_failed">Pambi तक नहीं पहुँच सके। फिर से कोशिश करने के लिए "हो गया" दबाएँ।</string>
+    <string name="takeover_closed">यह कदम अब आपका इंतज़ार नहीं कर रहा, या यहाँ नहीं खुल सकता। Pambi को क्या चाहिए, यह देखने के लिए चैट पर वापस जाएँ।</string>
+    <string name="link_card_takeover_title">Pambi को पेज पर आपकी ज़रूरत है</string>
+    <string name="link_card_takeover_body">इसे Pambi में खोलें, यह कदम पूरा करें, फिर "हो गया" दबाएँ। Pambi वहीं से आगे बढ़ेगा।</string>
+    <string name="takeover_button">पेज खोलें</string>
+</resources>

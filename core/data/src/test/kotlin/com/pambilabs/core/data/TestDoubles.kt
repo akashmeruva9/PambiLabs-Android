@@ -5,13 +5,14 @@ import com.pambilabs.core.data.chat.StreamState
 import com.pambilabs.core.data.location.DeviceLocation
 import com.pambilabs.core.data.location.LocationProvider
 import com.pambilabs.core.data.network.ApiResult
-import com.pambilabs.core.data.network.LiveViewDto
 import com.pambilabs.core.data.network.PambiApi
 import com.pambilabs.core.data.network.PlaceDto
 import com.pambilabs.core.data.network.ReviewSessionDto
 import com.pambilabs.core.data.network.SpokenAudio
 import com.pambilabs.core.data.network.SseEvent
 import com.pambilabs.core.data.network.StepDto
+import com.pambilabs.core.data.network.TakeoverResultBody
+import com.pambilabs.core.data.network.TakeoverSessionDto
 import com.pambilabs.core.data.network.TaskDto
 import com.pambilabs.core.data.network.TokensDto
 import com.pambilabs.core.data.session.SessionStore
@@ -224,16 +225,25 @@ internal class FakeApi : PambiApi {
     var secret: ApiResult<Unit> = ApiResult.Ok(Unit)
     var review: ApiResult<ReviewSessionDto> = ApiResult.Failure(409, null)
 
+    var takeover: ApiResult<TakeoverSessionDto> = ApiResult.Offline
+
+    override suspend fun takeoverSession(taskId: String): ApiResult<TakeoverSessionDto> {
+        calls += "takeover-session:$taskId"
+        return takeover
+    }
+
+    override suspend fun takeoverResult(
+        taskId: String,
+        body: TakeoverResultBody,
+        key: String,
+    ): ApiResult<Unit> {
+        calls += "takeover-result:$taskId"
+        return ApiResult.Ok(Unit)
+    }
+
     override suspend fun reviewSession(taskId: String): ApiResult<ReviewSessionDto> {
         calls += "review-session:$taskId"
         return review
-    }
-
-    var live: ApiResult<LiveViewDto> = ApiResult.Failure(409, null)
-
-    override suspend fun liveView(taskId: String): ApiResult<LiveViewDto> {
-        calls += "live:$taskId"
-        return live
     }
 
     override suspend fun reviewed(

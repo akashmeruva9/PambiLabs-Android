@@ -65,8 +65,11 @@ enum class LinkKind {
     /** The merchant's own app, on the cart Pambi filled: the user reviews and pays there. */
     MerchantApp,
 
-    /** The secure page where the user operates the task's browser themselves. */
-    SecurePage,
+    /**
+     * Opens the page where the user does a step only they may do (a CAPTCHA, a password) in the app's own browser; the
+     * url is "pambi-takeover:<taskId>".
+     */
+    Takeover,
 
     /** Opens the final page in the app's own review browser; the url is "pambi-review:<taskId>". */
     Review,

@@ -83,12 +83,12 @@ import com.pambilabs.core.data.chat.GovReceipt
 import com.pambilabs.core.data.chat.LinkKind
 import com.pambilabs.core.data.chat.MessageLink
 import com.pambilabs.core.data.chat.REVIEW_SCHEME
+import com.pambilabs.core.data.chat.TAKEOVER_SCHEME
 import com.pambilabs.core.designsystem.PambiMark
 import com.pambilabs.core.designsystem.PambiWordmark
 import com.pambilabs.feature.chat.activity.ActivityPhase
 import com.pambilabs.feature.chat.activity.TaskActivity
 import com.pambilabs.feature.chat.activity.stepText
-import com.pambilabs.feature.chat.browser.SecurePageDialog
 import com.pambilabs.feature.chat.voice.VoiceModeDialog
 import com.pambilabs.feature.chat.voice.VoiceModeViewModel
 import kotlinx.coroutines.delay
@@ -101,6 +101,7 @@ fun ChatRoute(
     onOpenTask: (taskId: String) -> Unit,
     modifier: Modifier = Modifier,
     onOpenReview: (taskId: String) -> Unit = {},
+    onOpenTakeover: (taskId: String) -> Unit = {},
     listenOnOpen: Boolean = false,
     onOpenHealthCamera: (() -> Unit)? = null,
     onCheckScam: (() -> Unit)? = null,
@@ -211,14 +212,6 @@ fun ChatRoute(
             },
         )
     }
-    // The take-over page or a task's live view, full screen in the app's own browser.
-    state.securePage?.let { page ->
-        SecurePageDialog(
-            link = page.link,
-            title = stringResource(if (page.live) R.string.live_view_title else R.string.secure_page_title),
-            onClose = viewModel::onSecurePageClosed,
-        )
-    }
 
     fun micGranted() =
         ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
@@ -248,7 +241,7 @@ fun ChatRoute(
                 voiceMode.onEnd()
                 when (link?.kind) {
                     LinkKind.Review -> onOpenReview(link.url.removePrefix(REVIEW_SCHEME))
-                    LinkKind.SecurePage -> viewModel.onOpenSecurePage(link.url)
+                    LinkKind.Takeover -> onOpenTakeover(link.url.removePrefix(TAKEOVER_SCHEME))
                     else -> Unit
                 }
             },
@@ -355,8 +348,8 @@ fun ChatRoute(
             when (link.kind) {
                 LinkKind.Review -> onOpenReview(link.url.removePrefix(REVIEW_SCHEME))
 
-                // The take-over page opens in the app's own browser, never in Chrome.
-                LinkKind.SecurePage -> viewModel.onOpenSecurePage(link.url)
+                // A take-over opens in the app's own browser too, with Done to hand the page back to Pambi.
+                LinkKind.Takeover -> onOpenTakeover(link.url.removePrefix(TAKEOVER_SCHEME))
 
                 else -> openLink(context, link)
             }
@@ -364,7 +357,6 @@ fun ChatRoute(
         onQuickReply = { text -> withLocation { viewModel.onQuickReply(text) } },
         onToggleActivity = viewModel::onToggleActivity,
         onStopTask = viewModel::onStopTask,
-        onWatchLive = viewModel::onWatchLive,
         onWeeklyCheck = viewModel::onWeeklyCheck,
         onMenu = onMenu,
         onNewChat = onNewChat,
@@ -390,7 +382,6 @@ internal fun ChatScreen(
     onSuggestion: (String) -> Unit = {},
     onToggleActivity: (taskId: String, phase: ActivityPhase, expanded: Boolean) -> Unit = { _, _, _ -> },
     onStopTask: (taskId: String) -> Unit = {},
-    onWatchLive: (taskId: String) -> Unit = {},
     onWeeklyCheck: (GovReceipt) -> Unit = {},
     options: List<ComposerOption> = emptyList(),
     onVoiceMode: (() -> Unit)? = null,
@@ -421,7 +412,6 @@ internal fun ChatScreen(
                             onQuickReply,
                             onToggleActivity,
                             onStopTask,
-                            onWatchLive,
                             onWeeklyCheck,
                         ) {
                             MessageActions(
@@ -432,7 +422,6 @@ internal fun ChatScreen(
                                 onToggleActivity,
                                 onStopTask,
                                 onWeeklyCheck,
-                                onWatchLive,
                             )
                         },
                 )
@@ -510,7 +499,6 @@ private fun Conversation(
             now = nowProvider,
             actions = actions,
             statusChecks = state.statusChecks,
-            liveOpening = state.liveOpening,
         )
         AnimatedVisibility(
             visible = workingOffScreen && working != null,
@@ -731,8 +719,6 @@ private fun VoiceNoticeText(notice: VoiceNotice?) {
             VoiceNotice.MicUnavailable -> R.string.chat_voice_mic_unavailable
             VoiceNotice.PermissionDenied -> R.string.chat_voice_permission_denied
             VoiceNotice.StopFailed -> R.string.chat_stop_failed
-            VoiceNotice.LiveUnavailable -> R.string.live_view_unavailable
-            VoiceNotice.SecurePageBlocked -> R.string.secure_page_blocked
             VoiceNotice.TooManyDocuments -> R.string.chat_attach_too_many
             VoiceNotice.ConfirmFailed -> R.string.chat_attach_confirm_failed
             VoiceNotice.NoPicker -> R.string.chat_attach_no_picker
