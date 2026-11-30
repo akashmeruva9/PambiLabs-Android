@@ -1,15 +1,22 @@
 package com.pambilabs.feature.chat
 
 import androidx.compose.runtime.Immutable
+import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.pambilabs.core.data.chat.ChatAttachment
 import com.pambilabs.core.data.chat.ChatMessage
 import com.pambilabs.core.data.chat.ChatRepository
 import com.pambilabs.core.data.chat.DEFAULT_CHAT
 import com.pambilabs.core.data.chat.GovPortal
 import com.pambilabs.core.data.chat.GovReceipt
+import com.pambilabs.core.data.chat.MAX_ATTACHMENTS
 import com.pambilabs.core.data.chat.SendResult
+import com.pambilabs.core.data.connections.ConnectionLimits
+import com.pambilabs.core.data.connections.ConnectionsError
+import com.pambilabs.core.data.connections.ConnectionsRepository
+import com.pambilabs.core.data.connections.ConnectionsResult
 import com.pambilabs.core.data.location.LocationExplained
 import com.pambilabs.core.data.review.LiveViewResult
 import com.pambilabs.core.data.review.SecureLink
@@ -20,6 +27,8 @@ import com.pambilabs.core.data.routines.RoutinesRepository
 import com.pambilabs.core.data.routines.RoutinesResult
 import com.pambilabs.core.data.voice.VoiceRecorder
 import com.pambilabs.core.emergency.EmergencyCheck
+import com.pambilabs.core.security.BiometricAuthenticator
+import com.pambilabs.core.security.BiometricResult
 import com.pambilabs.feature.chat.activity.ActivityPhase
 import com.pambilabs.feature.chat.activity.ChatItem
 import com.pambilabs.feature.chat.activity.StatusCheck
@@ -44,6 +53,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.DayOfWeek
 import java.time.LocalTime
+import java.util.UUID
 import javax.inject.Inject
 
 /** What the microphone is doing. */
@@ -71,6 +81,37 @@ enum class VoiceNotice {
     StopFailed,
     LiveUnavailable,
     SecurePageBlocked,
+
+    /** More documents were picked than one message can carry ([MAX_ATTACHMENTS]); the first ones were kept. */
+    TooManyDocuments,
+
+    /** The phone could not confirm it is the user (no screen lock, or locked out), so nothing was saved. */
+    ConfirmFailed,
+
+    /** The phone has no document picker (rare, some locked-down devices). */
+    NoPicker,
+}
+
+/** Why a picked document could not be saved. The chip says it in plain words, with ✕ to remove it. */
+enum class AttachError { TooLarge, UnsupportedType, Full, Unreadable, Network, Failed }
+
+/**
+ * A document the user is attaching to their next message. It is saved to their files (Connections > Files, removable
+ * there) as soon as it is picked; [savedId] is its id there once saved. Only its name, type and size are on the
+ * phone: the contents are read once, uploaded and let go of.
+ */
+@Immutable
+data class ComposerAttachment(
+    /** The picked document's uri: identifies the chip while it is being saved. */
+    val key: String,
+    /** Empty until the phone has read it. */
+    val name: String = "",
+    val mimeType: String = "",
+    val sizeBytes: Long? = null,
+    val savedId: String? = null,
+    val error: AttachError? = null,
+) {
+    val isSaving: Boolean get() = savedId == null && error == null
 }
 
 /** The secure page open full screen: a take-over link from a message, or a task's live view ([live]). */
@@ -97,6 +138,8 @@ data class ChatUiState(
     val securePage: OpenSecurePage? = null,
     /** The task whose live view is being asked for, so its button shows it is busy. */
     val liveOpening: String? = null,
+    /** Documents going with the next message, at most [MAX_ATTACHMENTS]. */
+    val attachments: List<ComposerAttachment> = emptyList(),
 ) {
     /** The user has had the last word and Pambi has not answered yet: show that it is working on it. */
     val isThinking: Boolean get() = messages.isAwaitingReply()
@@ -105,7 +148,11 @@ data class ChatUiState(
     val working: TaskActivity? get() =
         items.firstNotNullOfOrNull { (it as? ChatItem.Activity)?.activity?.takeIf { a -> !a.phase.isOver } }
 
-    val canSend: Boolean get() = input.isNotBlank()
+    /** Words are needed (what to do with the documents), and every document must be saved first. */
+    val canSend: Boolean get() = input.isNotBlank() && attachments.all { it.savedId != null }
+
+    /** Room for another document on this message. */
+    val canAttach: Boolean get() = attachments.size < MAX_ATTACHMENTS
 }
 
 @HiltViewModel
@@ -119,6 +166,8 @@ class ChatViewModel
         private val emergency: EmergencyCheck,
         private val routines: RoutinesRepository,
         private val securePages: SecurePages,
+        private val files: ConnectionsRepository,
+        private val authenticator: BiometricAuthenticator,
     ) : ViewModel() {
         /** Which chat this screen is: part of the route, so it survives the process being recreated. */
         private val chatId: String = savedStateHandle.get<String>("chatId") ?: DEFAULT_CHAT
@@ -131,6 +180,7 @@ class ChatViewModel
         private val checks = MutableStateFlow<Map<String, StatusCheck>>(emptyMap())
         private val securePage = MutableStateFlow<OpenSecurePage?>(null)
         private val liveOpening = MutableStateFlow<String?>(null)
+        private val attachments = MutableStateFlow<List<ComposerAttachment>>(emptyList())
 
         init {
             viewModelScope.launch { explained.value = location.isExplained() }
@@ -152,8 +202,8 @@ class ChatViewModel
             }
 
         private val extras =
-            combine(explained, checks, securePage, liveOpening) { known, set, page, opening ->
-                Extras(known, set, page, opening)
+            combine(explained, checks, securePage, liveOpening, attachments) { known, set, page, opening, attached ->
+                Extras(known, set, page, opening, attached)
             }
 
         val uiState: StateFlow<ChatUiState> =
@@ -174,6 +224,7 @@ class ChatViewModel
                     statusChecks = more.checks,
                     securePage = more.page,
                     liveOpening = more.opening,
+                    attachments = more.attachments,
                 )
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), ChatUiState())
 
@@ -220,11 +271,108 @@ class ChatViewModel
 
         fun onSend() {
             val text = input.value
-            if (text.isBlank()) return
+            // A document still being saved, or one that could not be, holds the message until it is saved or removed.
+            if (text.isBlank() || attachments.value.any { it.savedId == null }) return
             chat.stopSpeaking()
             // Clear at once so the field is ready for the next message; the outbox now owns delivery.
             input.update { "" }
-            send(text)
+            val attached = takeSaved()
+            viewModelScope.launch { chat.send(chatId, text, attached) }
+        }
+
+        // --- attaching documents ---
+
+        /**
+         * Saving a document to the user's files is confirmed with the phone's biometrics or screen lock first, as it
+         * is in Connections (Android rule 6: Vault writes need a BiometricPrompt). True only when the user confirmed.
+         */
+        suspend fun confirmSave(
+            activity: FragmentActivity,
+            title: String,
+            subtitle: String?,
+        ): Boolean {
+            val result = authenticator.authenticate(activity, title, subtitle)
+            if (result != BiometricResult.Success && result != BiometricResult.Canceled) {
+                notice.value = VoiceNotice.ConfirmFailed
+            }
+            return result == BiometricResult.Success
+        }
+
+        /**
+         * The user picked documents with the system picker and confirmed saving them. Each becomes a chip at once, and
+         * is checked and saved to their files with a label from [labelFormat] ("From chat: %1$s"). At most
+         * [MAX_ATTACHMENTS] in all; any more are left out and the user is told.
+         */
+        fun onDocumentsPicked(
+            uris: List<String>,
+            labelFormat: String,
+        ) {
+            notice.value = null
+            val fresh = uris.distinct().filter { uri -> attachments.value.none { it.key == uri } }
+            val room = (MAX_ATTACHMENTS - attachments.value.size).coerceAtLeast(0)
+            if (fresh.size > room) notice.value = VoiceNotice.TooManyDocuments
+            fresh.take(room).forEach { uri ->
+                attachments.update { it + ComposerAttachment(key = uri) }
+                viewModelScope.launch { save(uri, labelFormat) }
+            }
+        }
+
+        /** ＋ > Attach a document with [MAX_ATTACHMENTS] already on the message: nothing to pick, say why. */
+        fun onAttachFull() {
+            notice.value = VoiceNotice.TooManyDocuments
+        }
+
+        fun onPickerUnavailable() {
+            notice.value = VoiceNotice.NoPicker
+        }
+
+        /** ✕ on a chip: it does not go with the message, and the copy saved for it is deleted from the user's files. */
+        fun onRemoveAttachment(key: String) {
+            val gone = attachments.value.firstOrNull { it.key == key } ?: return
+            attachments.update { list -> list.filterNot { it.key == key } }
+            gone.savedId?.let { id -> viewModelScope.launch { files.deleteFile(id) } }
+        }
+
+        private suspend fun save(
+            uri: String,
+            labelFormat: String,
+        ) {
+            val picked =
+                when (val r = files.describeFile(uri)) {
+                    is ConnectionsResult.Success -> r.value
+                    is ConnectionsResult.Failure -> return change(uri) { it.copy(error = r.error.toAttachError()) }
+                }
+            change(uri) { it.copy(name = picked.name, mimeType = picked.mimeType, sizeBytes = picked.sizeBytes) }
+            val label = attachLabel(labelFormat, picked.name.substringBeforeLast('.').ifBlank { picked.name })
+            when (val r = files.uploadFile(UUID.randomUUID().toString(), picked, label)) {
+                is ConnectionsResult.Success -> {
+                    if (attachments.value.any { it.key == uri }) {
+                        change(uri) { it.copy(savedId = r.value.id) }
+                    } else {
+                        // Removed while it was being saved: it is not wanted, so it is not kept either.
+                        files.deleteFile(r.value.id)
+                    }
+                }
+
+                is ConnectionsResult.Failure -> {
+                    change(uri) { it.copy(error = r.error.toAttachError()) }
+                }
+            }
+        }
+
+        private fun change(
+            key: String,
+            edit: (ComposerAttachment) -> ComposerAttachment,
+        ) = attachments.update { list -> list.map { if (it.key == key) edit(it) else it } }
+
+        /** The saved documents, as they go with a message; the chips are cleared. */
+        private fun takeSaved(): List<ChatAttachment> {
+            val saved =
+                attachments.value.mapNotNull { a ->
+                    a.savedId?.let { ChatAttachment(it, a.name, a.mimeType, a.sizeBytes) }
+                }
+            attachments.update { list -> list.filter { it.savedId == null } }
+            return saved
         }
 
         /** The user tapped Stop on a running task. The task's own steps then show it as stopped. */
@@ -343,13 +491,23 @@ class ChatViewModel
                 return
             }
             voice.value = VoiceState.Sending
+            // Saved documents go with what is said; ones still saving wait for the next message.
+            val attached =
+                attachments.value.mapNotNull { a ->
+                    a.savedId?.let { ChatAttachment(it, a.name, a.mimeType, a.sizeBytes) }
+                }
             viewModelScope.launch {
+                val result = chat.sendVoice(chatId, recording, attached)
                 notice.value =
-                    when (chat.sendVoice(chatId, recording)) {
+                    when (result) {
                         SendResult.Delivered -> null
                         SendResult.Retryable -> VoiceNotice.NoConnection
                         SendResult.Rejected -> VoiceNotice.Failed
                     }
+                if (result == SendResult.Delivered) {
+                    val sent = attached.map { it.id }.toSet()
+                    attachments.update { list -> list.filterNot { it.savedId in sent } }
+                }
                 voice.value = VoiceState.Idle
             }
         }
@@ -372,7 +530,7 @@ class ChatViewModel
         }
 
         private fun send(text: String) {
-            viewModelScope.launch { chat.send(chatId, text) }
+            viewModelScope.launch { chat.send(chatId, text, emptyList()) }
         }
 
         private companion object {
@@ -390,7 +548,31 @@ private data class Extras(
     val checks: Map<String, StatusCheck>,
     val page: OpenSecurePage?,
     val opening: String?,
+    val attachments: List<ComposerAttachment>,
 )
+
+private fun ConnectionsError.toAttachError(): AttachError =
+    when (this) {
+        ConnectionsError.TooLarge -> AttachError.TooLarge
+        ConnectionsError.UnsupportedType -> AttachError.UnsupportedType
+        ConnectionsError.Full -> AttachError.Full
+        ConnectionsError.EmptyFile, ConnectionsError.FileUnreadable -> AttachError.Unreadable
+        ConnectionsError.Network -> AttachError.Network
+        else -> AttachError.Failed
+    }
+
+/** [format] with [name], shortened with "…" so the whole label fits the backend's 40 characters. */
+internal fun attachLabel(
+    format: String,
+    name: String,
+): String {
+    val max = ConnectionLimits.MAX_FILE_LABEL
+    val trimmed = name.trim()
+    val full = format.format(trimmed)
+    if (full.length <= max) return full
+    val room = (max - (full.length - trimmed.length) - 1).coerceAtLeast(1)
+    return format.format(trimmed.take(room).trimEnd() + "…").take(max)
+}
 
 /** The routine's name in the list: the number is what the user recognises. */
 internal fun statusTitle(receipt: GovReceipt): String =

@@ -32,4 +32,26 @@
     <string name="voice_mode_stop">ఆపండి</string>
     <string name="voice_mode_talk">మాట్లాడు</string>
     <string name="voice_mode_end">ముగించు</string>
+    <!-- Attaching documents to a message (saved to the user's files first). -->
+    <string name="chat_option_attach">పత్రాన్ని జత చేయండి</string>
+    <string name="chat_option_attach_hint">PDF లేదా ఫోటో, 3 వరకు. Pambi దీన్ని ఫారమ్‌కు జత చేయగలదు</string>
+    <string name="chat_attach_label">చాట్ నుండి: %1$s</string>
+    <string name="chat_attach_confirm_title">మీ పత్రాల్లో సేవ్ చేయాలా?</string>
+    <string name="chat_attach_confirm_subtitle">ఇది మీరేనని నిర్ధారించండి. Pambi దీన్ని ఫారమ్‌కు జత చేయగలదు, ఎప్పుడూ చదవదు. కనెక్షన్స్‌లో దీన్ని తొలగించవచ్చు.</string>
+    <string name="chat_attach_saving">సేవ్ అవుతోంది…</string>
+    <string name="chat_attach_saved">మీ పత్రాల్లో సేవ్ అయింది</string>
+    <string name="chat_attach_remove">%1$s తీసివేయండి</string>
+    <string name="chat_attach_chip">జత చేసింది: %1$s. %2$s</string>
+    <string name="chat_attach_unnamed">పత్రం</string>
+    <string name="chat_attach_note">మీ పత్రాల్లో సేవ్ అవుతుంది, అక్కడ మీరు తొలగించవచ్చు. మాస్క్ చేసిన ఆధార్ మాత్రమే వాడండి.</string>
+    <string name="chat_attach_on_message">జత చేసిన పత్రం: %1$s</string>
+    <string name="chat_attach_error_too_large">చాలా పెద్దది: 10 MB వరకు. దీన్ని తీసివేసి చిన్న ఫైల్ ఎంచుకోండి.</string>
+    <string name="chat_attach_error_type">PDF, JPEG, PNG లేదా WebP మాత్రమే. దీన్ని తీసివేసి వేరొకటి ఎంచుకోండి.</string>
+    <string name="chat_attach_error_full">మీ పత్రాలు నిండిపోయాయి (30). కనెక్షన్స్‌లో కొన్ని తొలగించండి.</string>
+    <string name="chat_attach_error_unreadable">ఈ ఫైల్ చదవలేకపోయాం. దీన్ని తీసివేసి మళ్ళీ ఎంచుకోండి.</string>
+    <string name="chat_attach_error_network">ఇంటర్నెట్ లేదు, కాబట్టి సేవ్ కాలేదు. దీన్ని తీసివేసి మళ్ళీ ప్రయత్నించండి.</string>
+    <string name="chat_attach_error_failed">సేవ్ చేయలేకపోయాం. దీన్ని తీసివేసి మళ్ళీ ప్రయత్నించండి.</string>
+    <string name="chat_attach_too_many">ఒక మెసేజ్‌లో 3 పత్రాల వరకు పంపవచ్చు. మొదటివి జత చేశాం.</string>
+    <string name="chat_attach_confirm_failed">ఇది మీరేనని నిర్ధారించలేకపోయాం, కాబట్టి ఏమీ సేవ్ కాలేదు. సెట్టింగ్స్‌లో స్క్రీన్ లాక్ పెట్టండి, లేదా మళ్ళీ ప్రయత్నించండి.</string>
+    <string name="chat_attach_no_picker">ఈ ఫోన్‌లో పత్రాలు ఎంచుకునే యాప్ లేదు.</string>
 </resources>

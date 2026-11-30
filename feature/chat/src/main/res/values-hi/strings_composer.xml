@@ -32,4 +32,26 @@
     <string name="voice_mode_stop">रोकें</string>
     <string name="voice_mode_talk">बोलें</string>
     <string name="voice_mode_end">बंद करें</string>
+    <!-- Attaching documents to a message (saved to the user's files first). -->
+    <string name="chat_option_attach">दस्तावेज़ जोड़ें</string>
+    <string name="chat_option_attach_hint">PDF या फ़ोटो, 3 तक। Pambi इसे फ़ॉर्म में लगा सकता है</string>
+    <string name="chat_attach_label">चैट से: %1$s</string>
+    <string name="chat_attach_confirm_title">अपने दस्तावेज़ों में सेव करें?</string>
+    <string name="chat_attach_confirm_subtitle">पुष्टि करें कि यह आप हैं। Pambi इसे फ़ॉर्म में लगा सकता है, कभी पढ़ता नहीं। आप इसे कनेक्शन में हटा सकते हैं।</string>
+    <string name="chat_attach_saving">सेव हो रहा है…</string>
+    <string name="chat_attach_saved">आपके दस्तावेज़ों में सेव हुआ</string>
+    <string name="chat_attach_remove">%1$s हटाएँ</string>
+    <string name="chat_attach_chip">जोड़ा गया: %1$s. %2$s</string>
+    <string name="chat_attach_unnamed">दस्तावेज़</string>
+    <string name="chat_attach_note">आपके दस्तावेज़ों में सेव होता है, जहाँ आप इसे हटा सकते हैं। सिर्फ़ मास्क्ड आधार ही लगाएँ।</string>
+    <string name="chat_attach_on_message">जोड़ा गया दस्तावेज़: %1$s</string>
+    <string name="chat_attach_error_too_large">बहुत बड़ी है: 10 MB तक। इसे हटाकर छोटी फ़ाइल चुनें।</string>
+    <string name="chat_attach_error_type">सिर्फ़ PDF, JPEG, PNG या WebP। इसे हटाकर दूसरी चुनें।</string>
+    <string name="chat_attach_error_full">आपके दस्तावेज़ भर गए हैं (30)। कनेक्शन में कुछ हटाएँ।</string>
+    <string name="chat_attach_error_unreadable">यह फ़ाइल पढ़ी नहीं जा सकी। इसे हटाकर फिर से चुनें।</string>
+    <string name="chat_attach_error_network">इंटरनेट नहीं है, इसलिए सेव नहीं हुआ। इसे हटाकर फिर कोशिश करें।</string>
+    <string name="chat_attach_error_failed">सेव नहीं हो सका। इसे हटाकर फिर कोशिश करें।</string>
+    <string name="chat_attach_too_many">एक मैसेज में 3 दस्तावेज़ तक जा सकते हैं। पहले वाले जोड़ दिए गए।</string>
+    <string name="chat_attach_confirm_failed">पुष्टि नहीं हो सकी कि यह आप हैं, इसलिए कुछ सेव नहीं हुआ। सेटिंग्स में स्क्रीन लॉक लगाएँ, या फिर कोशिश करें।</string>
+    <string name="chat_attach_no_picker">इस फ़ोन में दस्तावेज़ चुनने वाला कोई ऐप नहीं है।</string>
 </resources>

@@ -2,6 +2,7 @@ package com.pambilabs.feature.chat
 
 import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
+import com.pambilabs.core.data.chat.ChatAttachment
 import com.pambilabs.core.data.chat.ChatMessage
 import com.pambilabs.core.data.chat.ChatRepository
 import com.pambilabs.core.data.chat.GovPortal
@@ -12,6 +13,11 @@ import com.pambilabs.core.data.chat.Sender
 import com.pambilabs.core.data.chat.StepKind
 import com.pambilabs.core.data.chat.StepStatus
 import com.pambilabs.core.data.chat.TaskStep
+import com.pambilabs.core.data.connections.ConnectionsError
+import com.pambilabs.core.data.connections.ConnectionsRepository
+import com.pambilabs.core.data.connections.ConnectionsResult
+import com.pambilabs.core.data.connections.PickedFile
+import com.pambilabs.core.data.connections.SavedFile
 import com.pambilabs.core.data.health.EmergencyAlerts
 import com.pambilabs.core.data.health.EmergencyReason
 import com.pambilabs.core.data.location.LocationExplained
@@ -24,6 +30,8 @@ import com.pambilabs.core.data.routines.RoutinesResult
 import com.pambilabs.core.data.voice.Recording
 import com.pambilabs.core.data.voice.VoiceRecorder
 import com.pambilabs.core.emergency.EmergencyCheck
+import com.pambilabs.core.security.BiometricAuthenticator
+import com.pambilabs.core.security.BiometricResult
 import com.pambilabs.feature.chat.activity.ActivityPhase
 import com.pambilabs.feature.chat.activity.ChatItem
 import com.pambilabs.feature.chat.activity.StatusCheck
@@ -63,6 +71,8 @@ class ChatViewModelTest {
     private val recorder = mockk<VoiceRecorder>(relaxed = true)
     private val routines = mockk<RoutinesRepository>(relaxed = true)
     private val securePages = mockk<SecurePages>(relaxed = true)
+    private val files = mockk<ConnectionsRepository>(relaxed = true)
+    private val authenticator = mockk<BiometricAuthenticator>(relaxed = true)
     private val alerts = EmergencyAlerts()
     private val location =
         mockk<LocationExplained>(relaxed = true) {
@@ -87,6 +97,8 @@ class ChatViewModelTest {
                     EmergencyCheck(alerts),
                     routines,
                     securePages,
+                    files,
+                    authenticator,
                 )
             vm.uiState.test {
                 assertEquals(ChatUiState(locationExplained = false), awaitItem())
@@ -111,6 +123,8 @@ class ChatViewModelTest {
                     EmergencyCheck(alerts),
                     routines,
                     securePages,
+                    files,
+                    authenticator,
                 )
             vm.uiState.test {
                 awaitItem()
@@ -133,6 +147,8 @@ class ChatViewModelTest {
                     EmergencyCheck(alerts),
                     routines,
                     securePages,
+                    files,
+                    authenticator,
                 )
             vm.uiState.test {
                 awaitItem()
@@ -157,6 +173,8 @@ class ChatViewModelTest {
                 EmergencyCheck(alerts),
                 routines,
                 securePages,
+                files,
+                authenticator,
             )
         vm.onInputChanged("  ")
         vm.onSend()
@@ -174,6 +192,8 @@ class ChatViewModelTest {
                 EmergencyCheck(alerts),
                 routines,
                 securePages,
+                files,
+                authenticator,
             )
         vm.onRetry("m1")
         coVerify { chat.retry("m1") }
@@ -191,6 +211,8 @@ class ChatViewModelTest {
                     EmergencyCheck(alerts),
                     routines,
                     securePages,
+                    files,
+                    authenticator,
                 )
             vm.uiState.test {
                 assertEquals("Book a bus", expectMostRecentItem().input)
@@ -215,6 +237,8 @@ class ChatViewModelTest {
                     EmergencyCheck(alerts),
                     routines,
                     securePages,
+                    files,
+                    authenticator,
                 )
             vm.uiState.test {
                 awaitItem()
@@ -244,6 +268,8 @@ class ChatViewModelTest {
                     EmergencyCheck(alerts),
                     routines,
                     securePages,
+                    files,
+                    authenticator,
                 )
             vm.uiState.test {
                 awaitItem()
@@ -270,6 +296,8 @@ class ChatViewModelTest {
                     EmergencyCheck(alerts),
                     routines,
                     securePages,
+                    files,
+                    authenticator,
                 )
             vm.uiState.test {
                 awaitItem()
@@ -298,6 +326,8 @@ class ChatViewModelTest {
                     EmergencyCheck(alerts),
                     routines,
                     securePages,
+                    files,
+                    authenticator,
                 )
             vm.uiState.test {
                 awaitItem()
@@ -326,6 +356,8 @@ class ChatViewModelTest {
                     EmergencyCheck(alerts),
                     routines,
                     securePages,
+                    files,
+                    authenticator,
                 )
             vm.uiState.test {
                 awaitItem()
@@ -355,6 +387,8 @@ class ChatViewModelTest {
                     EmergencyCheck(alerts),
                     routines,
                     securePages,
+                    files,
+                    authenticator,
                 )
             vm.uiState.test {
                 awaitItem()
@@ -383,6 +417,8 @@ class ChatViewModelTest {
                     EmergencyCheck(alerts),
                     routines,
                     securePages,
+                    files,
+                    authenticator,
                 )
             vm.uiState.test {
                 awaitItem()
@@ -407,6 +443,8 @@ class ChatViewModelTest {
                     EmergencyCheck(alerts),
                     routines,
                     securePages,
+                    files,
+                    authenticator,
                 )
             vm.uiState.test {
                 awaitItem()
@@ -433,6 +471,8 @@ class ChatViewModelTest {
                     EmergencyCheck(alerts),
                     routines,
                     securePages,
+                    files,
+                    authenticator,
                 )
             vm.uiState.test {
                 awaitItem()
@@ -460,6 +500,8 @@ class ChatViewModelTest {
                     EmergencyCheck(alerts),
                     routines,
                     securePages,
+                    files,
+                    authenticator,
                 )
             vm.uiState.test {
                 awaitItem()
@@ -485,6 +527,8 @@ class ChatViewModelTest {
                     EmergencyCheck(alerts),
                     routines,
                     securePages,
+                    files,
+                    authenticator,
                 )
             vm.uiState.test {
                 awaitItem()
@@ -506,6 +550,8 @@ class ChatViewModelTest {
                     EmergencyCheck(alerts),
                     routines,
                     securePages,
+                    files,
+                    authenticator,
                 )
             vm.uiState.test {
                 awaitItem()
@@ -541,6 +587,8 @@ class ChatViewModelTest {
                 EmergencyCheck(alerts),
                 routines,
                 securePages,
+                files,
+                authenticator,
             )
             coVerify { chat.refreshActivity("task-9") }
         }
@@ -557,6 +605,8 @@ class ChatViewModelTest {
                     EmergencyCheck(alerts),
                     routines,
                     securePages,
+                    files,
+                    authenticator,
                 )
             vm.onInputChanged("ambulance bulao")
 
@@ -579,6 +629,8 @@ class ChatViewModelTest {
                     EmergencyCheck(alerts),
                     routines,
                     securePages,
+                    files,
+                    authenticator,
                 )
             vm.onInputChanged("I accidentally ordered two pizzas")
 
@@ -602,6 +654,8 @@ class ChatViewModelTest {
                     EmergencyCheck(alerts),
                     routines,
                     securePages,
+                    files,
+                    authenticator,
                 )
             vm.uiState.test {
                 awaitItem()
@@ -629,6 +683,8 @@ class ChatViewModelTest {
             EmergencyCheck(alerts),
             routines,
             securePages,
+            files,
+            authenticator,
         )
 
     @Test
@@ -678,4 +734,155 @@ class ChatViewModelTest {
             }
             coVerify(exactly = 3) { securePages.live("task-1") }
         }
+
+    // --- attaching documents ---
+
+    private fun attachVm() =
+        ChatViewModel(
+            SavedStateHandle(mapOf("chatId" to "chat-a")),
+            chat,
+            recorder,
+            location,
+            EmergencyCheck(alerts),
+            routines,
+            securePages,
+            files,
+            authenticator,
+        )
+
+    private fun picked(
+        uri: String,
+        name: String,
+        type: String = "application/pdf",
+    ) {
+        coEvery { files.describeFile(uri) } returns ConnectionsResult.Success(PickedFile(uri, name, type, 2_048))
+    }
+
+    private fun savesAs(
+        name: String,
+        id: String,
+    ) {
+        coEvery { files.uploadFile(any(), match { it.name == name }, any()) } returns
+            ConnectionsResult.Success(SavedFile(id, "From chat: $name", name, "application/pdf", 2_048, null))
+    }
+
+    @Test
+    fun `picked documents are saved to the user's files and go with the message by id`() =
+        runTest {
+            picked("content://a", "bill.pdf")
+            savesAs("bill.pdf", "file-1")
+            val vm = attachVm()
+            vm.uiState.test {
+                awaitItem()
+                vm.onDocumentsPicked(listOf("content://a"), "From chat: %1\$s")
+                val chip = expectMostRecentItem().attachments.single()
+                assertEquals("bill.pdf", chip.name)
+                assertEquals("file-1", chip.savedId)
+                coVerify { files.uploadFile(any(), any(), "From chat: bill") }
+
+                vm.onInputChanged("Attach this to my complaint")
+                assertTrue(expectMostRecentItem().canSend)
+                vm.onSend()
+                val after = expectMostRecentItem()
+                assertTrue(after.attachments.isEmpty())
+                assertEquals("", after.input)
+                cancelAndIgnoreRemainingEvents()
+            }
+            coVerify {
+                chat.send(
+                    "chat-a",
+                    "Attach this to my complaint",
+                    listOf(ChatAttachment("file-1", "bill.pdf", "application/pdf", 2_048)),
+                )
+            }
+        }
+
+    @Test
+    fun `a document still saving or that failed holds the message until it is removed`() =
+        runTest {
+            picked("content://big", "scan.pdf")
+            coEvery { files.uploadFile(any(), any(), any()) } returns
+                ConnectionsResult.Failure(ConnectionsError.TooLarge)
+            val vm = attachVm()
+            vm.onInputChanged("Upload this")
+            vm.onDocumentsPicked(listOf("content://big"), "%1\$s")
+            vm.uiState.test {
+                val failed = expectMostRecentItem()
+                assertEquals(AttachError.TooLarge, failed.attachments.single().error)
+                assertFalse(failed.canSend)
+                vm.onSend()
+                coVerify(exactly = 0) { chat.send(any(), any(), any()) }
+
+                vm.onRemoveAttachment("content://big")
+                val cleared = expectMostRecentItem()
+                assertTrue(cleared.attachments.isEmpty())
+                assertTrue(cleared.canSend)
+                cancelAndIgnoreRemainingEvents()
+            }
+            // Nothing was saved, so there is nothing to delete.
+            coVerify(exactly = 0) { files.deleteFile(any()) }
+        }
+
+    @Test
+    fun `removing a saved document deletes the copy kept for it`() =
+        runTest {
+            picked("content://a", "bill.pdf")
+            savesAs("bill.pdf", "file-1")
+            val vm = attachVm()
+            vm.onDocumentsPicked(listOf("content://a"), "%1\$s")
+            vm.onRemoveAttachment("content://a")
+            assertTrue(
+                vm.uiState.value.attachments
+                    .isEmpty(),
+            )
+            coVerify { files.deleteFile("file-1") }
+        }
+
+    @Test
+    fun `at most three documents go with a message, and the user is told when more were picked`() =
+        runTest {
+            listOf("a", "b", "c", "d").forEach {
+                picked("content://$it", "$it.pdf")
+                savesAs("$it.pdf", "file-$it")
+            }
+            val vm = attachVm()
+            vm.uiState.test {
+                awaitItem()
+                vm.onDocumentsPicked(listOf("content://a", "content://a", "content://b"), "%1\$s")
+                vm.onDocumentsPicked(listOf("content://c", "content://d"), "%1\$s")
+                val state = expectMostRecentItem()
+                assertEquals(listOf("a.pdf", "b.pdf", "c.pdf"), state.attachments.map { it.name })
+                assertEquals(VoiceNotice.TooManyDocuments, state.notice)
+                assertFalse(state.canAttach)
+                cancelAndIgnoreRemainingEvents()
+            }
+            coVerify(exactly = 0) { files.describeFile("content://d") }
+        }
+
+    @Test
+    fun `saving needs the user's own confirmation, and a phone that cannot confirm says so`() =
+        runTest {
+            val vm = attachVm()
+            val activity = mockk<androidx.fragment.app.FragmentActivity>()
+            coEvery { authenticator.authenticate(activity, any(), any()) } returns BiometricResult.Success
+            assertTrue(vm.confirmSave(activity, "t", null))
+            coEvery { authenticator.authenticate(activity, any(), any()) } returns BiometricResult.Canceled
+            assertFalse(vm.confirmSave(activity, "t", null))
+            assertNull(vm.uiState.value.notice)
+            coEvery { authenticator.authenticate(activity, any(), any()) } returns BiometricResult.Unavailable
+            vm.uiState.test {
+                awaitItem()
+                assertFalse(vm.confirmSave(activity, "t", null))
+                assertEquals(VoiceNotice.ConfirmFailed, expectMostRecentItem().notice)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `a label for a saved document fits the backend's 40 characters`() {
+        assertEquals("From chat: bill", attachLabel("From chat: %1\$s", "bill"))
+        val long = attachLabel("From chat: %1\$s", "a".repeat(60))
+        assertEquals(40, long.length)
+        assertTrue(long.endsWith("…"))
+    }
 }

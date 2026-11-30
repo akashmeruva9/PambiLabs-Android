@@ -12,6 +12,8 @@ android {
 dependencies {
     implementation(project(":core:data"))
     implementation(project(":core:emergency"))
+    // Saving a document to the user's files is confirmed with biometrics, as in Connections (Android rule 6).
+    implementation(project(":core:security"))
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.webkit)

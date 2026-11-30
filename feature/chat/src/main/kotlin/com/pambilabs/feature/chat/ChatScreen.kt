@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.widget.Toast
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -73,6 +74,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
+import androidx.fragment.app.FragmentActivity
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -252,9 +254,39 @@ fun ChatRoute(
             },
         )
     }
+    // ＋ > Attach a document: the system picker (no storage permission), then the same confirmation Connections asks
+    // for before saving a document, then each is saved to the user's files and shows as a chip above the composer.
+    val activity = LocalActivity.current as? FragmentActivity
+    val scope = rememberCoroutineScope()
+    val attachTitle = stringResource(R.string.chat_attach_confirm_title)
+    val attachSubtitle = stringResource(R.string.chat_attach_confirm_subtitle)
+    val attachLabelFormat = stringResource(R.string.chat_attach_label)
+    val pickDocuments =
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+            val host = activity
+            if (uris.isEmpty() || host == null) return@rememberLauncherForActivityResult
+            scope.launch {
+                if (viewModel.confirmSave(host, attachTitle, attachSubtitle)) {
+                    viewModel.onDocumentsPicked(uris.map { it.toString() }, attachLabelFormat)
+                }
+            }
+        }
     val complaintDraft = stringResource(R.string.chat_option_complaint_draft)
     val options =
         buildList {
+            add(
+                ComposerOption(R.string.chat_option_attach, R.string.chat_option_attach_hint, R.drawable.ic_attach) {
+                    if (!state.canAttach) {
+                        viewModel.onAttachFull()
+                    } else {
+                        try {
+                            pickDocuments.launch(DOCUMENT_TYPES)
+                        } catch (_: ActivityNotFoundException) {
+                            viewModel.onPickerUnavailable()
+                        }
+                    }
+                },
+            )
             add(
                 ComposerOption(R.string.chat_option_voice, R.string.chat_option_voice_hint, R.drawable.ic_waveform) {
                     openVoiceMode()
@@ -317,6 +349,7 @@ fun ChatRoute(
             withLocation(viewModel::onSend)
         },
         onRetry = viewModel::onRetry,
+        onRemoveAttachment = viewModel::onRemoveAttachment,
         onOpenTask = onOpenTask,
         onOpenLink = { link ->
             when (link.kind) {
@@ -361,6 +394,7 @@ internal fun ChatScreen(
     onWeeklyCheck: (GovReceipt) -> Unit = {},
     options: List<ComposerOption> = emptyList(),
     onVoiceMode: (() -> Unit)? = null,
+    onRemoveAttachment: (String) -> Unit = {},
     clock: () -> Long = System::currentTimeMillis,
 ) {
     Column(modifier = modifier.fillMaxSize()) {
@@ -414,6 +448,7 @@ internal fun ChatScreen(
                     onMic,
                     options = options,
                     onVoiceMode = onVoiceMode,
+                    onRemoveAttachment = onRemoveAttachment,
                 )
             }
 
@@ -555,6 +590,9 @@ private fun WorkingPill(
 
 private const val TICK_MS = 1_000L
 
+/** What the backend keeps for Pambi to attach to a form (docs/app-api.md, "Files"). */
+private val DOCUMENT_TYPES = arrayOf("application/pdf", "image/jpeg", "image/png", "image/webp")
+
 /** The menu on the left, the name in the middle, and a new chat on the right, as in the apps people already know. */
 @Composable
 private fun Header(
@@ -695,6 +733,9 @@ private fun VoiceNoticeText(notice: VoiceNotice?) {
             VoiceNotice.StopFailed -> R.string.chat_stop_failed
             VoiceNotice.LiveUnavailable -> R.string.live_view_unavailable
             VoiceNotice.SecurePageBlocked -> R.string.secure_page_blocked
+            VoiceNotice.TooManyDocuments -> R.string.chat_attach_too_many
+            VoiceNotice.ConfirmFailed -> R.string.chat_attach_confirm_failed
+            VoiceNotice.NoPicker -> R.string.chat_attach_no_picker
         }
     Text(
         text = stringResource(res),

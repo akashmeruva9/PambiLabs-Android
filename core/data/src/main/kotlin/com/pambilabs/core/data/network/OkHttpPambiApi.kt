@@ -136,11 +136,12 @@ internal class OkHttpPambiApi(
         text: String,
         location: DeviceLocation?,
         chat: String,
+        attachments: List<String>,
     ): ApiResult<Unit> =
         signedIn { token ->
             post(
                 "v1/messages",
-                json.encode(MessageBody.serializer(), MessageBody(text)),
+                json.encode(MessageBody.serializer(), MessageBody(text, attachments.ifEmpty { null })),
                 token,
                 idempotencyKey,
                 location,
@@ -164,9 +165,17 @@ internal class OkHttpPambiApi(
         mimeType: String,
         location: DeviceLocation?,
         chat: String,
+        attachments: List<String>,
     ): ApiResult<Unit> =
         signedIn { token ->
             post("v1/voice", audio.toRequestBody(mimeType.toMediaType()), token, idempotencyKey, location, chat)
+                .let { request ->
+                    if (attachments.isEmpty()) {
+                        request
+                    } else {
+                        request.newBuilder().header("X-Pambi-Attachments", attachments.joinToString(",")).build()
+                    }
+                }
         }.discard()
 
     override suspend fun spokenReply(id: String): ApiResult<SpokenAudio> =

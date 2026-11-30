@@ -16,10 +16,14 @@ interface ChatRepository {
     /** Fetches a task's steps again, for one whose activity was missed (the app was closed while it ran). */
     suspend fun refreshActivity(taskId: String)
 
-    /** Saves the message to the outbox immediately and sends it as soon as there is a connection. */
+    /**
+     * Saves the message to the outbox immediately and sends it as soon as there is a connection. [attachments] are
+     * documents already saved to the user's files; they go with the message and show on its bubble.
+     */
     suspend fun send(
         chatId: String,
         text: String,
+        attachments: List<ChatAttachment> = emptyList(),
     )
 
     /**
@@ -38,6 +42,7 @@ interface ChatRepository {
     suspend fun sendVoice(
         chatId: String,
         recording: Recording,
+        attachments: List<ChatAttachment> = emptyList(),
     ): SendResult
 
     /** Stops a spoken reply that is still playing, for example when the user starts to speak. */

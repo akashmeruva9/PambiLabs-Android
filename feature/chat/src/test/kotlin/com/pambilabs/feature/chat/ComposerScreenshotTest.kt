@@ -10,9 +10,12 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.LayoutDirection
 import com.github.takahirom.roborazzi.captureScreenRoboImage
+import com.pambilabs.core.data.chat.ChatAttachment
 import com.pambilabs.core.data.chat.LinkKind
 import com.pambilabs.core.data.chat.MessageLink
+import com.pambilabs.core.data.chat.SendState
 import com.pambilabs.core.designsystem.PambiTheme
+import com.pambilabs.feature.chat.activity.ChatItem
 import com.pambilabs.feature.chat.voice.VoiceModeScreen
 import com.pambilabs.feature.chat.voice.VoiceModeUiState
 import com.pambilabs.feature.chat.voice.VoicePhase
@@ -74,6 +77,75 @@ class ComposerScreenshotTest {
                 onVoiceMode = {},
             )
         }
+
+    private fun attaching() =
+        @Composable {
+            ChatScreen(
+                state =
+                    ChatUiState(
+                        input = "Attach these to my electricity complaint",
+                        items =
+                            listOf(
+                                ChatItem.User(
+                                    "m1",
+                                    "Upload this to the passport form",
+                                    spoken = false,
+                                    sendState = SendState.Sent,
+                                    atMillis = 0,
+                                    attachments =
+                                        listOf(
+                                            ChatAttachment("file-0", "masked-aadhaar.pdf", "application/pdf", 90_000),
+                                        ),
+                                ),
+                            ),
+                        attachments =
+                            listOf(
+                                ComposerAttachment(
+                                    "content://1",
+                                    "electricity-bill-november-2026.pdf",
+                                    "application/pdf",
+                                    245_000,
+                                    savedId = "file-1",
+                                ),
+                                ComposerAttachment("content://2", "meter-photo.jpg", "image/jpeg", 1_900_000),
+                                ComposerAttachment(
+                                    "content://3",
+                                    "scan.pdf",
+                                    "application/pdf",
+                                    14_000_000,
+                                    error = AttachError.TooLarge,
+                                ),
+                            ),
+                    ),
+                onMic = {},
+                onStopRecording = {},
+                onCancelRecording = {},
+                onInputChanged = {},
+                onSend = {},
+                onRetry = {},
+                onOpenTask = {},
+                onMenu = {},
+                onNewChat = {},
+                options = options,
+                onVoiceMode = {},
+            )
+        }
+
+    @Test fun attachments_light() {
+        show(dark = false, content = attaching())
+        capture("attachments_light")
+    }
+
+    @Test fun attachments_dark() {
+        show(content = attaching())
+        capture("attachments_dark")
+    }
+
+    @Test fun attachments_large_font() {
+        RuntimeEnvironment.setFontScale(2f)
+        show(content = attaching())
+        capture("attachments_large_font")
+    }
 
     private fun capture(name: String) = captureScreenRoboImage("screenshots/composer_$name.png")
 

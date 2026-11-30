@@ -103,6 +103,8 @@ internal data class DeviceDto(
 @Serializable
 internal data class MessageBody(
     val text: String,
+    /** Saved files sent with the message; left out when there are none, for older servers. */
+    val attachments: List<String>? = null,
 )
 
 @Serializable

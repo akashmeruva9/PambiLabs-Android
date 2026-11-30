@@ -1,6 +1,7 @@
 package com.pambilabs.feature.chat.activity
 
 import androidx.compose.runtime.Immutable
+import com.pambilabs.core.data.chat.ChatAttachment
 import com.pambilabs.core.data.chat.ChatMessage
 import com.pambilabs.core.data.chat.GovForm
 import com.pambilabs.core.data.chat.GovReceipt
@@ -103,6 +104,8 @@ sealed interface ChatItem {
         val spoken: Boolean,
         val sendState: SendState,
         val atMillis: Long,
+        /** Documents sent with the message, shown on its bubble by name. */
+        val attachments: List<ChatAttachment> = emptyList(),
     ) : ChatItem {
         override val key: String get() = id
     }
@@ -459,6 +462,7 @@ private fun itemOf(
             spoken,
             message.sendState,
             message.createdAtMillis,
+            message.attachments,
         )
     }
     val outcome =

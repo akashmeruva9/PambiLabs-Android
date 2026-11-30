@@ -79,4 +79,9 @@ data class ChatMessageEntity(
     val taskRef: String? = null,
     /** Who wrote it, for a [SenderValue.HELPER] message: the helper's name ("From Riya"). Null otherwise. */
     val senderName: String? = null,
+    /**
+     * Documents the user attached to their message, as JSON: each saved file's backend id, name, type and size.
+     * Never the contents (those were uploaded and are not kept on the phone). Null for none.
+     */
+    val attachments: String? = null,
 )

@@ -51,6 +51,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -59,6 +60,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.pambilabs.core.data.chat.ChatAttachment
 import com.pambilabs.core.data.chat.GovReceipt
 import com.pambilabs.core.data.chat.LinkKind
 import com.pambilabs.core.data.chat.MessageLink
@@ -185,18 +187,20 @@ private fun UserMessage(
                         onClick = { showTime = !showTime },
                     ),
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 11.dp),
-            ) {
-                if (item.spoken) {
-                    Icon(
-                        painterResource(R.drawable.ic_mic),
-                        contentDescription = null,
-                        modifier = Modifier.padding(end = 8.dp).size(16.dp).alpha(0.7f),
-                    )
+            Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 11.dp)) {
+                item.attachments.forEach { AttachedRow(it) }
+                if (item.text.isNotBlank() || item.attachments.isEmpty()) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (item.spoken) {
+                            Icon(
+                                painterResource(R.drawable.ic_mic),
+                                contentDescription = null,
+                                modifier = Modifier.padding(end = 8.dp).size(16.dp).alpha(0.7f),
+                            )
+                        }
+                        Text(text = item.text, style = MaterialTheme.typography.bodyLarge)
+                    }
                 }
-                Text(text = item.text, style = MaterialTheme.typography.bodyLarge)
             }
         }
         AnimatedVisibility(visible = showTime) {
@@ -213,6 +217,33 @@ private fun UserMessage(
             )
         }
         SendStateLabel(item, onRetry)
+    }
+}
+
+/** A document sent with the message: its icon and name, read out as "Attached document: bill.pdf". */
+@Composable
+private fun AttachedRow(attachment: ChatAttachment) {
+    val name = attachment.name.ifBlank { stringResource(R.string.chat_attach_unnamed) }
+    val description = stringResource(R.string.chat_attach_on_message, name)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier =
+            Modifier
+                .padding(bottom = 6.dp)
+                .clearAndSetSemantics { contentDescription = description },
+    ) {
+        Icon(
+            painterResource(attachmentIcon(attachment.mimeType)),
+            contentDescription = null,
+            modifier = Modifier.size(18.dp),
+        )
+        Text(
+            text = name,
+            style = MaterialTheme.typography.labelLarge,
+            maxLines = 1,
+            overflow = TextOverflow.MiddleEllipsis,
+            modifier = Modifier.padding(start = 8.dp),
+        )
     }
 }
 

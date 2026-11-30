@@ -163,6 +163,7 @@ internal class FakeApi : PambiApi {
         mimeType: String,
         location: DeviceLocation?,
         chat: String,
+        attachments: List<String>,
     ): ApiResult<Unit> {
         calls += "voice:$idempotencyKey:${audio.size}:$mimeType"
         lastLocation = location
@@ -180,6 +181,7 @@ internal class FakeApi : PambiApi {
         text: String,
         location: DeviceLocation?,
         chat: String,
+        attachments: List<String>,
     ): ApiResult<Unit> {
         calls += "send:$idempotencyKey"
         lastLocation = location

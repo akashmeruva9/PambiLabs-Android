@@ -68,10 +68,12 @@ sealed interface RemoteEvent {
 interface ChatRemote {
     val events: Flow<RemoteEvent>
 
+    /** [attachmentIds] are saved files sent with the message (at most [MAX_ATTACHMENTS]). */
     suspend fun send(
         messageId: String,
         text: String,
         chatId: String = DEFAULT_CHAT_ID,
+        attachmentIds: List<String> = emptyList(),
     ): SendResult
 
     /** A spoken message; the backend hears it in whatever Indian language it is in. */
@@ -80,6 +82,7 @@ interface ChatRemote {
         audio: ByteArray,
         mimeType: String,
         chatId: String = DEFAULT_CHAT_ID,
+        attachmentIds: List<String> = emptyList(),
     ): SendResult
 
     /** Removes a chat on the backend. Delivered also when it was already gone; Rejected while its work is running. */

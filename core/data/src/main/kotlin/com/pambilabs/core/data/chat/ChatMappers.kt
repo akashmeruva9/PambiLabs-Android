@@ -4,6 +4,10 @@ import com.pambilabs.core.database.ChatMessageEntity
 import com.pambilabs.core.database.SendStateValue
 import com.pambilabs.core.database.SenderValue
 import com.pambilabs.core.database.TaskStatusValue
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.Json
 
 internal fun ChatMessageEntity.toModel() =
     ChatMessage(
@@ -25,6 +29,7 @@ internal fun ChatMessageEntity.toModel() =
             },
         createdAtMillis = createdAtMillis,
         taskRef = taskRef,
+        attachments = decodeAttachments(attachments),
         link =
             linkUrl?.let { url ->
                 MessageLink(
@@ -77,3 +82,38 @@ internal fun TaskStatus.toValue(): String =
         TaskStatus.Cancelled -> TaskStatusValue.CANCELLED
         TaskStatus.Unknown -> TaskStatusValue.WORKING
     }
+
+/** How a message's attachments are kept in the database column. Unknown keys are ignored, so older rows still read. */
+@Serializable
+private data class StoredAttachment(
+    val id: String,
+    val name: String = "",
+    val type: String = "",
+    val size: Long? = null,
+)
+
+private val attachmentsJson = Json { ignoreUnknownKeys = true }
+private val attachmentsSerializer = ListSerializer(StoredAttachment.serializer())
+
+internal fun encodeAttachments(attachments: List<ChatAttachment>): String? =
+    if (attachments.isEmpty()) {
+        null
+    } else {
+        attachmentsJson.encodeToString(
+            attachmentsSerializer,
+            attachments.map { StoredAttachment(it.id, it.name, it.mimeType, it.sizeBytes) },
+        )
+    }
+
+internal fun decodeAttachments(stored: String?): List<ChatAttachment> {
+    if (stored.isNullOrBlank()) return emptyList()
+    return try {
+        attachmentsJson
+            .decodeFromString(attachmentsSerializer, stored)
+            .map { ChatAttachment(it.id, it.name, it.type, it.size) }
+    } catch (_: SerializationException) {
+        emptyList()
+    } catch (_: IllegalArgumentException) {
+        emptyList()
+    }
+}

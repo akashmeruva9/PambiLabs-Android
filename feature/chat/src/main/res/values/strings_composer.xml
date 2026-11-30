@@ -32,4 +32,26 @@
     <string name="voice_mode_stop">Stop</string>
     <string name="voice_mode_talk">Talk</string>
     <string name="voice_mode_end">End</string>
+    <!-- Attaching documents to a message (saved to the user's files first). -->
+    <string name="chat_option_attach">Attach a document</string>
+    <string name="chat_option_attach_hint">PDF or photo, up to 3. Pambi can add it to a form</string>
+    <string name="chat_attach_label">From chat: %1$s</string>
+    <string name="chat_attach_confirm_title">Save to your documents?</string>
+    <string name="chat_attach_confirm_subtitle">Confirm it\'s you. Pambi can attach it to a form, never read it. You can delete it in Connections.</string>
+    <string name="chat_attach_saving">Saving…</string>
+    <string name="chat_attach_saved">Saved to your documents</string>
+    <string name="chat_attach_remove">Remove %1$s</string>
+    <string name="chat_attach_chip">Attached: %1$s. %2$s</string>
+    <string name="chat_attach_unnamed">Document</string>
+    <string name="chat_attach_note">Saved to your documents, where you can delete them. Use a masked Aadhaar only.</string>
+    <string name="chat_attach_on_message">Attached document: %1$s</string>
+    <string name="chat_attach_error_too_large">Too big: up to 10 MB. Remove it and pick a smaller one.</string>
+    <string name="chat_attach_error_type">Only PDF, JPEG, PNG or WebP. Remove it and pick another.</string>
+    <string name="chat_attach_error_full">Your documents are full (30). Delete some in Connections.</string>
+    <string name="chat_attach_error_unreadable">Couldn\'t read this file. Remove it and pick it again.</string>
+    <string name="chat_attach_error_network">No connection, so it wasn\'t saved. Remove it and try again.</string>
+    <string name="chat_attach_error_failed">Couldn\'t save it. Remove it and try again.</string>
+    <string name="chat_attach_too_many">A message can carry up to 3 documents. The first ones were added.</string>
+    <string name="chat_attach_confirm_failed">Couldn\'t confirm it\'s you, so nothing was saved. Set a screen lock in Settings, or try again.</string>
+    <string name="chat_attach_no_picker">This phone has no app to pick documents.</string>
 </resources>

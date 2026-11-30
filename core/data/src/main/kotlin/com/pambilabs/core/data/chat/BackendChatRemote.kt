@@ -274,14 +274,16 @@ internal class BackendChatRemote(
         messageId: String,
         text: String,
         chatId: String,
-    ): SendResult = api.sendMessage(messageId, text, locations.current(), chatId).toSendResult()
+        attachmentIds: List<String>,
+    ): SendResult = api.sendMessage(messageId, text, locations.current(), chatId, attachmentIds).toSendResult()
 
     override suspend fun sendVoice(
         messageId: String,
         audio: ByteArray,
         mimeType: String,
         chatId: String,
-    ): SendResult = api.sendVoice(messageId, audio, mimeType, locations.current(), chatId).toSendResult()
+        attachmentIds: List<String>,
+    ): SendResult = api.sendVoice(messageId, audio, mimeType, locations.current(), chatId, attachmentIds).toSendResult()
 
     override suspend fun deleteChat(chatId: String): SendResult {
         // The original conversation was never a chat on the backend, and a chat it never heard of is already gone.

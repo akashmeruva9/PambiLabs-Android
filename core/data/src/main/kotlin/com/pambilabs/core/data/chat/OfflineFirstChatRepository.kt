@@ -146,6 +146,7 @@ internal class OfflineFirstChatRepository(
     override suspend fun send(
         chatId: String,
         text: String,
+        attachments: List<ChatAttachment>,
     ) {
         val trimmed = text.trim()
         if (trimmed.isEmpty()) return
@@ -162,6 +163,7 @@ internal class OfflineFirstChatRepository(
                 sendState = SendStateValue.PENDING,
                 createdAtMillis = now,
                 chatId = chatId,
+                attachments = encodeAttachments(attachments.take(MAX_ATTACHMENTS)),
             ),
         )
         flushOutbox()
@@ -185,13 +187,30 @@ internal class OfflineFirstChatRepository(
     override suspend fun sendVoice(
         chatId: String,
         recording: Recording,
+        attachments: List<ChatAttachment>,
     ): SendResult {
         // The id is the idempotency key; a recording is sent once, so a fresh one each time is right.
-        val result = remote.sendVoice(newId(), recording.bytes, recording.mimeType, chatId)
+        val sent = attachments.take(MAX_ATTACHMENTS)
+        val id = newId()
+        val result = remote.sendVoice(id, recording.bytes, recording.mimeType, chatId, sent.map { it.id })
         if (result == SendResult.Delivered) {
             val now = clock()
             dao.insertChatIfMissing(ChatEntity(chatId, title = "", createdAtMillis = now, updatedAtMillis = now))
             dao.touchChat(chatId, now)
+            // The words come back from the backend as "I heard: ..."; the documents sent with them show here.
+            if (sent.isNotEmpty()) {
+                dao.upsert(
+                    ChatMessageEntity(
+                        id = id,
+                        sender = SenderValue.USER,
+                        text = "",
+                        sendState = SendStateValue.SENT,
+                        createdAtMillis = now,
+                        chatId = chatId,
+                        attachments = encodeAttachments(sent),
+                    ),
+                )
+            }
         }
         return result
     }
@@ -210,7 +229,8 @@ internal class OfflineFirstChatRepository(
         flushLock.withLock {
             for (message in dao.outbox()) {
                 dao.setSendState(message.id, SendStateValue.SENDING)
-                when (remote.send(message.id, message.text, message.chatId)) {
+                val attached = decodeAttachments(message.attachments).map { it.id }
+                when (remote.send(message.id, message.text, message.chatId, attached)) {
                     SendResult.Delivered -> {
                         dao.setSendState(message.id, SendStateValue.SENT)
                         retryDelayMs = FIRST_RETRY_MS

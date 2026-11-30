@@ -41,7 +41,24 @@ data class ChatMessage(
     val taskRef: String? = null,
     /** For a [Sender.Helper] message, the helper's name ("From Riya"). */
     val senderName: String? = null,
+    /** Documents the user attached to their message; saved to their files first. */
+    val attachments: List<ChatAttachment> = emptyList(),
 )
+
+/**
+ * A document attached to a message: one of the user's saved files (Connections > Files), by the backend's id. Pambi
+ * is told its name and id and can attach it to a form; nobody reads its contents.
+ */
+data class ChatAttachment(
+    val id: String,
+    val name: String,
+    val mimeType: String,
+    /** Null when the phone could not tell. */
+    val sizeBytes: Long? = null,
+)
+
+/** The most documents one message can carry; the backend refuses more. */
+const val MAX_ATTACHMENTS: Int = 3
 
 /** What a link under one of Pambi's messages opens. */
 enum class LinkKind {

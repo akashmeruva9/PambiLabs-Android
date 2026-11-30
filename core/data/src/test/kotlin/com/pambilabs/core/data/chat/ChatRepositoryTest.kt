@@ -193,6 +193,7 @@ private class ScriptedRemote : ChatRemote {
     override val events: Flow<RemoteEvent> = incoming
 
     val chatsSentTo = mutableListOf<String>()
+    val attachedSent = mutableListOf<List<String>>()
     val deletedChats = mutableListOf<String>()
     var deleteResult: SendResult = SendResult.Delivered
 
@@ -205,8 +206,10 @@ private class ScriptedRemote : ChatRemote {
         messageId: String,
         text: String,
         chatId: String,
+        attachmentIds: List<String>,
     ): SendResult {
         chatsSentTo += chatId
+        attachedSent += attachmentIds
         sent += text
         return if (results.isEmpty()) SendResult.Delivered else results.removeAt(0)
     }
@@ -216,7 +219,9 @@ private class ScriptedRemote : ChatRemote {
         audio: ByteArray,
         mimeType: String,
         chatId: String,
+        attachmentIds: List<String>,
     ): SendResult {
+        attachedSent += attachmentIds
         sent += "voice:$mimeType:${audio.size}"
         return if (results.isEmpty()) SendResult.Delivered else results.removeAt(0)
     }
@@ -380,6 +385,65 @@ class ChatRepositoryTest {
             // Nothing was put in the outbox or the conversation.
             assertEquals(emptyList<ChatMessage>(), repo.messages(DEFAULT_CHAT).first())
         }
+
+    @Test
+    fun `attached documents are sent with the message by id, and kept on its bubble across the outbox`() =
+        runTest {
+            val network = FakeNetwork(initial = false)
+            val repo = repository(network)
+            runCurrent()
+            val bill = ChatAttachment("file-1", "bill.pdf", "application/pdf", 2_048)
+            val photo = ChatAttachment("file-2", "aadhaar.jpg", "image/jpeg", null)
+
+            repo.send(DEFAULT_CHAT, "Attach these to my complaint", listOf(bill, photo))
+            assertEquals(
+                listOf(bill, photo),
+                repo
+                    .messages(DEFAULT_CHAT)
+                    .first()
+                    .single()
+                    .attachments,
+            )
+
+            network.online.value = true
+            runCurrent()
+            assertEquals(listOf(listOf("file-1", "file-2")), remote.attachedSent)
+            assertEquals(
+                listOf(bill, photo),
+                repo
+                    .messages(DEFAULT_CHAT)
+                    .first()
+                    .single()
+                    .attachments,
+            )
+        }
+
+    @Test
+    fun `a recording with documents shows them on a bubble of its own once delivered`() =
+        runTest {
+            val repo = repository(FakeNetwork(initial = true))
+            runCurrent()
+            val bill = ChatAttachment("file-1", "bill.pdf", "application/pdf", 2_048)
+
+            assertEquals(
+                SendResult.Delivered,
+                repo.sendVoice(DEFAULT_CHAT, Recording(ByteArray(8), "audio/mp4", 2_000), listOf(bill)),
+            )
+
+            assertEquals(listOf(listOf("file-1")), remote.attachedSent)
+            val shown = repo.messages(DEFAULT_CHAT).first().single()
+            assertEquals(Sender.User, shown.sender)
+            assertEquals(listOf(bill), shown.attachments)
+        }
+
+    @Test
+    fun `stored attachments that cannot be read are dropped, not a crash`() {
+        assertEquals(emptyList<ChatAttachment>(), decodeAttachments("not json"))
+        assertEquals(emptyList<ChatAttachment>(), decodeAttachments(null))
+        val one = listOf(ChatAttachment("file-1", "a.pdf", "application/pdf", 1))
+        assertEquals(one, decodeAttachments(encodeAttachments(one)))
+        assertNull(encodeAttachments(emptyList()))
+    }
 
     @Test
     fun `a spoken reply is played, unless the user turned that off`() =

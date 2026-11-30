@@ -75,12 +75,16 @@ internal interface PambiApi {
         version: String,
     ): ApiResult<Unit>
 
-    /** [location] is sent with the message, so "order food" can mean "near here". */
+    /**
+     * [location] is sent with the message, so "order food" can mean "near here". [attachments] are saved files' ids
+     * (`POST /v1/me/files`) sent with it; the backend refuses any that are not the user's own.
+     */
     suspend fun sendMessage(
         idempotencyKey: String,
         text: String,
         location: DeviceLocation?,
         chat: String = DEFAULT_CHAT_ID,
+        attachments: List<String> = emptyList(),
     ): ApiResult<Unit>
 
     suspend fun deleteChat(chat: String): ApiResult<Unit>
@@ -92,6 +96,7 @@ internal interface PambiApi {
         mimeType: String,
         location: DeviceLocation?,
         chat: String = DEFAULT_CHAT_ID,
+        attachments: List<String> = emptyList(),
     ): ApiResult<Unit>
 
     /** A spoken reply the stream announced, by its id. */
