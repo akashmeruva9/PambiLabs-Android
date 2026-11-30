@@ -205,11 +205,12 @@ class ActivityModelTest {
     }
 
     @Test
-    fun `open while working, shut when done, and a user's choice holds only for that phase`() {
+    fun `shut by default, and a user's choice holds only for that phase`() {
         val working = buildActivities(listOf(step(1, StepKind.Open, StepStatus.Running))).single()
         val done = buildActivities(listOf(step(1, StepKind.Open), step(2, StepKind.Done))).single()
-        assertTrue(working.isExpanded(null))
+        assertFalse(working.isExpanded(null))
         assertFalse(done.isExpanded(null))
+        assertTrue(working.isExpanded(Toggle(ActivityPhase.Working, expanded = true)))
         val shutWhileWorking = Toggle(ActivityPhase.Working, expanded = false)
         assertFalse(working.isExpanded(shutWhileWorking))
         // Auto-collapses when done even after the user opened it while working.

@@ -198,9 +198,12 @@ internal fun List<ChatMessage>.isAwaitingReply(): Boolean {
     return last.isVoiceEcho() || (last.sender == Sender.User && last.sendState == SendState.Sent)
 }
 
-/** Open while Pambi works or waits for the user, shut once it is over, unless the user chose otherwise. */
+/**
+ * Shut by default (owner's decision, 30 Nov 2026): the header already says the current step in one line. It opens
+ * only when the user taps it, and that choice holds for the current phase.
+ */
 internal fun TaskActivity.isExpanded(toggle: Toggle?): Boolean =
-    if (toggle != null && toggle.phase == phase) toggle.expanded else !phase.isOver
+    if (toggle != null && toggle.phase == phase) toggle.expanded else false
 
 /**
  * Builds each task's activity from its steps. [cards] is what the task cards say about each backend task: a final

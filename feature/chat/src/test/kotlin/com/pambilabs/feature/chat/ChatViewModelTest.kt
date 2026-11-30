@@ -558,14 +558,14 @@ class ChatViewModelTest {
                 messages.value = listOf(ChatMessage("u1", Sender.User, "order atta", SendState.Sent, 1))
                 steps.value = listOf(step(1, StepKind.Open, StepStatus.Running, at = 10))
                 var activity = expectMostRecentItem().items.last() as ChatItem.Activity
+                assertFalse(activity.expanded, "the steps start shut")
+
+                vm.onToggleActivity("t1", ActivityPhase.Working, expanded = false)
+                activity = awaitItem().items.last() as ChatItem.Activity
                 assertTrue(activity.expanded)
 
                 vm.onToggleActivity("t1", ActivityPhase.Working, expanded = true)
-                activity = awaitItem().items.last() as ChatItem.Activity
-                assertFalse(activity.expanded)
-
-                vm.onToggleActivity("t1", ActivityPhase.Working, expanded = false)
-                assertTrue((awaitItem().items.last() as ChatItem.Activity).expanded)
+                assertFalse((awaitItem().items.last() as ChatItem.Activity).expanded)
 
                 steps.value = steps.value + step(2, StepKind.Done, at = 20)
                 activity = awaitItem().items.filterIsInstance<ChatItem.Activity>().single()
