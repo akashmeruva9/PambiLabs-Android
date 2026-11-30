@@ -74,7 +74,7 @@
     <string name="explore_filter_all">All</string>
     <string name="explore_try_it">Try it</string>
     <string name="explore_example_label">Try saying</string>
-    <string name="explore_workflow_review_note">Pambi does the legwork and stops before paying or submitting. You review the final page and confirm it yourself.</string>
+    <string name="explore_workflow_review_note">Pambi handles every step and stops before paying or submitting. You review the final page and confirm it yourself.</string>
     <string name="explore_close">Close</string>
 
     <!-- The routine sheet -->
@@ -250,7 +250,7 @@
 
     <string name="wf_routines_title">Routines</string>
     <string name="wf_routines_summary">Repeat any request on a schedule, or with one tap.</string>
-    <string name="wf_routines_details">Save anything you ask for often. Pambi runs it on your schedule, or when you tap Run, does the legwork and stops before paying, so all that\'s left is to review and confirm.</string>
+    <string name="wf_routines_details">Save anything you ask for often. Pambi runs it on your schedule, or when you tap Run, handles every step and stops before paying, so all that\'s left is to review and confirm.</string>
     <string name="wf_routines_example">Every Monday at 8 am, order 2 litres of milk</string>
 
     <string name="wf_look_up_title">Look something up</string>

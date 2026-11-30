@@ -44,7 +44,7 @@ Never hardcode these values in code. Read them from build config or environment 
 
 ## 1A. Review, then confirm (non-negotiable)
 
-Pambi does the legwork; the user makes the decision. This section applies to every channel, every site, every connector, every runbook and every new tool or flow.
+Pambi does the work; the user makes the decision. This section applies to every channel, every site, every connector, every runbook and every new tool or flow.
 
 **What it covers.** Any step that:
 - **spends or moves money:** orders, bookings, tickets, rides, recharges, bill payments, subscriptions and renewals, transfers, donations, tips, adding money to a wallet, paid upgrades;
