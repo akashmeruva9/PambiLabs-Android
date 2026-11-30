@@ -39,6 +39,7 @@ import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pambilabs.core.data.secret.SecretKind
+import com.pambilabs.core.designsystem.secretSurfacePolicy
 
 /**
  * Shows the secure box whenever a task waits for a one-time code or a site login, on any screen. The window
@@ -81,7 +82,7 @@ internal fun SecretBox(
     val request = state.request ?: return
     Dialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn, dismissOnClickOutside = false),
+        properties = DialogProperties(securePolicy = secretSurfacePolicy(), dismissOnClickOutside = false),
     ) {
         Surface(shape = MaterialTheme.shapes.extraLarge, tonalElevation = 6.dp) {
             Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {

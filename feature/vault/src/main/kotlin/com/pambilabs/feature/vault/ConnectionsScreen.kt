@@ -109,6 +109,7 @@ import com.pambilabs.core.designsystem.PambiSegmentedTabs
 import com.pambilabs.core.designsystem.PambiStatusColors
 import com.pambilabs.core.designsystem.PambiTag
 import com.pambilabs.core.designsystem.mirrorInRtl
+import com.pambilabs.core.designsystem.secretSurfacePolicy
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -1199,7 +1200,7 @@ internal fun SecureSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        properties = ModalBottomSheetProperties(securePolicy = SecureFlagPolicy.SecureOn),
+        properties = ModalBottomSheetProperties(securePolicy = secretSurfacePolicy()),
     ) {
         Column(
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -1341,7 +1342,7 @@ private fun ConfirmRemoval(
     val mail = pending is PendingRemoval.Mail
     AlertDialog(
         onDismissRequest = actions.onRemoveDismissed,
-        properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn),
+        properties = DialogProperties(securePolicy = secretSurfacePolicy()),
         icon =
             if (mail) {
                 { DangerIcon(ConnectionsIcons.Logout) }
