@@ -203,6 +203,8 @@ internal data class ReviewSessionDto(
     /** Set for a government portal: how its acknowledgement number and confirmation page read. */
     @SerialName("reference_pattern") val referencePattern: String? = null,
     @SerialName("receipt_pattern") val receiptPattern: String? = null,
+    /** Fields Pambi typed on the page, filled in again once it loads. */
+    val prefill: List<PrefillDto> = emptyList(),
 )
 
 /** `POST /v1/tasks/{id}/takeover-session`: the review pass plus what to do and the fields to fill in again. */

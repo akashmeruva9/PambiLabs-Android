@@ -123,6 +123,10 @@ class ReviewRepository
                                 r.value.referencePattern?.let { ref ->
                                     r.value.receiptPattern?.let { ReceiptPatterns(ref, it) }
                                 },
+                            prefill =
+                                r.value.prefill
+                                    .filter { it.selector.isNotBlank() }
+                                    .map { Prefill(it.selector, it.value) },
                         ),
                     )
                 }
