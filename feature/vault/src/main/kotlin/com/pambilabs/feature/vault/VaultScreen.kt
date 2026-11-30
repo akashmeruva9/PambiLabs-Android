@@ -40,8 +40,12 @@ fun VaultRoute(
     val promptTitle = stringResource(R.string.vault_confirm_title)
     val promptSubtitle = stringResource(R.string.vault_confirm_subtitle)
 
-    // Screenshots and the recents preview stay blocked on this tab.
-    SecureWindowEffect()
+    // The list shows only site names and statuses ("Session saved"), never a username or password, so it can be
+    // screenshotted and screen-recorded. While a login, password or document form is open the window is blocked (the
+    // forms' own sheets and dialogs are also SecureFlagPolicy.SecureOn).
+    if (connections.loginForm != null || connections.secretForm != null || connections.fileForm != null) {
+        SecureWindowEffect()
+    }
     // Read the lists each time the tab is shown or the app comes back to it.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { connectionsViewModel.refresh() }
 
