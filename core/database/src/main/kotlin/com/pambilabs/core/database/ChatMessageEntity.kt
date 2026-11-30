@@ -68,7 +68,7 @@ data class ChatMessageEntity(
     val taskStep: String? = null,
     /** Which chat the message belongs to. Messages from before there were chats are in [DEFAULT_CHAT_ID]. */
     @ColumnInfo(defaultValue = DEFAULT_CHAT_ID) val chatId: String = DEFAULT_CHAT_ID,
-    // A button under Pambi's message that opens a link: the merchant's app on its cart, or the secure page.
+    // A button under Pambi's message that opens a link: the merchant's app on its cart, a review or a take-over.
     val linkUrl: String? = null,
     val linkLabel: String? = null,
     /** "app", "review" or "takeover"; unknown values are shown as a plain link, and old "secure" ones not at all. */

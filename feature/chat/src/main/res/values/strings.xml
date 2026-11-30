@@ -80,7 +80,7 @@
     <string name="secret_notification_otp">A site sent you a code. Tap to enter it.</string>
     <string name="secret_notification_login">A site needs your login. Tap to enter it securely.</string>
     <string name="secret_notification_title">Pambi needs you</string>
-    <string name="review_secure">Secure page</string>
+    <string name="review_secure">Secure connection</string>
     <string name="review_button">Review and pay</string>
     <string name="review_closed">This is no longer waiting for you. Check the chat for what happened.</string>
     <string name="review_offline">No connection. Check your internet and try again.</string>
@@ -272,7 +272,7 @@
     <string name="gov_choice_repair">A repair</string>
     <string name="gov_choice_service">The service fixed</string>
     <string name="gov_choice_other">Something else</string>
-    <!-- The secure page (take-over) and live view, opened full screen in the app's own browser. -->
+    <!-- A take-over: the page in the app's own browser, with Pambi's instruction and Done. -->
     <string name="takeover_from_pambi">Pambi: %1$s</string>
     <string name="takeover_done">Done</string>
     <string name="takeover_cancel">Cancel</string>

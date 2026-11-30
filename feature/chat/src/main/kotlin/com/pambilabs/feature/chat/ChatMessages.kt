@@ -427,7 +427,7 @@ private fun ApprovalCard(onReview: () -> Unit) {
 
 /**
  * The link under a message, as a card that says where it goes: the merchant's app on the cart Pambi filled, the
- * in-app review of the final page, or the secure page. For a cart in the merchant's app, the newest message also
+ * in-app review of the final page, or a take-over in the app's own browser. For a cart in the merchant's app, the newest message also
  * offers the two answers Pambi is waiting for.
  */
 @Composable

@@ -8,11 +8,6 @@ data class AppConfig(
     val webBaseUrl: String,
     val supportEmail: String,
     val versionName: String,
-    /**
-     * Debug builds only: the in-app secure page may load over plain http from localhost or 127.0.0.1 (a backend on
-     * the developer's computer, reached through `adb reverse`). Always false in a release build.
-     */
-    val allowLocalHttp: Boolean = false,
 ) {
     val privacyUrl: String get() = "$webBaseUrl/privacy"
     val termsUrl: String get() = "$webBaseUrl/terms"
