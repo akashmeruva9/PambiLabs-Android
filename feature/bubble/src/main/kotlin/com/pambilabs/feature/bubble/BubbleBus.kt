@@ -100,6 +100,17 @@ class BubbleBus
 
         private var session: Pair<String, Long>? = null
 
+        /**
+         * The language the user last spoke with Pambi in through the bubble ("te-IN"), from the backend's answer. The
+         * bubble's own lines are said in it when nothing more specific is known. In memory only.
+         */
+        @Volatile var lastLanguage: String? = null
+            private set
+
+        fun heardIn(language: String?) {
+            language?.trim()?.takeIf { it.isNotEmpty() }?.let { lastLanguage = it }
+        }
+
         /** When the share prompt last came up, so the bubble can tell a launch that never happened (Xiaomi). */
         @Volatile var panelOpenedAtMillis: Long = 0L
 

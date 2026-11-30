@@ -29,6 +29,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.pambilabs.core.data.app.AppForeground
 import com.pambilabs.core.data.chat.ChatRepository
 import com.pambilabs.core.data.chat.TaskStatus
 import com.pambilabs.core.data.screen.AppIntents
@@ -38,11 +39,13 @@ import com.pambilabs.core.data.screen.ScamAction
 import com.pambilabs.core.data.screen.ScamActionKind
 import com.pambilabs.core.data.screen.ScreenHelpRepository
 import com.pambilabs.core.designsystem.PambiTheme
+import com.pambilabs.core.i18n.LocaleManager
 import com.pambilabs.feature.bubble.BubbleBus
 import com.pambilabs.feature.bubble.BubbleController
 import com.pambilabs.feature.bubble.BubbleSystem
 import com.pambilabs.feature.bubble.GuideRequest
 import com.pambilabs.feature.bubble.R
+import com.pambilabs.feature.bubble.backendCode
 import com.pambilabs.feature.bubble.capture.BoxMapper
 import com.pambilabs.feature.bubble.capture.GuideFreshness
 import com.pambilabs.feature.bubble.capture.PxRect
@@ -101,6 +104,10 @@ class BubbleService : Service() {
 
     @Inject lateinit var voice: PhoneVoice
 
+    @Inject lateinit var foreground: AppForeground
+
+    @Inject lateinit var locales: LocaleManager
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val main = Handler(Looper.getMainLooper())
     private lateinit var wm: WindowManager
@@ -131,6 +138,9 @@ class BubbleService : Service() {
     private var tabParams: WindowManager.LayoutParams? = null
     private var dismiss: DismissTargetView? = null
     private var hiddenNow = false
+
+    /** Pambi's own app is in front: everything here is out of sight and quiet until the user leaves it. */
+    private var inAppNow = false
     private var minimisedNow = false
     private var menuOpen = false
 
@@ -202,17 +212,18 @@ class BubbleService : Service() {
         startInForeground()
         scope.launch {
             combine(
-                bus.bubbleHidden,
+                combine(bus.bubbleHidden, foreground.inFront, ::Pair),
                 bus.guide,
                 bus.minimised,
                 bus.live,
                 conversation.state,
-            ) { hidden, g, min, live, s ->
-                Overlay(hidden, g, min, live, s)
+            ) { (shareDialog, inApp), g, min, live, s ->
+                Overlay(shareDialog, inApp, g, min, live, s)
             }.collect { o ->
                 val guideChanged = guide != o.guide
                 guide = o.guide
-                hiddenNow = o.hidden
+                inAppNow = o.inApp
+                hiddenNow = BubbleRules.overlayHidden(shareDialog = o.hidden, appInFront = o.inApp)
                 if (minimisedNow && !o.minimised) restoreFromTab()
                 minimisedNow = o.minimised
                 liveNow = o.live
@@ -223,9 +234,10 @@ class BubbleService : Service() {
                 if (guideChanged) {
                     if (o.guide != null) renderGuide() else removeGuide()
                 }
-                if (o.live || o.hidden || o.minimised || o.guide != null) closeOptions()
+                if (o.live || hiddenNow || o.minimised || o.guide != null) closeOptions()
                 renderBubble()
                 renderCard()
+                renderGuideShown()
             }
         }
         scope.launch { bus.capturing.collect { setCapturing(it) } }
@@ -245,9 +257,18 @@ class BubbleService : Service() {
             val fresh = waiting.firstOrNull { seen?.contains(it.id) == false }
             needsYou.value = waiting.firstOrNull()?.id
             bubble?.needsYou = needsYou.value != null
-            // Said only when a wait begins while the bubble is up, and never over Pambi listening or speaking.
-            if (fresh != null && !busyWithVoice()) {
-                voice.sayLine(R.string.bubble_needs_you_say, null)
+            // Said only when a wait begins while the bubble is up, never over Pambi listening or speaking, and never
+            // while Pambi's app is in front (the app tells the user itself; one voice, not two). In the task's language.
+            val inApp = foreground.inFront.value
+            if (fresh != null && BubbleRules.saysNeedsYou(true, appInFront = inApp, busyWithVoice = busyWithVoice())) {
+                val language =
+                    BubbleRules.needsYouLanguage(
+                        taskTitle = fresh.title,
+                        taskLastText = fresh.lastText,
+                        conversation = bus.lastLanguage,
+                        appLanguage = locales.currentLanguage()?.backendCode(),
+                    )
+                voice.sayLine(R.string.bubble_needs_you_say, language)
             }
             seen = ids
         }
@@ -1174,6 +1195,17 @@ class BubbleService : Service() {
         cardParams = null
     }
 
+    /** The guide's hand and pill are out of sight while Pambi's app is in front, and back in place after. */
+    private fun renderGuideShown() {
+        val state =
+            when {
+                inAppNow -> View.GONE
+                capturingNow -> View.INVISIBLE
+                else -> View.VISIBLE
+            }
+        listOfNotNull(layer, pill).forEach { it.visibility = state }
+    }
+
     /** For the moment a picture is taken, Pambi's own windows go see-through so they are not in it. */
     private fun setCapturing(capturing: Boolean) {
         capturingNow = capturing
@@ -1299,6 +1331,7 @@ class BubbleService : Service() {
 
 private data class Overlay(
     val hidden: Boolean,
+    val inApp: Boolean,
     val guide: GuideRequest?,
     val minimised: Boolean,
     val live: Boolean,

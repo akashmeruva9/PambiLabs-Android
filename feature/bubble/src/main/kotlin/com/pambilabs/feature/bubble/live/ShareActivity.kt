@@ -12,6 +12,7 @@ import android.os.Bundle
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import com.pambilabs.core.data.app.NotAnAppScreen
 import com.pambilabs.feature.bubble.BubbleBus
 import com.pambilabs.feature.bubble.capture.LiveScreenService
 import dagger.hilt.android.AndroidEntryPoint
@@ -20,10 +21,13 @@ import javax.inject.Inject
 /**
  * Starts a live screen share from a tap on the bubble. It draws nothing: it asks for the microphone if needed
  * (Android's dialog, once), then Android's own "Start sharing?" dialog, and starts the share while it is in front
- * (Android lets a microphone service start only then). Cancel in either dialog: nothing happens.
+ * (Android lets a microphone service start only then). Cancel in either dialog: nothing happens. It does not count
+ * as Pambi being in front, so the bubble's card is not hidden by it.
  */
 @AndroidEntryPoint
-class ShareActivity : AppCompatActivity() {
+class ShareActivity :
+    AppCompatActivity(),
+    NotAnAppScreen {
     @Inject lateinit var bus: BubbleBus
 
     private val then: LiveStart

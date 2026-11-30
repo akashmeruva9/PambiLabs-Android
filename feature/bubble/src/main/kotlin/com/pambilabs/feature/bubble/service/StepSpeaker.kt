@@ -2,6 +2,7 @@ package com.pambilabs.feature.bubble.service
 
 import android.content.Context
 import android.speech.tts.TextToSpeech
+import com.pambilabs.feature.bubble.live.SpeechLanguage
 import java.util.Locale
 
 /**
@@ -29,7 +30,14 @@ internal class StepSpeaker(
             pending = text to language
             return
         }
-        val locale = language?.let { Locale.forLanguageTag(it) } ?: Locale.getDefault()
+        // The answer's language; with none, the one picked inside Pambi, else the phone's.
+        val app =
+            androidx.appcompat.app.AppCompatDelegate
+                .getApplicationLocales()
+                .get(0)
+                ?.toLanguageTag()
+        val code = SpeechLanguage.pick(language, app, Locale.getDefault().toLanguageTag())
+        val locale = code?.let { SpeechLanguage.locale(it) } ?: Locale.getDefault()
         val ok = tts.setLanguage(locale)
         if (ok == TextToSpeech.LANG_MISSING_DATA || ok == TextToSpeech.LANG_NOT_SUPPORTED) return
         tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, UTTERANCE)

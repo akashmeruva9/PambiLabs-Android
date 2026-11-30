@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The bubble's spoken lines are translated first (Telugu), so a task in that language is spoken in it; until the
+     rest are done, a string without a translation falls back to English, as elsewhere in the app. -->
+<lint>
+    <issue id="MissingTranslation" severity="ignore" />
+</lint>

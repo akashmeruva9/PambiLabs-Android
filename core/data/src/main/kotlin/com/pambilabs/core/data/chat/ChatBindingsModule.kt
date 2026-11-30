@@ -1,5 +1,7 @@
 package com.pambilabs.core.data.chat
 
+import com.pambilabs.core.data.app.AppForeground
+import com.pambilabs.core.data.app.WhoSpeaks
 import com.pambilabs.core.data.di.ApplicationScope
 import com.pambilabs.core.data.family.FamilyEvents
 import com.pambilabs.core.data.health.EmergencyAlerts
@@ -7,6 +9,7 @@ import com.pambilabs.core.data.health.HealthEvents
 import com.pambilabs.core.data.location.LocationProvider
 import com.pambilabs.core.data.network.NetworkMonitor
 import com.pambilabs.core.data.network.PambiApi
+import com.pambilabs.core.data.screen.BubblePrefs
 import com.pambilabs.core.data.secret.SecretRequests
 import com.pambilabs.core.data.session.SessionStore
 import com.pambilabs.core.data.task.OfflineFirstTaskRepository
@@ -22,6 +25,7 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.first
 import kotlinx.serialization.json.Json
 import java.util.UUID
 import javax.inject.Singleton
@@ -73,6 +77,8 @@ internal abstract class ChatBindingsModule {
             speakReplies: SpeakReplies,
             network: NetworkMonitor,
             @ApplicationScope scope: CoroutineScope,
+            foreground: AppForeground,
+            bubble: BubblePrefs,
         ): ChatRepository =
             OfflineFirstChatRepository(
                 dao = dao,
@@ -85,6 +91,7 @@ internal abstract class ChatBindingsModule {
                 scope = scope,
                 clock = System::currentTimeMillis,
                 newId = { UUID.randomUUID().toString() },
+                appMaySpeak = { WhoSpeaks.app(foreground.inFront.value, bubble.enabled.first()) },
             )
     }
 }

@@ -2,6 +2,7 @@ package com.pambilabs.app
 
 import android.app.Application
 import android.os.StrictMode
+import com.pambilabs.core.data.app.AppForeground
 import com.pambilabs.core.data.di.ApplicationScope
 import com.pambilabs.core.data.session.SessionRepository
 import com.pambilabs.feature.health.reminders.MedicineReminders
@@ -16,6 +17,8 @@ class PambiApp : Application() {
 
     @Inject lateinit var reminders: MedicineReminders
 
+    @Inject lateinit var foreground: AppForeground
+
     @Inject lateinit var session: SessionRepository
 
     @Inject @ApplicationScope
@@ -23,6 +26,8 @@ class PambiApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // First, so the bubble knows from the first screen whether Pambi itself is in front.
+        foreground.start(this)
         secretNotifier.start(this)
         // Medicine reminders follow the schedule kept on the server; with no network the phone keeps what it has.
         scope.launch { if (session.isOnboardedNow()) reminders.sync() }

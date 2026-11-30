@@ -43,6 +43,8 @@ internal class OfflineFirstChatRepository(
     private val scope: CoroutineScope,
     private val clock: () -> Long,
     private val newId: () -> String,
+    /** False while the bubble speaks for Pambi instead (the app is not in front and the bubble is on). */
+    private val appMaySpeak: suspend () -> Boolean = { true },
 ) : ChatRepository {
     private val flushLock = Mutex()
 
@@ -323,8 +325,9 @@ internal class OfflineFirstChatRepository(
 
             is RemoteEvent.Spoken -> {
                 // The text is already on screen. Say it as well, unless the user turned that off, and only
-                // for the chat the user is looking at: another chat's reply is for later.
-                if (event.chatId == activeChat && speakReplies.isEnabled()) {
+                // for the chat the user is looking at: another chat's reply is for later. With the app out of sight
+                // and the bubble on, the bubble speaks instead, so the user never hears Pambi twice.
+                if (event.chatId == activeChat && speakReplies.isEnabled() && appMaySpeak()) {
                     lastSpoken = event.chatId to event
                     say(event)
                 }

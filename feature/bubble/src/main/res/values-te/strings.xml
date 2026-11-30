@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The lines the bubble says out loud, so a task done in Telugu is spoken in Telugu. The rest of the bubble's words
+     are not translated yet and fall back to English (see lint.xml). -->
+<resources>
+    <string name="ask_error_network">ఇంటర్నెట్ లేదు. కనెక్షన్ చూసుకుని మళ్ళీ ప్రయత్నించండి.</string>
+    <string name="ask_error_not_heard">నాకు సరిగ్గా వినపడలేదు. దయచేసి ఫోన్‌కు కొంచెం దగ్గరగా మళ్ళీ చెప్పండి.</string>
+    <string name="ask_error_too_large">ఫోటో పంపడానికి చాలా పెద్దగా ఉంది. దయచేసి మళ్ళీ ప్రయత్నించండి.</string>
+    <string name="ask_error_rate">మీరు ఇప్పుడే చాలా అడిగారు. ఒక నిమిషం ఆగి మళ్ళీ ప్రయత్నించండి.</string>
+    <string name="ask_error_consent">స్క్రీన్ సహాయం ఆఫ్‌లో ఉంది. Pambi సెట్టింగ్స్‌లో దాన్ని మళ్ళీ ఆన్ చేయండి.</string>
+    <string name="ask_error_signed_out">దయచేసి Pambi తెరిచి మళ్ళీ సైన్ ఇన్ చేయండి.</string>
+    <string name="ask_error_unavailable">Pambi ఇప్పుడు చూడలేకపోయింది. కొద్దిసేపట్లో మళ్ళీ ప్రయత్నించండి.</string>
+    <string name="ask_error_unknown">అది కుదరలేదు. దయచేసి మళ్ళీ ప్రయత్నించండి.</string>
+    <string name="live_error_mic_busy">మైక్రోఫోన్‌ను వేరే యాప్ వాడుతోంది. దాన్ని మూసి మళ్ళీ ప్రయత్నించండి.</string>
+    <string name="live_error_mic_off">Pambi కోసం మైక్రోఫోన్ ఆఫ్‌లో ఉంది. ఫోన్ సెట్టింగ్స్‌లో అనుమతి ఇవ్వండి, లేదా వేరే ఎంపికల కోసం నన్ను నొక్కి పట్టుకోండి.</string>
+    <string name="live_error_secure">ఈ యాప్ తన స్క్రీన్‌ను దాచుతుంది, అందుకే నేను చూడలేను. ఏమీ పంపలేదు.</string>
+    <string name="live_error_capture">ఇప్పుడు మీ స్క్రీన్ కనిపించలేదు. దయచేసి మళ్ళీ ప్రయత్నించండి.</string>
+    <string name="bubble_needs_you_say">నాకు మీ అనుమతి కావాలి. యాప్‌లో తెరవడానికి నన్ను నొక్కండి.</string>
+</resources>

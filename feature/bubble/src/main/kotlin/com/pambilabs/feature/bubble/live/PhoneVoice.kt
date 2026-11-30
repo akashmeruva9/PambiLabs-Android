@@ -3,7 +3,6 @@ package com.pambilabs.feature.bubble.live
 import android.content.Context
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
-import com.pambilabs.feature.bubble.capture.Screens
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -26,13 +25,16 @@ interface PhoneVoice {
         language: String?,
     ): Boolean
 
-    /** Says what went wrong and what to do, in the app's language. False when it could not be said. */
+    /** Says what went wrong and what to do, in [language] (else the app's). False when it could not be said. */
     suspend fun sayProblem(
         problem: LiveProblem,
         language: String?,
     ): Boolean
 
-    /** Says one of the bubble's own lines (a string resource), in the app's language. */
+    /**
+     * Says one of the bubble's own lines (a string resource) in [language], the task's: the line comes from that
+     * language's strings and the phone's voice is set to it. With no [language], the app's, else the phone's.
+     */
     suspend fun sayLine(
         line: Int,
         language: String?,
@@ -66,12 +68,8 @@ internal class AndroidPhoneVoice
         ): Boolean {
             if (text.isBlank()) return false
             val engine = engine() ?: return false
-            // No language given: the one picked inside Pambi, else the phone's.
-            val appLocale =
-                androidx.appcompat.app.AppCompatDelegate
-                    .getApplicationLocales()
-                    .get(0)
-            val locale = language?.let { Locale.forLanguageTag(it) } ?: appLocale ?: Locale.getDefault()
+            // The task's language; with none, the one picked inside Pambi, else the phone's.
+            val locale = SpeechLanguage.locale(speakingIn(language))
             val set = engine.setLanguage(locale)
             if (set == TextToSpeech.LANG_MISSING_DATA || set == TextToSpeech.LANG_NOT_SUPPORTED) return false
             val id = UUID.randomUUID().toString()
@@ -119,7 +117,30 @@ internal class AndroidPhoneVoice
         override suspend fun sayLine(
             line: Int,
             language: String?,
-        ): Boolean = say(Screens.localized(context).getString(line), language)
+        ): Boolean {
+            // The words come from that language's strings, not the app's: a Telugu task hears Telugu.
+            val code = speakingIn(language)
+            val words = inLanguage(code).getString(line)
+            val english = inLanguage(SpeechLanguage.ENGLISH).getString(line)
+            return say(words, SpeechLanguage.voiceFor(code, words, english))
+        }
+
+        /** [language] if given, else the language picked inside Pambi, else the phone's. */
+        private fun speakingIn(language: String?): String {
+            val app =
+                androidx.appcompat.app.AppCompatDelegate
+                    .getApplicationLocales()
+                    .get(0)
+                    ?.toLanguageTag()
+            return SpeechLanguage.pick(language, app, Locale.getDefault().toLanguageTag()) ?: SpeechLanguage.ENGLISH
+        }
+
+        @android.annotation.SuppressLint("AppBundleLocaleChanges")
+        private fun inLanguage(code: String): android.content.res.Resources {
+            val config = android.content.res.Configuration(context.resources.configuration)
+            config.setLocale(SpeechLanguage.locale(code))
+            return context.createConfigurationContext(config).resources
+        }
 
         override fun stop() {
             runCatching { tts?.stop() }

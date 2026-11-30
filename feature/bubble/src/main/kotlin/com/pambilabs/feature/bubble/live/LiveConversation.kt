@@ -175,7 +175,9 @@ class LiveConversation
         /** The question being asked was heard while listening for a follow-up. */
         private var heardFollowUp = false
 
-        private val language: String? get() = locale.currentLanguage()?.backendCode()
+        /** The conversation's last language, else the one picked inside Pambi (the phone's voice falls back further). */
+        private val language: String?
+            get() = SpeechLanguage.pick(bus.lastLanguage, locale.currentLanguage()?.backendCode())
 
         init {
             // "Show words" used to be kept on the phone, so one tap long ago left text on screen for good. It is now
@@ -584,6 +586,7 @@ class LiveConversation
             guideAfter: Boolean,
         ) {
             answer.sessionId.ifBlank { null }?.let { bus.rememberSession(it, clock()) }
+            bus.heardIn(answer.language)
             // Fetched at once, all together: the first piece plays the moment it is ready.
             clips = answer.audioParts.map { fetch(it) }
             stepClips.clear()

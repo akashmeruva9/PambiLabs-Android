@@ -14,6 +14,8 @@ import android.os.Bundle
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import com.pambilabs.core.data.app.WhoSpeaks
+import com.pambilabs.core.data.screen.BubblePrefs
 import com.pambilabs.core.data.secret.SecretKind
 import com.pambilabs.core.data.secret.SecretRequests
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -21,6 +23,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -36,6 +39,7 @@ class SecretNotifier
     constructor(
         @ApplicationContext private val context: Context,
         private val requests: SecretRequests,
+        private val bubble: BubblePrefs,
     ) : Application.ActivityLifecycleCallbacks {
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
         private var visible = 0
@@ -44,12 +48,17 @@ class SecretNotifier
             app.registerActivityLifecycleCallbacks(this)
             scope.launch {
                 requests.request.filterNotNull().collect { request ->
-                    if (visible == 0) notify(request.kind)
+                    // With the bubble on, the bubble says "I need your OK" out loud: the notification is posted
+                    // without a sound, so the user does not hear Pambi twice.
+                    if (visible == 0) notify(request.kind, silent = !WhoSpeaks.app(false, bubble.enabled.first()))
                 }
             }
         }
 
-        private fun notify(kind: SecretKind) {
+        private fun notify(
+            kind: SecretKind,
+            silent: Boolean,
+        ) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                 ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
                 PackageManager.PERMISSION_GRANTED
@@ -89,6 +98,7 @@ class SecretNotifier
                     .setCategory(NotificationCompat.CATEGORY_MESSAGE)
                     .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
                     .setAutoCancel(true)
+                    .setSilent(silent)
                     .setContentIntent(open)
                     .build()
             NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification)

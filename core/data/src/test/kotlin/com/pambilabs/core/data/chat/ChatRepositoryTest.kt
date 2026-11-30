@@ -273,6 +273,7 @@ class ChatRepositoryTest {
     private var now = 0L
     private val player = FakePlayer()
     private val speakReplies = FakeSpeakReplies()
+    private var appMaySpeak = true
 
     private fun TestScope.repository(network: FakeNetwork) =
         OfflineFirstChatRepository(
@@ -286,6 +287,7 @@ class ChatRepositoryTest {
             scope = backgroundScope,
             clock = { ++now },
             newId = { "m${++ids}" },
+            appMaySpeak = { appMaySpeak },
         )
 
     private suspend fun OfflineFirstChatRepository.states() =
@@ -456,6 +458,23 @@ class ChatRepositoryTest {
             assertEquals(listOf(7 to "audio/wav"), player.played)
 
             speakReplies.on = false
+            remote.incoming.emit(RemoteEvent.Spoken(ByteArray(9), "audio/wav"))
+            runCurrent()
+            assertEquals(1, player.played.size)
+        }
+
+    @Test
+    fun `a spoken reply is not played while the bubble speaks for Pambi`() =
+        runTest {
+            repository(FakeNetwork(initial = true)).setActiveChat(DEFAULT_CHAT)
+            runCurrent()
+
+            appMaySpeak = false
+            remote.incoming.emit(RemoteEvent.Spoken(ByteArray(7), "audio/wav"))
+            runCurrent()
+            assertEquals(0, player.played.size)
+
+            appMaySpeak = true
             remote.incoming.emit(RemoteEvent.Spoken(ByteArray(9), "audio/wav"))
             runCurrent()
             assertEquals(1, player.played.size)
