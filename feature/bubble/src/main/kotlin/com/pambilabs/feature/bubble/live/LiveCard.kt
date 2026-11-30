@@ -95,7 +95,7 @@ data class LiveCardActions(
     val onOpenApp: (OpenApp) -> Unit = {},
     val onCloseMenu: () -> Unit = {},
     val onMinimise: () -> Unit = {},
-    /** The Stop beside the bubble: stop listening, looking or speaking (the share goes on). */
+    /** The Stop beside the bubble: stop listening, looking or speaking, and end the screen share. */
     val onStopVoice: () -> Unit = {},
     val onOpenConversation: () -> Unit = {},
     val onCloseConversation: () -> Unit = {},

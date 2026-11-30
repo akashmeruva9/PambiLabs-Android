@@ -1112,7 +1112,12 @@ class BubbleService : Service() {
             onOpenApp = ::openApp,
             onCloseMenu = ::closeLiveMenu,
             onMinimise = { bus.minimise(true) },
-            onStopVoice = conversation::onStopVoice,
+            // Stop means stop: Pambi goes quiet AND the screen share ends, so the bubble is back to normal (a tap
+            // shows the options again) instead of listening and checking again on the next touch.
+            onStopVoice = {
+                conversation.onStopVoice()
+                bus.stopSharing()
+            },
             onOpenConversation = ::openConversation,
             onCloseConversation = ::closeConversation,
             onOpenNeedsYou = ::openNeedsYou,
