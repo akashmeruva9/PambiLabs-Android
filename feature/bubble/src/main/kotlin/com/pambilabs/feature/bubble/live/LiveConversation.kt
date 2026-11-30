@@ -303,6 +303,8 @@ class LiveConversation
 
                 else -> {
                     onStopSpeaking()
+                    // Stop means "that's enough": the scam verdict's buttons go too (they stay under More).
+                    hideChip()
                 }
             }
         }
@@ -313,6 +315,7 @@ class LiveConversation
         fun onTuckAway() {
             cancelListening()
             onStopSpeaking()
+            hideChip()
             _state.update { it.copy(open = false) }
         }
 
@@ -608,20 +611,28 @@ class LiveConversation
                 startGuide(answer, pic, quietFirst = answer.audioParts.isNotEmpty())
                 return
             }
-            speak(listenAfter = true)
+            // A scam verdict is the end of that thread: Pambi says it once and does not listen again by itself, so
+            // the bubble does not loop back into the scam check. A tap on the bubble asks something new.
+            speak(listenAfter = answer.scam == null)
         }
 
         private fun showChip() {
             chipJob?.cancel()
             _state.update { it.copy(chip = true) }
-            // A scam verdict keeps its ways out (Call 1930, Report scam) until the next question: the spoken
-            // verdict alone can take longer than a few seconds.
-            if (_state.value.answer?.scam != null) return
+            // A scam verdict keeps its ways out (Call 1930, Report scam) longer, since the spoken verdict alone can
+            // take longer than a few seconds, but not forever: they stay reachable under More.
+            val millis = if (_state.value.answer?.scam != null) SCAM_CHIP_MILLIS else CHIP_MILLIS
             chipJob =
                 scope.launch {
-                    delay(CHIP_MILLIS)
+                    delay(millis)
                     _state.update { it.copy(chip = false) }
                 }
+        }
+
+        /** Puts away the next thing by the bubble now (the user pressed Stop or tucked the card away). */
+        private fun hideChip() {
+            chipJob?.cancel()
+            _state.update { it.copy(chip = false) }
         }
 
         private var chipJob: Job? = null
@@ -726,6 +737,9 @@ class LiveConversation
 
             /** How long the one next thing stays by the bubble after an answer. */
             const val CHIP_MILLIS = 8_000L
+
+            /** How long a scam verdict's ways out (Call 1930, Report scam) stay by the bubble. */
+            const val SCAM_CHIP_MILLIS = 20_000L
 
             /** A loudness that fills the listening bars. */
             private const val LOUD = 8_000f

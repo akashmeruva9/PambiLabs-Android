@@ -6,6 +6,10 @@ import com.pambilabs.core.data.screen.GuideGesture
 import com.pambilabs.core.data.screen.GuideStep
 import com.pambilabs.core.data.screen.GuideTarget
 import com.pambilabs.core.data.screen.NormBox
+import com.pambilabs.core.data.screen.ScamAction
+import com.pambilabs.core.data.screen.ScamActionKind
+import com.pambilabs.core.data.screen.ScamCheck
+import com.pambilabs.core.data.screen.ScamVerdict
 import com.pambilabs.core.data.screen.ScreenAction
 import com.pambilabs.core.data.screen.ScreenAnswer
 import com.pambilabs.core.data.screen.ScreenError
@@ -231,6 +235,52 @@ class LiveConversationTest {
             assertNull(questions[0].sessionId)
             assertEquals("scr-1", questions[1].sessionId)
             verify { recorder.cancel() }
+        }
+
+    private val likelyScam =
+        ScamCheck(
+            available = true,
+            verdict = ScamVerdict.LikelyScam,
+            scamType = "kyc_bank_update",
+            reasons = emptyList(),
+            actions = listOf(ScamAction("a1", ScamActionKind.Call, "Call 1930", "tel:1930")),
+            degraded = false,
+            checkId = "scm-1",
+        )
+
+    @Test
+    fun `a scam verdict is said once and Pambi does not listen again by itself`() =
+        runTest(dispatcher) {
+            talkOnly = true
+            answers(ScreenResult.Success(answer().copy(scam = likelyScam)))
+            val live = live()
+            live.begin(LiveStart.Listen)
+            runCurrent()
+            live.onQuick(ScreenAction.ScamCheck)
+            runCurrent()
+            coVerify { player.play(any(), "audio/mpeg") }
+            assertEquals(LivePhase.Answer, live.state.value.phase, "no loop back into listening after a scam verdict")
+            assertTrue(live.state.value.chip, "Call 1930 and Report scam show after the verdict")
+            advanceTimeBy(LiveConversation.SCAM_CHIP_MILLIS + 200)
+            runCurrent()
+            assertEquals(false, live.state.value.chip, "the scam buttons go away by themselves")
+        }
+
+    @Test
+    fun `Stop puts a scam verdict's buttons away`() =
+        runTest(dispatcher) {
+            talkOnly = true
+            answers(ScreenResult.Success(answer().copy(scam = likelyScam)))
+            val live = live()
+            live.begin(LiveStart.Listen)
+            runCurrent()
+            live.onQuick(ScreenAction.ScamCheck)
+            runCurrent()
+            assertTrue(live.state.value.chip)
+            live.onStopVoice()
+            runCurrent()
+            assertEquals(false, live.state.value.chip)
+            assertEquals(false, live.state.value.speaking)
         }
 
     @Test
